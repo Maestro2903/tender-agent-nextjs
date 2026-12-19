@@ -15,7 +15,7 @@ The whole thing runs on Cloudflare: Workers, a Durable Object, D1, KV and Worker
 | | |
 |---|---|
 | ![Tender page](docs/screenshots/tender.webp) | ![PDF viewer](docs/screenshots/pdf-viewer.webp) |
-| **Tender page.** The gates, the score, the fields with their page quotes, and the write-up. | **PDF viewer.** Opens on the cited page, right inside the app. |
+| **Tender page.** The gates, the score, the fields with their page quotes, and the write-up. | **PDF viewer.** Opens on the cited page and highlights the quote behind each fact. |
 | ![Ask the agent](docs/screenshots/ask.webp) | ![Run with model cost](docs/screenshots/run-costs.webp) |
 | **Ask the agent.** Answers only from the tender and our company record, with page citations. | **A run.** What each step did, and what each model cost. |
 | ![Company](docs/screenshots/company.webp) | ![Catalogue](docs/screenshots/catalogue.webp) |
@@ -180,7 +180,7 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | PDFs | `unpdf` (pdf.js) for text and links |
 | Retrieval | BM25 over page-tagged chunks (tender docs and company docs) |
 | Browser | Browserbase or Cloudflare Browser Run, only as a fallback when a feed breaks |
-| UI bits | Google `model-viewer` for 3D products, the browser's own PDF viewer, Geist / Instrument Sans |
+| UI bits | Google `model-viewer` for 3D products, PDF.js for the in-page PDF viewer, Geist / Instrument Sans |
 
 ## Project structure
 

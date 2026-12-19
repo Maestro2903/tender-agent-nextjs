@@ -3662,19 +3662,191 @@ details.pop > .pop-body {
 }
 
 .pdfframe {
+  --pdf-well: #e4e1da;
   position: relative;
   height: calc(100dvh - 210px);
   min-height: 520px;
   overflow: hidden;
-  background: var(--surface-2);
+  background: var(--pdf-well);
 }
 
-.pdfframe iframe {
-  display: block;
-  width: 100%;
+:root[data-theme="dark"] .pdfframe {
+  --pdf-well: #0d0e10;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pdfframe {
+    --pdf-well: #0d0e10;
+  }
+}
+
+/* PDF.js pages: one centred column that scrolls inside the frame */
+.pdfscroll {
   height: 100%;
+  overflow: auto;
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+
+.pdfscroll:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.pdfscroll[hidden] {
+  display: none;
+}
+
+.pdfpages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.pdfpage {
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  position: relative;
+  flex: none;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07), 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.pdfpage:not(.drawn) {
+  background: #fff linear-gradient(90deg, transparent, rgb(0 0 0 / 0.025), transparent) 0 0 / 200% 100%;
+  animation: pdfwait 1.4s linear infinite;
+}
+
+@keyframes pdfwait {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdfpage:not(.drawn) {
+    animation: none;
+  }
+}
+
+.pdfpage canvas {
+  display: block;
+  border-radius: 2px;
+}
+
+.pdfloading {
+  padding: 64px 16px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* PDF.js text layer (rules from pdfjs-dist 5 web/pdf_viewer.css): invisible text over the canvas, so
+   the page can be selected and copied, and quotes can be highlighted */
+.pdfpage .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  color-scheme: only light;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdfpage .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdfpage .textLayer > :not(.markedContent),
+.pdfpage .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdfpage .textLayer .markedContent {
+  display: contents;
+}
+
+.pdfpage .textLayer ::selection {
+  background: rgb(43 70 255 / 0.25);
+}
+
+.pdfpage .textLayer br::selection {
+  background: transparent;
+}
+
+.pdfpage .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+/* the quote behind the fact that was clicked */
+.pdfpage .textLayer .hl {
+  background: rgb(255 200 0 / 0.42);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(255 200 0 / 0.42);
+}
+
+/* zoom: minus, the level (click for fit to width), plus */
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.zoom .iconbtn {
+  width: 26px;
+  height: 26px;
+}
+
+.zoomlabel {
+  min-width: 52px;
+  height: 26px;
   border: 0;
-  background: var(--surface-2);
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-2);
+  font: 500 12.5px var(--mono);
+  cursor: pointer;
+}
+
+.zoomlabel:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.zoom + .pagejump {
+  margin-left: 0;
 }
 
 .pdf-fallback {

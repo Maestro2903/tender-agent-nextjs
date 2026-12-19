@@ -191,7 +191,7 @@ You can switch any of them on the Settings page.
 - The table pages (Board, Runs) fill the window, and only the table scrolls: a sticky header, a pinned pager, and off-screen rows skipped by the browser.
 - The sidebar folds to icons (Ctrl/⌘ B) and the choice is remembered in a cookie.
 - Toasts for saves and for new notifications, which are polled every 30 seconds.
-- The PDF viewer frames the browser's own PDF viewer at the cited page, next to the facts read from that document.
+- The PDF viewer draws the document with PDF.js (pdfjs-dist), so it looks the same in every browser and on phones: pages fit the width, stay sharp on retina screens and scroll as one column, drawn only as they come near. Next to it are the facts read from that document; clicking one jumps to its page and highlights its quote using PDF.js's text layer. Open in new tab (the browser's own viewer, for search and print) and Download are always there.
 - 3D products use Google's `model-viewer` on a dark studio backdrop. The product thumbnails are rendered from the same models.
 
 ## Sign-in
