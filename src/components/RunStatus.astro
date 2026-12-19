@@ -1,0 +1,21 @@
+---
+/** A run's status the way trigger.dev shows it: an icon and a coloured word, no pill. */
+import Icon from "./Icon.astro";
+
+interface Props {
+  status: string;
+}
+type IconName = Parameters<typeof Icon>[0]["name"];
+const S: Record<string, { text: string; icon: IconName | ""; tone: string }> = {
+  running: { text: "Running", icon: "", tone: "info" },
+  done: { text: "Done", icon: "check", tone: "ok" },
+  partial: { text: "Done, with problems", icon: "alert", tone: "warn" },
+  failed: { text: "Failed", icon: "x", tone: "bad" },
+  cancelled: { text: "Stopped", icon: "stop", tone: "quiet" },
+};
+const s = S[Astro.props.status] ?? { text: Astro.props.status, icon: "help", tone: "quiet" };
+---
+<span class={`rstatus ${s.tone}`}>
+  {s.icon ? <Icon name={s.icon} size={14} /> : <span class="rspin" aria-hidden="true" />}
+  {s.text}
+</span>

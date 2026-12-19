@@ -1,0 +1,41 @@
+/**
+ * Notifications: alerts (a portal needs a person), reminders (unreviewed shortlist, bid deadlines) and
+ * run results. Stored in D1 and shown in the dashboard; also posted to a Slack-style webhook when one is
+ * set in Settings. A `key` makes a notification idempotent (one reminder per slot per day).
+ */
+import { getDb } from "./db";
+import type { Settings } from "./settings";
+import { nowIso } from "./time";
+
+export interface Note {
+  key?: string;
+  kind: "alert" | "reminder" | "run" | "deadline";
+  title: string;
+  body?: string;
+  tenderId?: string;
+}
+
+export async function notify(env: Env, settings: Settings, note: Note, baseUrl?: string): Promise<boolean> {
+  const db = await getDb(env);
+  const r = await db
+    .prepare("INSERT OR IGNORE INTO notifications (key, kind, title, body, tender_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+    .bind(note.key ?? null, note.kind, note.title, note.body ?? "", note.tenderId ?? null, nowIso())
+    .run();
+  const inserted = (r.meta.changes ?? 0) > 0;
+  if (inserted && settings.notifyWebhook && /^https:\/\//.test(settings.notifyWebhook)) {
+    const link = baseUrl && note.tenderId ? `\n${baseUrl}/tenders/${note.tenderId}` : "";
+    await fetch(settings.notifyWebhook, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: `${note.title}${note.body ? `\n${note.body}` : ""}${link}` }),
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => undefined);
+  }
+  return inserted;
+}
+
+export async function unreadCount(env: Env): Promise<number> {
+  const db = await getDb(env);
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL").first<{ n: number }>();
+  return r?.n ?? 0;
+}

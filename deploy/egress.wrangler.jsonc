@@ -1,0 +1,11 @@
+// The private egress Worker the agent fetches tender portals through (see egress/worker.ts).
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "tender-agent-egress",
+  "main": "../egress/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "placement": { "mode": "targeted", "region": "aws:ap-south-1" },
+  "observability": { "enabled": true }
+}

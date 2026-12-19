@@ -1,0 +1,248 @@
+---
+/**
+ * What we make, and who "we" are: the products every tender is matched against, and the company profile
+ * the eligibility gates, System 1 and the Ask agent read. Two views of one knowledge base.
+ */
+import App from "../layouts/App.astro";
+import Icon from "../components/Icon.astro";
+import ProductStage from "../components/ProductStage.astro";
+import { env } from "cloudflare:workers";
+import { getKb } from "../agent/kb";
+import { loadCompany } from "../agent/kb/company";
+import { inr, int } from "../lib/format";
+
+const kb = getKb();
+const c = await loadCompany(env);
+const segments = ["school", "hospital", "office", "hostel", "lab"] as const;
+const SEG: Record<string, string> = { school: "Schools", hospital: "Hospitals", office: "Offices", hostel: "Hostels", lab: "Laboratories" };
+const view = Astro.url.searchParams.get("view") === "company" ? "company" : "products";
+const seg = Astro.url.searchParams.get("segment") ?? "";
+const shown = segments.filter((s) => !seg || s === seg);
+const today = new Date();
+// Valid / expiring within 90 days / expired, for licences and certificates
+const validity = (iso: string) => {
+  const days = Math.round((new Date(`${iso}T23:59:59+05:30`).getTime() - today.getTime()) / 86_400_000);
+  if (days < 0) return { text: "Expired", tone: "bad", days };
+  if (days <= 90) return { text: `Expires in ${days} days`, tone: "warn", days };
+  return { text: "Valid", tone: "ok", days };
+};
+const dmy = (iso: string) => new Date(`${iso}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+const fin = c.financials ?? [];
+const maxTurnover = Math.max(1, ...fin.map((f) => f.turnover_inr));
+const orders = c.past_orders ?? [];
+const ordersValue = orders.reduce((s, o) => s + o.value_inr, 0);
+---
+<App title="Catalogue" nav="catalogue">
+  <div class="head">
+    <div>
+      <h1>{view === "company" ? "Company profile" : "What we make"}</h1>
+      <p>{view === "company" ? "What the eligibility gates, System 1 and the Ask agent check every tender against." : `${kb.products.length} products every tender is matched against.`}</p>
+    </div>
+    <div class="actions">
+    {view === "company" && <a class="btn primary" href="/company"><Icon name="settings" size={15} />Edit company</a>}
+    <nav class="segmented" aria-label="Catalogue view">
+      <a href="/catalogue" aria-current={view === "products" ? "page" : undefined}><Icon name="package" size={14} />Products <span class="count">{kb.products.length}</span></a>
+      <a href="/catalogue?view=company" aria-current={view === "company" ? "page" : undefined}><Icon name="building" size={14} />Company profile</a>
+    </nav>
+    </div>
+  </div>
+
+  {view === "company" && (
+    <>
+      <div class="notice"><Icon name="alert" /><span><b>{c.name}</b> is demo data with placeholder IDs. <a class="link" href="/company">Edit the company record and add its documents</a> before going live.</span></div>
+
+      <section class="stats" aria-label="Key figures">
+        <div class="card stat">
+          <div class="label"><Icon name="rupee" />Average turnover</div>
+          <div class="value">{inr(c.avg_turnover_inr)}</div>
+          {fin.length > 0 ? (
+            <div class="fybars" aria-label="Turnover by financial year">
+              {fin.map((f) => (
+                <span class="fybar" title={`FY${f.fy}: ${inr(f.turnover_inr)}, profit ${inr(f.net_profit_inr)}`}>
+                  <i style={`height:${Math.max(3, Math.round((f.turnover_inr / maxTurnover) * 22))}px`} />
+                  <small>FY{f.fy.slice(-2)}</small>
+                </span>
+              ))}
+            </div>
+          ) : <div class="sub">Last three years</div>}
+        </div>
+        <div class="card stat">
+          <div class="label"><Icon name="shield" />Net worth</div>
+          <div class="value">{c.net_worth_inr ? inr(c.net_worth_inr) : "–"}</div>
+          <div class="sub">{c.bank_solvency_inr ? `Bank solvency ${inr(c.bank_solvency_inr)}` : "Not on file"}</div>
+        </div>
+        <div class="card stat">
+          <div class="label"><Icon name="globe" />Make in India</div>
+          <div class="value">{c.make_in_india ? `${c.make_in_india.local_content_pct}%` : "–"}</div>
+          <div class="sub">{c.make_in_india ? `${c.make_in_india.class}, local content` : "Not on file"}</div>
+        </div>
+        <div class="card stat">
+          <div class="label"><Icon name="star" />GeM seller rating</div>
+          <div class="value">{c.gem ? <>{c.gem.seller_rating}<small> / 5</small></> : "–"}</div>
+          <div class="sub">{c.gem ? `${int(c.gem.orders_completed)} orders, vendor assessment ${c.gem.vendor_assessment.toLowerCase()}` : "Not on file"}</div>
+        </div>
+      </section>
+
+      <div class="cogrid">
+        <section class="card">
+          <div class="card-head"><div><h2>Company</h2></div></div>
+          <div class="card-body">
+            <dl class="kv">
+              <div><dt>Legal name</dt><dd>{c.profile?.legal_name ?? c.name}</dd></div>
+              <div><dt>Constitution</dt><dd>{c.profile?.constitution ?? "–"}{c.profile ? `, since ${c.profile.incorporated}` : ""}</dd></div>
+              <div><dt>Headquarters</dt><dd>{c.profile?.headquarters ?? "–"}</dd></div>
+              <div><dt>Manufacturer (OEM)</dt><dd>{c.is_manufacturer ? "Yes" : "No"}</dd></div>
+              <div><dt>MSE (Udyam)</dt><dd>{c.mse_udyam ? `Yes, ${c.mse_category ?? ""}` : "No"}</dd></div>
+              <div><dt>DPIIT startup</dt><dd>{c.startup_dpiit ? "Yes" : "No"}</dd></div>
+              <div><dt>Blacklisted</dt><dd>{c.blacklisted ? "Yes" : "No"}</dd></div>
+              {Object.entries({ udyam: c.udyam_no, ...(c.profile?.ids ?? {}) }).map(([k, v]) => (
+                <div><dt>{({ udyam: "Udyam", gstin: "GSTIN", pan: "PAN", cin: "CIN", gem_seller_id: "GeM seller ID" } as Record<string, string>)[k] ?? k}</dt><dd class="mono">{v}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h2>Plant and delivery</h2></div></div>
+          <div class="card-body">
+            <dl class="kv">
+              {c.plant && <div><dt>Plant</dt><dd>{c.plant.location}</dd></div>}
+              {c.plant && <div><dt>Floor area</dt><dd class="mono">{int(c.plant.area_sqft)} sq ft</dd></div>}
+              {c.plant && <div><dt>People and shifts</dt><dd>{c.plant.workforce} people, {c.plant.shifts} shifts</dd></div>}
+              {c.plant && <div><dt>Capacity</dt><dd class="mono">{int(c.plant.monthly_capacity_units)} units a month</dd></div>}
+              {c.plant && <div><dt>Orders at once</dt><dd>Up to {c.plant.max_concurrent_orders}</dd></div>}
+              <div><dt>Delivery</dt><dd>{c.typical_delivery_days} days typical{c.delivery ? `, ${c.delivery.fastest_days} fastest` : ""}</dd></div>
+              {c.delivery && <div><dt>Warranty</dt><dd>{c.delivery.warranty_years} years</dd></div>}
+              {c.delivery && <div><dt>Installation teams</dt><dd>{c.delivery.installation_cities.join(", ")}</dd></div>}
+              <div><dt>Order size we take</dt><dd class="mono">{inr(c.min_order_inr)} – {inr(c.max_order_inr)}</dd></div>
+              {c.commercial && <div><dt>Payment terms</dt><dd>{c.commercial.payment_terms}</dd></div>}
+              {c.commercial && <div><dt>Quote validity</dt><dd>{c.commercial.quote_validity_days} days</dd></div>}
+            </dl>
+            {c.plant && (
+              <div class="chips-row">
+                {c.plant.equipment.map((e) => <span class="tag">{e}</span>)}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <section class="card ctable-card">
+        <div class="ct-head">
+          <div><h2>BIS licences <span class="count-badge">{(c.bis ?? []).length || c.bis_licences.length}</span></h2><p>The BIS gate compares a tender's IS numbers with these.</p></div>
+        </div>
+        <div class="ct-wrap">
+          <table class="ctable">
+            <thead><tr><th>Standard</th><th>Product</th><th>Licence</th><th>Valid till</th><th>Status</th></tr></thead>
+            <tbody>
+              {(c.bis ?? []).map((b) => {
+                const v = validity(b.valid_till);
+                return (
+                  <tr>
+                    <td class="mono strong">{b.standard}</td>
+                    <td>{b.product}</td>
+                    <td class="mono muted">{b.licence}</td>
+                    <td class="tnum">{dmy(b.valid_till)}</td>
+                    <td><span class={`chip ${v.tone}`}>{v.text}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card ctable-card">
+        <div class="ct-head"><div><h2>Certifications <span class="count-badge">{(c.certifications ?? []).length}</span></h2></div></div>
+        <div class="ct-wrap">
+          <table class="ctable">
+            <thead><tr><th>Certificate</th><th>Scope</th><th>Valid till</th><th>Status</th></tr></thead>
+            <tbody>
+              {(c.certifications ?? []).map((x) => {
+                const v = validity(x.valid_till);
+                return (
+                  <tr>
+                    <td class="strong">{x.name}</td>
+                    <td class="muted">{x.scope}</td>
+                    <td class="tnum">{dmy(x.valid_till)}</td>
+                    <td><span class={`chip ${v.tone}`}>{v.text}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card ctable-card">
+        <div class="ct-head">
+          <div><h2>Past government orders <span class="count-badge">{orders.length}</span></h2><p>Evidence for "similar work" and past-performance clauses.</p></div>
+          <span class="mono ct-total">{inr(ordersValue)}</span>
+        </div>
+        <div class="ct-wrap">
+          <table class="ctable">
+            <thead><tr><th>FY</th><th>Buyer</th><th>Items</th><th class="num">Quantity</th><th class="num">Value</th><th>Portal</th><th>Status</th></tr></thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr>
+                  <td class="mono muted">{o.fy}</td>
+                  <td class="strong">{o.buyer}</td>
+                  <td>{o.items}</td>
+                  <td class="num tnum">{int(o.quantity)}</td>
+                  <td class="num mono">{inr(o.value_inr)}</td>
+                  <td class="muted">{o.portal}</td>
+                  <td><span class={`chip ${o.status === "Completed" ? "ok" : "info"}`}>{o.status}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="cogrid">
+        <section class="card">
+          <div class="card-head"><div><h2>States served</h2></div></div>
+          <div class="card-body chips-row">{c.states_served.map((st) => <span class="tag">{st}</span>)}</div>
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h2>Does not make</h2><p>Tenders for these are marked out of scope.</p></div></div>
+          <div class="card-body chips-row">{c.does_not_make.map((x) => <span class="tag">{x}</span>)}</div>
+        </section>
+      </div>
+    </>
+  )}
+
+  {view === "products" && (
+  <>
+  <nav class="segmented" aria-label="Segments" style="margin-bottom:18px">
+    <a href="/catalogue" aria-current={!seg ? "page" : undefined}>All <span class="count">{kb.products.length}</span></a>
+    {segments.map((s) => <a href={`/catalogue?segment=${s}`} aria-current={seg === s ? "page" : undefined}>{SEG[s]} <span class="count">{kb.products.filter((p) => p.segment === s).length}</span></a>)}
+  </nav>
+  {shown.map((s) => (
+    <section style="margin-bottom:26px">
+      <h2 style="margin-bottom:12px">{SEG[s]}</h2>
+      <div class="products">
+        {kb.products.filter((p) => p.segment === s).map((p) => (
+          <div class="card product">
+            <ProductStage product={p} />
+            <div class="body">
+              <b>{p.name}</b>
+              <span class="faint">{p.category}</span>
+              <div class="tiny muted" style="margin-top:8px">{p.dimensions_mm.width} × {p.dimensions_mm.depth} × {p.dimensions_mm.height} mm, {p.materials.join(", ")}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+                <span class="mono">{inr(p.unit_price_inr[0])}–{inr(p.unit_price_inr[1])}</span>
+                <span class="tiny faint">{int(p.monthly_capacity)} a month</span>
+              </div>
+              {p.standards.length > 0 && <div class="tiny faint" style="margin-top:6px">{p.standards.join(", ")}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  ))}
+  </>
+  )}
+  <script>
+    import { enable3d } from "../lib/viewer";
+    enable3d();
+  </script>
+</App>

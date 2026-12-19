@@ -1,0 +1,194 @@
+---
+/**
+ * Ask the agent: a chat about one to three tenders. Answers come only from the tender documents, and every
+ * sentence links to the page it came from. The layout follows Open WebUI: no box around the chat, the
+ * tenders in the top bar where a model picker would be, and, while the chat is empty, the greeting, the
+ * composer and the suggestions centred together. The composer moves to the bottom once the chat starts.
+ */
+import { env } from "cloudflare:workers";
+import App from "../layouts/App.astro";
+import Icon from "../components/Icon.astro";
+import ScoreRing from "../components/ScoreRing.astro";
+import { getDb } from "../agent/db";
+import { TenderStore } from "../agent/store";
+import type { SpaceResult } from "../agent/space";
+import { answerSources, deadline, docViewUrl, modelLabel, PORTAL_NAME, renderAnswer, since, tidyTitle, usd } from "../lib/format";
+
+const ids = [...new Set(Astro.url.searchParams.getAll("t"))].filter(Boolean).slice(0, 3);
+const preset = Astro.url.searchParams.get("q") ?? "";
+const store = new TenderStore(env);
+const db = await getDb(env);
+const key = ids.slice().sort().join(",");
+type AskRow = { id: string; question: string; answer: string; by: string; created_at: string };
+const [tendersRaw, historyRows, pickRows] = await Promise.all([
+  Promise.all(ids.map((id) => store.get(id))),
+  ids.length
+    ? db.prepare("SELECT id, question, answer, by, created_at FROM asks WHERE tender_ids = ?1 ORDER BY created_at ASC LIMIT 40").bind(key).all<AskRow>()
+    : Promise.resolve({ results: [] as AskRow[] }),
+  db
+    .prepare("SELECT tender_id, title, score, bid_end_at, portal FROM tenders WHERE duplicate_of IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1) ORDER BY score IS NULL, score DESC, bid_end_at LIMIT 80")
+    .bind(new Date().toISOString())
+    .all<{ tender_id: string; title: string; score: number | null; bid_end_at: string | null; portal: string }>(),
+]);
+const tenders = tendersRaw.filter((t) => !!t);
+const history = historyRows.results;
+const pick = pickRows.results.filter((p) => !ids.includes(p.tender_id));
+const multi = tenders.length > 1;
+const empty = history.length === 0;
+const qs = (list: string[]) => list.map((x) => `t=${encodeURIComponent(x)}`).join("&");
+const suggestions = multi
+  ? [
+      { title: "Compare them", sub: "Scope, eligibility, EMD and deadlines", q: "Compare these tenders: scope, eligibility, EMD, deadlines and which suits us better" },
+      { title: "Stricter eligibility", sub: "Which is harder for us to qualify for", q: "Which of these has the stricter eligibility, and why?" },
+      { title: "Delivery side by side", sub: "Places, periods and penalties", q: "List the delivery terms side by side: places, periods, installation and penalties" },
+      { title: "Money", sub: "EMD, security and payment terms", q: "Compare the EMD, performance security and payment terms" },
+    ]
+  : [
+      { title: "Every detail", sub: "Scope, quantities, EMD, deadlines", q: "Dig out every detail: scope, quantities, eligibility, EMD, deadlines, delivery and penalties" },
+      { title: "What could rule us out", sub: "Eligibility and mandatory documents", q: "What could disqualify us? List every eligibility condition and mandatory document" },
+      { title: "Delivery and installation", sub: "Where, by when, penalty for delay", q: "What are the delivery and installation terms, and the penalty for delay?" },
+      { title: "Samples and pre-bid", sub: "Sample, demo or pre-bid meeting", q: "Is a sample, demo or pre-bid meeting required? Give dates and places" },
+    ];
+const subject = multi ? "these tenders" : "this tender";
+---
+<App title="Ask the agent" nav="ask">
+  <div class={`chatpage${tenders.length && empty ? " is-empty" : ""}${tenders.length ? "" : " no-tender"}`} data-chatpage>
+    <header class="chatbar">
+      <div class="ctxbar">
+        {tenders.map((t) => (
+          <span class="ctxpill" title={tidyTitle(t.listing.title)}>
+            <a href={`/tenders/${encodeURIComponent(t.tenderId)}`}>
+              <Icon name="file" size={13} />
+              <span class="mono">{t.listing.refNo || t.tenderId}</span>
+            </a>
+            <a class="ctxpill-x" href={`/ask?${qs(ids.filter((x) => x !== t.tenderId))}`} aria-label={`Remove ${t.listing.refNo || t.tenderId}`}><Icon name="x" size={12} /></a>
+          </span>
+        ))}
+        {ids.length < 3 && pick.length > 0 && (
+          <form method="get" action="/ask" class="ctxadd">
+            {ids.map((x) => <input type="hidden" name="t" value={x} />)}
+            <label for="add" class="visually-hidden">{ids.length ? "Add a tender to compare" : "Choose a tender"}</label>
+            <Icon name="plus" size={13} />
+            <select id="add" name="t" data-autosubmit>
+              <option value="">{ids.length ? "Compare with…" : "Choose a tender…"}</option>
+              {pick.map((p) => <option value={p.tender_id}>{tidyTitle(p.title).slice(0, 64)}</option>)}
+            </select>
+            <noscript><button class="btn sm" type="submit">Add</button></noscript>
+          </form>
+        )}
+      </div>
+    </header>
+
+    {
+      tenders.length === 0 ? (
+        <div class="chatscroll">
+          <div class="chatinner">
+            <div class="greeting">
+              <span class="greet-mark"><Icon name="sparkle" size={18} /></span>
+              <h1>Which tender is it about?</h1>
+              <p>Pick one, or press “Ask about this tender” on a tender. Add up to three to compare them.</p>
+            </div>
+            <div class="pickgrid">
+              {pick.slice(0, 8).map((p) => {
+                const dl = deadline(p.bid_end_at);
+                return (
+                  <a class="pickcard" href={`/ask?t=${encodeURIComponent(p.tender_id)}`}>
+                    <ScoreRing score={p.score} size={32} stroke={3} />
+                    <span class="pc-main">
+                      <b>{tidyTitle(p.title).slice(0, 90) || p.tender_id}</b>
+                      <span class="faint tiny">{PORTAL_NAME[p.portal] ?? p.portal}{dl ? `, closes ${dl.text}` : ""}</span>
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div class="chatscroll" data-scroll>
+            <div class="chatinner">
+              <div class="greeting" data-greeting hidden={!empty}>
+                <span class="greet-mark"><Icon name="sparkle" size={18} /></span>
+                <h1>What do you want to know?</h1>
+                <p>{multi ? `${tenders.length} tenders, read together` : tidyTitle(tenders[0]!.listing.title).slice(0, 120)}</p>
+              </div>
+              <div class="messages" role="log" aria-live="polite" aria-relevant="additions" data-thread>
+                {history.map((h) => {
+                  const a = JSON.parse(h.answer) as SpaceResult;
+                  const sources = answerSources(a.answer, a.claims);
+                  return (
+                    <>
+                      <div class="msg user">
+                        <div class="bubble">{h.question}</div>
+                        <div class="msg-meta">{h.by}, {since(h.created_at)}</div>
+                      </div>
+                      <div class="msg agent">
+                        <span class="avatar-ai" aria-hidden="true"><Icon name="sparkle" size={14} /></span>
+                        <div class="msg-body">
+                          <div class="answer" set:html={renderAnswer(a.answer, a.claims, multi)} />
+                          {sources.length > 0 && (
+                            <details class="sources">
+                              <summary><Icon name="file" size={13} />{sources.length} source{sources.length === 1 ? "" : "s"}<Icon name="chevronDown" size={13} class="chev" /></summary>
+                              <ul>
+                                {sources.map((s, i) => (
+                                  <li><a href={docViewUrl(s.tenderId, s.fileId, s.page)} target="_blank" rel="noopener" data-astro-prefetch="false"><span class="src-n">{i + 1}</span>{multi ? `${s.tenderId}, ` : ""}{s.fileId}, page {s.page}</a></li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                          <div class="msg-actions">
+                            <button type="button" class="act" data-copy-answer aria-label="Copy answer" title="Copy"><Icon name="copy" size={14} /></button>
+                            <span class="act-meta" title={`Read ${a.chunksRead.length} part${a.chunksRead.length === 1 ? "" : "s"} of the documents`}>{modelLabel(a.model)}{a.costUsd ? `, ${usd(a.costUsd)}` : ""}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })}
+              </div>
+            </div>
+            <button type="button" class="tobottom" data-tobottom aria-label="Scroll to the latest message" hidden><Icon name="arrowDown" size={14} /></button>
+          </div>
+
+          <form
+            class="composer2"
+            data-ask
+            data-ids={JSON.stringify(ids)}
+            data-multi={multi ? "1" : ""}
+            data-history={JSON.stringify(history.slice(-4).flatMap((h) => [{ role: "user", content: h.question }, { role: "assistant", content: (JSON.parse(h.answer) as SpaceResult).answer }]))}
+            data-local
+          >
+            <div class="composer-box">
+              <label for="question" class="visually-hidden">Your question</label>
+              <textarea id="question" name="question" rows="1" enterkeyhint="send" autocomplete="off" placeholder={`Ask about ${subject}`}>{preset}</textarea>
+              <div class="composer-row">
+                <span class="composer-hint">Shift + Enter for a new line</span>
+                <button class="sendbtn" type="submit" aria-label="Send" data-send disabled={!preset}>
+                  <Icon name="arrowUp" size={16} class="i-send" />
+                  <Icon name="square" size={14} class="i-stop" />
+                </button>
+              </div>
+            </div>
+            <div class="suggest" data-suggest hidden={!empty}>
+              {suggestions.map((s, i) => (
+                <button type="button" class="suggest-card" data-prompt={s.q} style={`--i:${i}`}>
+                  <b>{s.title}</b>
+                  <span>{s.sub}</span>
+                </button>
+              ))}
+            </div>
+            <p class="composer-note">Answers come only from the tender documents. Check the cited page before you rely on one.</p>
+            <div data-error class="chat-error" role="alert" hidden></div>
+            <span class="visually-hidden" aria-live="polite" data-status></span>
+          </form>
+        </>
+      )
+    }
+  </div>
+
+  <script>
+    import { initChat } from "../lib/chat";
+    document.addEventListener("astro:page-load", initChat);
+  </script>
+</App>

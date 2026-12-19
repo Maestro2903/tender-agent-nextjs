@@ -1,0 +1,75 @@
+---
+import { env } from "cloudflare:workers";
+import App from "../layouts/App.astro";
+import Icon from "../components/Icon.astro";
+import ScoreRing from "../components/ScoreRing.astro";
+import { TenderStore } from "../agent/store";
+import { deadline, DECISION_LABEL, GATE_LABEL, hasScore, inr, int, PORTAL_NAME, tidyTitle } from "../lib/format";
+
+const a = Astro.url.searchParams.get("a");
+const b = Astro.url.searchParams.get("b");
+const store = new TenderStore(env);
+const pair = (await Promise.all([a, b].map((id) => (id ? store.get(id) : null)))).filter((t) => !!t);
+if (pair.length < 2) return Astro.redirect(a ? `/tenders/${encodeURIComponent(a)}` : "/");
+const [x, y] = pair as [NonNullable<(typeof pair)[0]>, NonNullable<(typeof pair)[0]>];
+const gateIds = [...new Set([...(x.scorecard?.gates ?? []), ...(y.scorecard?.gates ?? [])].map((g) => g.gateId))];
+const gate = (t: typeof x, id: string) => t.scorecard?.gates.find((g) => g.gateId === id);
+const rows: [string, (t: typeof x) => string][] = [
+  ["Buyer", (t) => t.listing.buyerOffice || t.listing.buyerOrg || "–"],
+  ["Portal", (t) => PORTAL_NAME[t.listing.portal] ?? t.listing.portal],
+  ["Closes", (t) => { const d = deadline(t.fields.bidEndAt ?? t.listing.bidEndAt); return d ? `${d.date} (${d.text})` : "Not stated"; }],
+  ["Estimated value", (t) => inr(t.fields.estimatedValueInr) || "Not stated"],
+  ["EMD", (t) => (t.fields.emdAmountInr !== null ? inr(t.fields.emdAmountInr) || "Nil" : "Not stated")],
+  ["Minimum turnover", (t) => inr(t.fields.minTurnoverInr) || "Not stated"],
+  ["Past experience", (t) => (t.fields.pastExperienceYears !== null ? `${t.fields.pastExperienceYears} years` : "Not stated")],
+  ["Total quantity", (t) => int(t.fields.totalQuantity ?? t.listing.quantity) || "Not stated"],
+  ["Delivery", (t) => [t.fields.deliveryLocation, t.fields.deliveryDays ? `${t.fields.deliveryDays} days` : ""].filter(Boolean).join(", ") || "Not stated"],
+];
+const tone = (st: string) => (st === "pass" || st === "pass_exempt" ? "ok" : st === "fail" ? "bad" : "warn");
+---
+<App title="Compare tenders" nav="board">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Board</a><Icon name="chevronRight" size={13} /><span>Compare</span></nav>
+  <div class="head">
+    <div><h1>Compare two tenders</h1></div>
+    <div class="actions">
+      <a class="btn primary" href={`/ask?t=${encodeURIComponent(x.tenderId)}&t=${encodeURIComponent(y.tenderId)}&q=${encodeURIComponent("Compare these tenders: scope, eligibility, EMD, deadlines and which suits us better")}`}><Icon name="message" size={15} />Ask the agent to compare</a>
+    </div>
+  </div>
+  <div class="card table-card">
+    <div class="table-wrap" style="margin-top:0;border-top:0">
+      <table>
+        <colgroup><col style="width:180px" /><col /><col /></colgroup>
+        <thead>
+          <tr>
+            <th></th>
+            {[x, y].map((t) => (
+              <th style="white-space:normal;background:var(--surface);padding-top:18px;padding-bottom:14px">
+                <div style="display:flex;gap:12px;align-items:center">
+                  <ScoreRing score={hasScore(t.scorecard) ? t.scorecard!.score : null} size={44} />
+                  <div>
+                    <a href={`/tenders/${encodeURIComponent(t.tenderId)}`} style="color:var(--ink);font-size:14px;font-weight:600">{tidyTitle(t.listing.title).slice(0, 110)}</a>
+                    <div class="tiny faint mono" style="margin-top:2px">{t.listing.refNo}{t.scorecard ? `, ${DECISION_LABEL[t.scorecard.decision]}` : ""}</div>
+                  </div>
+                </div>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, fn]) => <tr><td class="muted">{label}</td>{[x, y].map((t) => <td style="font-weight:500">{fn(t)}</td>)}</tr>)}
+          {gateIds.map((id) => {
+            const gx = gate(x, id);
+            const gy = gate(y, id);
+            return (
+              <tr>
+                <td class="muted">{gx?.label ?? gy?.label ?? id}</td>
+                {[gx, gy].map((g) => <td>{g ? <><span class={`pill ${tone(g.status)}`}>{GATE_LABEL[g.status].text}</span><div class="tiny faint" style="margin-top:4px">{g.required}</div></> : <span class="faint">–</span>}</td>)}
+              </tr>
+            );
+          })}
+          <tr><td class="muted">Why</td>{[x, y].map((t) => <td class="small">{t.scorecard?.reasons.slice(0, 2).join(" ") ?? ""}</td>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</App>

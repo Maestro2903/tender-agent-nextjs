@@ -1,0 +1,256 @@
+/**
+ * Tender storage: one D1 row per tender (the full record as JSON plus a few columns the board filters
+ * on) and one file "folder" per tender (R2, or KV when the account has no R2) for the PDFs and read results:
+ *
+ *   tenders/<tender_id>/v<version>/<file_id>.pdf    source document
+ *   tenders/<tender_id>/read/<file_id>.json         page text, chunks, header fields, links
+ *   tenders/<tender_id>/read/<file_id>.md           full markdown with <!-- page: N --> anchors
+ *
+ * The agent never writes the human decision columns (human_*): only the dashboard's decide action does.
+ */
+import { TRIAGE_RULES } from "./score/triage";
+import { getDb } from "./db";
+import { files, type StoredFile } from "./files";
+import { pagesToMarkdown } from "./read/pdf";
+import type { DocumentFile, Listing, ReadResult, Tender } from "./types";
+import { emptyFields } from "./types";
+import { nowIso } from "./time";
+
+export const tenderIdOf = (l: Pick<Listing, "portal" | "portalId">) => `${l.portal}-${l.portalId}`;
+
+export function newTender(listing: Listing): Tender {
+  return {
+    tenderId: tenderIdOf(listing),
+    listing,
+    seenOn: [listing.detailUrl || listing.refNo],
+    duplicateOf: null,
+    documents: [],
+    skippedLinks: [],
+    fields: emptyFields(),
+    claims: [],
+    scorecard: null,
+    explanation: null,
+    status: "new",
+    version: 1,
+    corrigenda: [],
+    chunksRead: [],
+    errors: [],
+    steps: {},
+  };
+}
+
+export interface TenderRow {
+  tender_id: string;
+  portal: string;
+  ref_no: string;
+  title: string;
+  buyer_org: string;
+  location: string;
+  bid_end_at: string | null;
+  version: number;
+  status: string;
+  decision: string | null;
+  score: number | null;
+  score_min: number | null;
+  score_max: number | null;
+  verified_ratio: number | null;
+  escalate: number;
+  duplicate_of: string | null;
+  human_decision: string | null;
+  human_reason: string | null;
+  human_by: string | null;
+  human_at: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  data: string;
+}
+
+function titleWords(s: string): Set<string> {
+  return new Set((s.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !["and", "for", "the", "with", "supply"].includes(w)));
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+export class TenderStore {
+  constructor(private env: Env) {}
+
+  private db() {
+    return getDb(this.env);
+  }
+
+  async get(tenderId: string): Promise<Tender | null> {
+    const db = await this.db();
+    const row = await db.prepare("SELECT data FROM tenders WHERE tender_id = ?1").bind(tenderId).first<{ data: string }>();
+    return row ? (JSON.parse(row.data) as Tender) : null;
+  }
+
+  async row(tenderId: string): Promise<TenderRow | null> {
+    const db = await this.db();
+    return db.prepare("SELECT * FROM tenders WHERE tender_id = ?1").bind(tenderId).first<TenderRow>();
+  }
+
+  async save(t: Tender): Promise<void> {
+    const db = await this.db();
+    const now = nowIso();
+    const s = t.scorecard;
+    const bidEnd = t.fields.bidEndAt ?? t.listing.bidEndAt;
+    await db
+      .prepare(
+        `INSERT INTO tenders (tender_id, portal, portal_id, ref_no, title, buyer_org, location, bid_end_at, published_at, version,
+           status, decision, score, score_min, score_max, verified_ratio, escalate, duplicate_of, data, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?20)
+         ON CONFLICT(tender_id) DO UPDATE SET ref_no = ?4, title = ?5, buyer_org = ?6, location = ?7, bid_end_at = ?8,
+           published_at = ?9, version = ?10, status = ?11, decision = ?12, score = ?13, score_min = ?14, score_max = ?15,
+           verified_ratio = ?16, escalate = ?17, duplicate_of = ?18, data = ?19, updated_at = ?20`,
+      )
+      .bind(
+        t.tenderId, t.listing.portal, t.listing.portalId, t.listing.refNo, t.listing.title, t.listing.buyerOrg,
+        t.fields.deliveryLocation || t.listing.location, bidEnd, t.listing.publishedAt, t.version, t.status,
+        s?.decision ?? null, s?.score ?? null, s?.scoreMin ?? null, s?.scoreMax ?? null,
+        t.explanation?.verifiedRatio ?? null, s?.escalate ? 1 : 0, t.duplicateOf, JSON.stringify(t), now,
+      )
+      .run();
+  }
+
+  async knownVersion(tenderId: string): Promise<number | null> {
+    const db = await this.db();
+    const row = await db.prepare("SELECT version FROM tenders WHERE tender_id = ?1").bind(tenderId).first<{ version: number }>();
+    return row?.version ?? null;
+  }
+
+  /** Same tender seen on another portal: same ref no, or same buyer + closing date (±1 day) + similar title. */
+  async findDuplicate(l: Listing): Promise<string | null> {
+    const db = await this.db();
+    const id = tenderIdOf(l);
+    if (l.refNo) {
+      const r = await db
+        .prepare("SELECT tender_id FROM tenders WHERE ref_no = ?1 AND tender_id != ?2 AND portal != ?3 AND duplicate_of IS NULL LIMIT 1")
+        .bind(l.refNo, id, l.portal)
+        .first<{ tender_id: string }>();
+      if (r) return r.tender_id;
+    }
+    if (!l.bidEndAt || !l.buyerOrg) return null;
+    const end = new Date(l.bidEndAt).getTime();
+    const rows = await db
+      .prepare("SELECT tender_id, title, bid_end_at FROM tenders WHERE buyer_org = ?1 AND portal != ?2 AND duplicate_of IS NULL")
+      .bind(l.buyerOrg, l.portal)
+      .all<{ tender_id: string; title: string; bid_end_at: string | null }>();
+    const words = titleWords(l.title);
+    for (const r of rows.results) {
+      if (!r.bid_end_at) continue;
+      if (Math.abs(new Date(r.bid_end_at).getTime() - end) <= 86_400_000 && jaccard(words, titleWords(r.title)) >= 0.5) return r.tender_id;
+    }
+    return null;
+  }
+
+  /**
+   * Upsert a collected listing. A known tender whose closing date moved, or that GeM flags with a
+   * corrigendum, becomes a new version: its steps run again and the board shows "updated, review again".
+   */
+  async upsertListing(l: Listing, corrigendum = false): Promise<{ tender: Tender; change: "new" | "updated" | "unchanged" }> {
+    const id = tenderIdOf(l);
+    const known = await this.get(id);
+    if (!known) {
+      const t = newTender(l);
+      await this.save(t);
+      await this.addChange(id, 1, `First seen on ${l.portal.toUpperCase()}`);
+      return { tender: t, change: "new" };
+    }
+    const moved = (known.listing.bidEndAt ?? "") !== (l.bidEndAt ?? "") && !!l.bidEndAt;
+    if (!moved && !corrigendum) return { tender: known, change: "unchanged" };
+    const t: Tender = {
+      ...known,
+      listing: { ...known.listing, ...l, matchedTerms: [...new Set([...known.listing.matchedTerms, ...l.matchedTerms])] },
+      version: known.version + 1,
+      status: "updated",
+      corrigenda: corrigendum ? [...known.corrigenda, nowIso()] : known.corrigenda,
+      errors: [],
+    };
+    await this.save(t);
+    const parts: string[] = [];
+    if (moved) parts.push(`Closing date moved from ${known.listing.bidEndAt ?? "unknown"} to ${l.bidEndAt}`);
+    if (corrigendum) parts.push("Corrigendum published on the portal");
+    await this.addChange(id, t.version, parts.join("; "));
+    return { tender: t, change: "updated" };
+  }
+
+  async addChange(tenderId: string, version: number, summary: string): Promise<void> {
+    const db = await this.db();
+    await db.prepare("INSERT INTO tender_changes (tender_id, version, at, summary) VALUES (?1, ?2, ?3, ?4)").bind(tenderId, version, nowIso(), summary).run();
+  }
+
+  async changes(tenderId: string): Promise<{ version: number; at: string; summary: string }[]> {
+    const db = await this.db();
+    const r = await db.prepare("SELECT version, at, summary FROM tender_changes WHERE tender_id = ?1 ORDER BY id DESC").bind(tenderId).all<{ version: number; at: string; summary: string }>();
+    return r.results;
+  }
+
+  // ------------------------------------------------------------ files
+
+  get maxFileBytes(): number {
+    return files(this.env).maxBytes;
+  }
+
+  async putDocument(t: Tender, doc: Omit<DocumentFile, "key" | "version" | "tenderId">, bytes: Uint8Array): Promise<DocumentFile> {
+    const key = `tenders/${t.tenderId}/v${t.version}/${doc.fileId}.pdf`;
+    await files(this.env).put(key, bytes, doc.mime || "application/pdf");
+    return { ...doc, tenderId: t.tenderId, key, version: t.version };
+  }
+
+  async fileBytes(key: string): Promise<Uint8Array | null> {
+    return files(this.env).bytes(key);
+  }
+
+  async fileStream(key: string): Promise<StoredFile | null> {
+    return files(this.env).stream(key);
+  }
+
+  async saveRead(r: ReadResult): Promise<void> {
+    const base = `tenders/${r.tenderId}/read/${r.fileId}`;
+    const fs = files(this.env);
+    await fs.put(`${base}.json`, JSON.stringify(r), "application/json");
+    await fs.put(`${base}.md`, pagesToMarkdown(r.pages), "text/markdown; charset=utf-8");
+  }
+
+  async loadRead(tenderId: string, fileId: string): Promise<ReadResult | null> {
+    return files(this.env).json<ReadResult>(`tenders/${tenderId}/read/${fileId}.json`);
+  }
+
+  async loadReads(t: Tender): Promise<ReadResult[]> {
+    const reads = await Promise.all(t.documents.map((d) => this.loadRead(t.tenderId, d.fileId)));
+    return reads.filter((r): r is ReadResult => r !== null && t.documents.some((d) => d.fileId === r.fileId && d.sha256 === r.sha256));
+  }
+
+  /** Open tenders with unfinished work from earlier runs (budget overflow, queued write-ups, crashes, new rubric). */
+  async carryOver(rubricVersion: string, thresholdVersion: string, exclude: Set<string>): Promise<string[]> {
+    const db = await this.db();
+    const now = new Date().toISOString();
+    const rows = await db
+      .prepare(
+        `SELECT tender_id, data FROM tenders WHERE duplicate_of IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)
+         AND (decision IS NULL OR escalate = 1 OR status IN ('new', 'updated') OR json_extract(data, '$.scorecard.stage') = 'listing')
+         ORDER BY bid_end_at LIMIT 400`,
+      )
+      .bind(now)
+      .all<{ tender_id: string; data: string }>();
+    const out: string[] = [];
+    for (const r of rows.results) {
+      if (exclude.has(r.tender_id)) continue;
+      const t = JSON.parse(r.data) as Tender;
+      if (t.status === "error" && t.steps.publish === t.version) continue;
+      const s = t.scorecard;
+      const unscored = !s;
+      const unexplained = !!s && s.escalate && !t.explanation;
+      const stale = !!s && (s.rubricVersion !== rubricVersion || s.thresholdVersion !== thresholdVersion);
+      const rejudge = s?.stage === "listing" && s.triageRules !== TRIAGE_RULES;
+      if (unscored || unexplained || stale || rejudge || t.steps.publish !== t.version) out.push(r.tender_id);
+    }
+    return out;
+  }
+}

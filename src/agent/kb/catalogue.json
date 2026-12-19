@@ -1,0 +1,1215 @@
+[
+ {
+  "id": "school_classroom_desk_bench_set",
+  "name": "Classroom Desk and Bench Set",
+  "segment": "school",
+  "category": "Two-seat classroom desk with matching bench",
+  "gem_category_ids": [
+   "home_fu14684684_clas_gene_desk"
+  ],
+  "keywords": [
+   "classroom desk",
+   "desk and bench set",
+   "school desk",
+   "student furniture",
+   "two seater"
+  ],
+  "materials": [
+   "powder-coated mild steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 1200,
+   "height": 760,
+   "depth": 900
+  },
+  "specs": [
+   "two-place classroom set",
+   "rounded laminate worktop edges",
+   "under-seat book rail",
+   "knock-down steel frame"
+  ],
+  "standards": [],
+  "monthly_capacity": 900,
+  "unit_price_inr": [
+   4800,
+   7800
+  ],
+  "glb": "/kb/models/school_classroom_desk_bench_set.glb",
+  "image": "/kb/images/school_classroom_desk_bench_set.png"
+ },
+ {
+  "id": "school_student_desk",
+  "name": "Single Student Writing Desk",
+  "segment": "school",
+  "category": "Single-seat classroom desk",
+  "gem_category_ids": [
+   "home_fu14684684_clas_gene_desk"
+  ],
+  "keywords": [
+   "student desk",
+   "school desk",
+   "single classroom desk",
+   "writing desk"
+  ],
+  "materials": [
+   "powder-coated mild steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 650,
+   "height": 760,
+   "depth": 480
+  },
+  "specs": [
+   "single-seat worktop",
+   "pencil groove",
+   "book storage shelf",
+   "adjustable floor glides"
+  ],
+  "standards": [],
+  "monthly_capacity": 1400,
+  "unit_price_inr": [
+   2400,
+   3900
+  ],
+  "glb": "/kb/models/school_student_desk.glb",
+  "image": "/kb/images/school_student_desk.png"
+ },
+ {
+  "id": "school_polymer_student_chair",
+  "name": "Polymer Classroom Chair",
+  "segment": "school",
+  "category": "Stackable student chair",
+  "gem_category_ids": [],
+  "keywords": [
+   "polymer chair",
+   "classroom chair",
+   "student chair",
+   "stackable chair"
+  ],
+  "materials": [
+   "moulded polypropylene",
+   "powder-coated mild steel"
+  ],
+  "dimensions_mm": {
+   "width": 460,
+   "height": 810,
+   "depth": 500
+  },
+  "specs": [
+   "ventilated backrest",
+   "stackable shell",
+   "non-marking feet",
+   "institutional duty"
+  ],
+  "standards": [
+   "IS 17632:2022"
+  ],
+  "monthly_capacity": 1800,
+  "unit_price_inr": [
+   1250,
+   2450
+  ],
+  "glb": "/kb/models/school_polymer_student_chair.glb",
+  "image": "/kb/images/school_polymer_student_chair.png"
+ },
+ {
+  "id": "school_teacher_desk",
+  "name": "Teacher's Desk with Pedestal",
+  "segment": "school",
+  "category": "Classroom teacher desk",
+  "gem_category_ids": [],
+  "keywords": [
+   "teacher desk",
+   "classroom table",
+   "school office desk",
+   "writing table"
+  ],
+  "materials": [
+   "powder-coated mild steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 1200,
+   "height": 760,
+   "depth": 600
+  },
+  "specs": [
+   "single pedestal drawer",
+   "lockable storage",
+   "cable grommet",
+   "modesty panel"
+  ],
+  "standards": [],
+  "monthly_capacity": 260,
+  "unit_price_inr": [
+   8200,
+   14500
+  ],
+  "glb": "/kb/models/school_teacher_desk.glb",
+  "image": "/kb/images/school_teacher_desk.png"
+ },
+ {
+  "id": "school_teacher_chair",
+  "name": "Teacher's General Purpose Chair",
+  "segment": "school",
+  "category": "Institutional chair",
+  "gem_category_ids": [],
+  "keywords": [
+   "teacher chair",
+   "classroom chair",
+   "visitor chair",
+   "general purpose chair"
+  ],
+  "materials": [
+   "mild steel",
+   "moulded polymer",
+   "upholstery fabric"
+  ],
+  "dimensions_mm": {
+   "width": 520,
+   "height": 900,
+   "depth": 560
+  },
+  "specs": [
+   "padded seat",
+   "supportive back",
+   "powder-coated frame",
+   "floor-protective caps"
+  ],
+  "standards": [
+   "IS 17632:2022"
+  ],
+  "monthly_capacity": 700,
+  "unit_price_inr": [
+   2300,
+   4600
+  ],
+  "glb": "/kb/models/school_teacher_chair.glb",
+  "image": "/kb/images/school_teacher_chair.png"
+ },
+ {
+  "id": "school_library_table",
+  "name": "Library Reading Table",
+  "segment": "school",
+  "category": "Multi-user library table",
+  "gem_category_ids": [],
+  "keywords": [
+   "library table",
+   "reading table",
+   "study table",
+   "reading room furniture"
+  ],
+  "materials": [
+   "powder-coated mild steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 1800,
+   "height": 750,
+   "depth": 900
+  },
+  "specs": [
+   "four-place reading surface",
+   "steel underframe",
+   "rounded corners",
+   "wire-management channel"
+  ],
+  "standards": [],
+  "monthly_capacity": 180,
+  "unit_price_inr": [
+   12500,
+   24500
+  ],
+  "glb": "/kb/models/school_library_table.glb",
+  "image": "/kb/images/school_library_table.png"
+ },
+ {
+  "id": "school_library_book_rack",
+  "name": "Adjustable Library Book Rack",
+  "segment": "school",
+  "category": "Open book shelving unit",
+  "gem_category_ids": [],
+  "keywords": [
+   "library rack",
+   "book rack",
+   "library shelving",
+   "adjustable metal shelving"
+  ],
+  "materials": [
+   "powder-coated steel"
+  ],
+  "dimensions_mm": {
+   "width": 900,
+   "height": 1800,
+   "depth": 350
+  },
+  "specs": [
+   "five adjustable shelves",
+   "stiffened uprights",
+   "wall anchoring points",
+   "raised toe kick"
+  ],
+  "standards": [
+   "IS 1883:2020",
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 240,
+  "unit_price_inr": [
+   9800,
+   19800
+  ],
+  "glb": "/kb/models/school_library_book_rack.glb",
+  "image": "/kb/images/school_library_book_rack.png"
+ },
+ {
+  "id": "school_polymer_sitting_arrangement",
+  "name": "Polymer Sitting Arrangement Bench",
+  "segment": "school",
+  "category": "Three-place moulded polymer bench",
+  "gem_category_ids": [],
+  "keywords": [
+   "polymer sitting arrangement",
+   "polymer bench",
+   "classroom seating",
+   "waiting bench"
+  ],
+  "materials": [
+   "moulded polypropylene",
+   "powder-coated mild steel"
+  ],
+  "dimensions_mm": {
+   "width": 1500,
+   "height": 820,
+   "depth": 520
+  },
+  "specs": [
+   "three-seat continuous shell",
+   "washable surface",
+   "steel support frame",
+   "anti-slip feet"
+  ],
+  "standards": [],
+  "monthly_capacity": 320,
+  "unit_price_inr": [
+   7200,
+   14500
+  ],
+  "glb": "/kb/models/school_polymer_sitting_arrangement.glb",
+  "image": "/kb/images/school_polymer_sitting_arrangement.png"
+ },
+ {
+  "id": "hospital_fowler_bed",
+  "name": "Manual Fowler's Hospital Bed",
+  "segment": "hospital",
+  "category": "Adult adjustable patient bed",
+  "gem_category_ids": [],
+  "keywords": [
+   "fowler bed",
+   "hospital bed",
+   "patient bed",
+   "adjustable bed",
+   "medical bed frame"
+  ],
+  "materials": [
+   "powder-coated mild steel",
+   "stainless steel",
+   "laminated bed panels"
+  ],
+  "dimensions_mm": {
+   "width": 1000,
+   "height": 1050,
+   "depth": 2150
+  },
+  "specs": [
+   "manual two-section backrest",
+   "crank adjustment",
+   "side rails",
+   "four castors with two brakes"
+  ],
+  "standards": [
+   "IS 7378:1974",
+   "IS 17635:2022"
+  ],
+  "monthly_capacity": 85,
+  "unit_price_inr": [
+   42000,
+   79000
+  ],
+  "glb": "/kb/models/hospital_fowler_bed.glb",
+  "image": "/kb/images/hospital_fowler_bed.png"
+ },
+ {
+  "id": "hospital_bedside_locker",
+  "name": "Hospital Bedside Locker",
+  "segment": "hospital",
+  "category": "Patient bedside storage unit",
+  "gem_category_ids": [],
+  "keywords": [
+   "bedside locker",
+   "bed side locker",
+   "patient locker",
+   "hospital storage cabinet"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "stainless steel handle"
+  ],
+  "dimensions_mm": {
+   "width": 450,
+   "height": 760,
+   "depth": 450
+  },
+  "specs": [
+   "single drawer",
+   "lower cupboard",
+   "removable shelf",
+   "easy-clean top"
+  ],
+  "standards": [
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 340,
+  "unit_price_inr": [
+   6200,
+   11900
+  ],
+  "glb": "/kb/models/hospital_bedside_locker.glb",
+  "image": "/kb/images/hospital_bedside_locker.png"
+ },
+ {
+  "id": "hospital_overbed_table",
+  "name": "Height-Adjustable Overbed Table",
+  "segment": "hospital",
+  "category": "Mobile patient overbed table",
+  "gem_category_ids": [],
+  "keywords": [
+   "overbed table",
+   "over bed table",
+   "hospital table",
+   "patient bedside table"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "laminated tabletop"
+  ],
+  "dimensions_mm": {
+   "width": 900,
+   "height": 1050,
+   "depth": 500
+  },
+  "specs": [
+   "height-adjustable column",
+   "C-shaped base",
+   "four twin-wheel castors",
+   "wipe-clean top"
+  ],
+  "standards": [],
+  "monthly_capacity": 260,
+  "unit_price_inr": [
+   7800,
+   16500
+  ],
+  "glb": "/kb/models/hospital_overbed_table.glb",
+  "image": "/kb/images/hospital_overbed_table.png"
+ },
+ {
+  "id": "hospital_examination_couch",
+  "name": "Examination Couch with Step",
+  "segment": "hospital",
+  "category": "Clinical examination couch",
+  "gem_category_ids": [],
+  "keywords": [
+   "examination couch",
+   "examination table",
+   "treatment couch",
+   "clinic furniture"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "foam",
+   "medical-grade vinyl"
+  ],
+  "dimensions_mm": {
+   "width": 650,
+   "height": 800,
+   "depth": 1900
+  },
+  "specs": [
+   "upholstered platform",
+   "adjustable head section",
+   "storage shelf",
+   "detachable step stool"
+  ],
+  "standards": [],
+  "monthly_capacity": 100,
+  "unit_price_inr": [
+   18500,
+   36000
+  ],
+  "glb": "/kb/models/hospital_examination_couch.glb",
+  "image": "/kb/images/hospital_examination_couch.png"
+ },
+ {
+  "id": "hospital_patient_trolley",
+  "name": "Patient Transfer Trolley",
+  "segment": "hospital",
+  "category": "Mobile patient transfer trolley",
+  "gem_category_ids": [],
+  "keywords": [
+   "patient trolley",
+   "transfer trolley",
+   "hospital trolley",
+   "stretcher trolley"
+  ],
+  "materials": [
+   "stainless steel",
+   "powder-coated steel",
+   "washable platform"
+  ],
+  "dimensions_mm": {
+   "width": 700,
+   "height": 850,
+   "depth": 1950
+  },
+  "specs": [
+   "raised side rails",
+   "four swivel castors",
+   "two wheel brakes",
+   "cleanable patient platform"
+  ],
+  "standards": [],
+  "monthly_capacity": 45,
+  "unit_price_inr": [
+   28000,
+   62000
+  ],
+  "glb": "/kb/models/hospital_patient_trolley.glb",
+  "image": "/kb/images/hospital_patient_trolley.png"
+ },
+ {
+  "id": "hospital_round_stool",
+  "name": "Height-Adjustable Clinical Stool",
+  "segment": "hospital",
+  "category": "Medical staff stool",
+  "gem_category_ids": [],
+  "keywords": [
+   "hospital stool",
+   "revolving stool",
+   "clinical stool",
+   "medical stool"
+  ],
+  "materials": [
+   "stainless steel",
+   "moulded polyurethane"
+  ],
+  "dimensions_mm": {
+   "width": 480,
+   "height": 650,
+   "depth": 480
+  },
+  "specs": [
+   "height-adjustable seat",
+   "circular foot ring",
+   "five-star base",
+   "twin-wheel castors"
+  ],
+  "standards": [
+   "IS 17632:2022"
+  ],
+  "monthly_capacity": 240,
+  "unit_price_inr": [
+   3400,
+   7200
+  ],
+  "glb": "/kb/models/hospital_round_stool.glb",
+  "image": "/kb/images/hospital_round_stool.png"
+ },
+ {
+  "id": "hospital_medicine_trolley",
+  "name": "Stainless Steel Medicine Trolley",
+  "segment": "hospital",
+  "category": "Two-shelf clinical service trolley",
+  "gem_category_ids": [],
+  "keywords": [
+   "medicine trolley",
+   "dressing trolley",
+   "hospital trolley",
+   "stainless trolley"
+  ],
+  "materials": [
+   "stainless steel",
+   "rubber castors"
+  ],
+  "dimensions_mm": {
+   "width": 600,
+   "height": 950,
+   "depth": 450
+  },
+  "specs": [
+   "two raised-edge shelves",
+   "push handle",
+   "four swivel castors",
+   "two brakes"
+  ],
+  "standards": [],
+  "monthly_capacity": 120,
+  "unit_price_inr": [
+   9800,
+   21500
+  ],
+  "glb": "/kb/models/hospital_medicine_trolley.glb",
+  "image": "/kb/images/hospital_medicine_trolley.png"
+ },
+ {
+  "id": "hospital_patient_record_cabinet",
+  "name": "Patient Record Storage Cabinet",
+  "segment": "hospital",
+  "category": "Lockable clinical records cabinet",
+  "gem_category_ids": [],
+  "keywords": [
+   "patient record holder",
+   "records cabinet",
+   "hospital file storage",
+   "filing cabinet"
+  ],
+  "materials": [
+   "powder-coated steel"
+  ],
+  "dimensions_mm": {
+   "width": 900,
+   "height": 1800,
+   "depth": 450
+  },
+  "specs": [
+   "four adjustable shelves",
+   "lockable hinged doors",
+   "label holders",
+   "anti-tip provision"
+  ],
+  "standards": [
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 130,
+  "unit_price_inr": [
+   17200,
+   33800
+  ],
+  "glb": "/kb/models/hospital_patient_record_cabinet.glb",
+  "image": "/kb/images/hospital_patient_record_cabinet.png"
+ },
+ {
+  "id": "office_steel_almirah",
+  "name": "Steel Almirah with Shelves",
+  "segment": "office",
+  "category": "Lockable steel storage cupboard",
+  "gem_category_ids": [
+   "home_fu14684684_acco_fu82806882_st05844582"
+  ],
+  "keywords": [
+   "steel almirah",
+   "almirah",
+   "cupboard",
+   "wardrobe",
+   "office storage"
+  ],
+  "materials": [
+   "powder-coated mild steel"
+  ],
+  "dimensions_mm": {
+   "width": 900,
+   "height": 1980,
+   "depth": 450
+  },
+  "specs": [
+   "two hinged doors",
+   "four adjustable shelves",
+   "three-point locking provision",
+   "stiffened body"
+  ],
+  "standards": [
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 400,
+  "unit_price_inr": [
+   16800,
+   34500
+  ],
+  "glb": "/kb/models/office_steel_almirah.glb",
+  "image": "/kb/images/office_steel_almirah.png"
+ },
+ {
+  "id": "office_revolving_chair",
+  "name": "Ergonomic Revolving Work Chair",
+  "segment": "office",
+  "category": "Adjustable task chair",
+  "gem_category_ids": [],
+  "keywords": [
+   "revolving chair",
+   "swivel chair",
+   "work chair",
+   "office chair",
+   "task chair"
+  ],
+  "materials": [
+   "mild steel",
+   "moulded polymer",
+   "mesh fabric",
+   "polyurethane"
+  ],
+  "dimensions_mm": {
+   "width": 680,
+   "height": 1160,
+   "depth": 680
+  },
+  "specs": [
+   "gas-lift height adjustment",
+   "synchronised tilt",
+   "adjustable arms",
+   "five-castor base"
+  ],
+  "standards": [
+   "IS 17631:2022"
+  ],
+  "monthly_capacity": 620,
+  "unit_price_inr": [
+   5800,
+   15900
+  ],
+  "glb": "/kb/models/office_revolving_chair.glb",
+  "image": "/kb/images/office_revolving_chair.png"
+ },
+ {
+  "id": "office_executive_table",
+  "name": "Executive Office Table",
+  "segment": "office",
+  "category": "Manager workstation desk",
+  "gem_category_ids": [],
+  "keywords": [
+   "executive table",
+   "office desk",
+   "manager desk",
+   "writing table",
+   "work table"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 1600,
+   "height": 760,
+   "depth": 800
+  },
+  "specs": [
+   "full modesty panel",
+   "side pedestal",
+   "lockable drawer",
+   "cable grommet"
+  ],
+  "standards": [
+   "IS 17633:2022"
+  ],
+  "monthly_capacity": 180,
+  "unit_price_inr": [
+   18500,
+   42500
+  ],
+  "glb": "/kb/models/office_executive_table.glb",
+  "image": "/kb/images/office_executive_table.png"
+ },
+ {
+  "id": "office_conference_table",
+  "name": "Modular Conference Table",
+  "segment": "office",
+  "category": "Modular meeting room table",
+  "gem_category_ids": [],
+  "keywords": [
+   "conference table",
+   "meeting table",
+   "modular table",
+   "boardroom table"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 3000,
+   "height": 750,
+   "depth": 1200
+  },
+  "specs": [
+   "four-module top",
+   "central cable raceway",
+   "stable steel base",
+   "rounded meeting edges"
+  ],
+  "standards": [
+   "IS 17633:2022"
+  ],
+  "monthly_capacity": 45,
+  "unit_price_inr": [
+   42000,
+   115000
+  ],
+  "glb": "/kb/models/office_conference_table.glb",
+  "image": "/kb/images/office_conference_table.png"
+ },
+ {
+  "id": "office_visitor_chair",
+  "name": "Padded Visitor Chair",
+  "segment": "office",
+  "category": "Institutional visitor chair",
+  "gem_category_ids": [],
+  "keywords": [
+   "visitor chair",
+   "reception chair",
+   "waiting area chair",
+   "general purpose chair"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "upholstery fabric",
+   "foam"
+  ],
+  "dimensions_mm": {
+   "width": 560,
+   "height": 850,
+   "depth": 590
+  },
+  "specs": [
+   "fixed four-leg frame",
+   "upholstered seat and back",
+   "stackable frame",
+   "floor glides"
+  ],
+  "standards": [
+   "IS 17632:2022"
+  ],
+  "monthly_capacity": 900,
+  "unit_price_inr": [
+   2600,
+   5900
+  ],
+  "glb": "/kb/models/office_visitor_chair.glb",
+  "image": "/kb/images/office_visitor_chair.png"
+ },
+ {
+  "id": "office_workstation_desk",
+  "name": "Two-Person Modular Workstation",
+  "segment": "office",
+  "category": "Shared office desk system",
+  "gem_category_ids": [],
+  "keywords": [
+   "workstation",
+   "office table",
+   "modular desk",
+   "computer workstation furniture"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "prelaminated particle board",
+   "acoustic panel"
+  ],
+  "dimensions_mm": {
+   "width": 2400,
+   "height": 1200,
+   "depth": 1400
+  },
+  "specs": [
+   "two work surfaces",
+   "central privacy screen",
+   "shared cable tray",
+   "knock-down frame"
+  ],
+  "standards": [
+   "IS 17633:2022"
+  ],
+  "monthly_capacity": 80,
+  "unit_price_inr": [
+   28500,
+   69000
+  ],
+  "glb": "/kb/models/office_workstation_desk.glb",
+  "image": "/kb/images/office_workstation_desk.png"
+ },
+ {
+  "id": "office_file_cabinet",
+  "name": "Four-Drawer Filing Cabinet",
+  "segment": "office",
+  "category": "Lockable document storage unit",
+  "gem_category_ids": [],
+  "keywords": [
+   "file cabinet",
+   "filing cabinet",
+   "document storage",
+   "office cupboard"
+  ],
+  "materials": [
+   "powder-coated steel"
+  ],
+  "dimensions_mm": {
+   "width": 500,
+   "height": 1320,
+   "depth": 650
+  },
+  "specs": [
+   "four full-extension drawers",
+   "anti-tip interlock",
+   "central lock",
+   "label windows"
+  ],
+  "standards": [
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 220,
+  "unit_price_inr": [
+   15800,
+   32800
+  ],
+  "glb": "/kb/models/office_file_cabinet.glb",
+  "image": "/kb/images/office_file_cabinet.png"
+ },
+ {
+  "id": "office_library_shelving",
+  "name": "Double-Sided Library Shelving Rack",
+  "segment": "office",
+  "category": "Adjustable library storage rack",
+  "gem_category_ids": [],
+  "keywords": [
+   "library rack",
+   "metal shelving",
+   "adjustable shelving rack",
+   "book storage"
+  ],
+  "materials": [
+   "powder-coated steel"
+  ],
+  "dimensions_mm": {
+   "width": 1200,
+   "height": 2100,
+   "depth": 700
+  },
+  "specs": [
+   "double-sided access",
+   "six adjustable shelves per side",
+   "bolted uprights",
+   "floor anchor plates"
+  ],
+  "standards": [
+   "IS 1883:2020",
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 95,
+  "unit_price_inr": [
+   22500,
+   46500
+  ],
+  "glb": "/kb/models/office_library_shelving.glb",
+  "image": "/kb/images/office_library_shelving.png"
+ },
+ {
+  "id": "hostel_single_bed",
+  "name": "Hostel Single Bed Frame",
+  "segment": "hostel",
+  "category": "Adult single bed",
+  "gem_category_ids": [],
+  "keywords": [
+   "hostel bed",
+   "single bed",
+   "metal bed",
+   "dormitory bed"
+  ],
+  "materials": [
+   "powder-coated mild steel"
+  ],
+  "dimensions_mm": {
+   "width": 1000,
+   "height": 900,
+   "depth": 2000
+  },
+  "specs": [
+   "welded side rails",
+   "slatted sleeping deck",
+   "bolt-on headboard",
+   "floor-protective feet"
+  ],
+  "standards": [
+   "IS 17635:2022"
+  ],
+  "monthly_capacity": 240,
+  "unit_price_inr": [
+   9800,
+   18500
+  ],
+  "glb": "/kb/models/hostel_single_bed.glb",
+  "image": "/kb/images/hostel_single_bed.png"
+ },
+ {
+  "id": "hostel_bunk_bed",
+  "name": "Two-Tier Hostel Bunk Bed",
+  "segment": "hostel",
+  "category": "Adult bunk bed frame",
+  "gem_category_ids": [],
+  "keywords": [
+   "bunk bed",
+   "hostel bunk",
+   "dormitory bed",
+   "double deck bed"
+  ],
+  "materials": [
+   "powder-coated mild steel"
+  ],
+  "dimensions_mm": {
+   "width": 1000,
+   "height": 1750,
+   "depth": 2000
+  },
+  "specs": [
+   "two sleeping decks",
+   "upper guard rail",
+   "fixed access ladder",
+   "bolted frame"
+  ],
+  "standards": [
+   "IS 17635:2022"
+  ],
+  "monthly_capacity": 75,
+  "unit_price_inr": [
+   24500,
+   44500
+  ],
+  "glb": "/kb/models/hostel_bunk_bed.glb",
+  "image": "/kb/images/hostel_bunk_bed.png"
+ },
+ {
+  "id": "hostel_clothes_locker",
+  "name": "Steel Clothes Locker",
+  "segment": "hostel",
+  "category": "Single-compartment clothes locker",
+  "gem_category_ids": [],
+  "keywords": [
+   "steel clothes locker",
+   "hostel locker",
+   "metal locker",
+   "wardrobe"
+  ],
+  "materials": [
+   "powder-coated steel"
+  ],
+  "dimensions_mm": {
+   "width": 450,
+   "height": 1800,
+   "depth": 500
+  },
+  "specs": [
+   "ventilated hinged door",
+   "coat hook",
+   "lock hasp",
+   "upper shelf"
+  ],
+  "standards": [
+   "IS 3314:1984",
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 500,
+  "unit_price_inr": [
+   7200,
+   14800
+  ],
+  "glb": "/kb/models/hostel_clothes_locker.glb",
+  "image": "/kb/images/hostel_clothes_locker.png"
+ },
+ {
+  "id": "hostel_study_table",
+  "name": "Hostel Study Table",
+  "segment": "hostel",
+  "category": "Single-user study desk",
+  "gem_category_ids": [],
+  "keywords": [
+   "hostel study table",
+   "study desk",
+   "writing table",
+   "student furniture"
+  ],
+  "materials": [
+   "powder-coated mild steel",
+   "prelaminated particle board"
+  ],
+  "dimensions_mm": {
+   "width": 1200,
+   "height": 760,
+   "depth": 600
+  },
+  "specs": [
+   "single drawer",
+   "open book shelf",
+   "rounded worktop corners",
+   "steel frame"
+  ],
+  "standards": [
+   "IS 17633:2022"
+  ],
+  "monthly_capacity": 320,
+  "unit_price_inr": [
+   6900,
+   13500
+  ],
+  "glb": "/kb/models/hostel_study_table.glb",
+  "image": "/kb/images/hostel_study_table.png"
+ },
+ {
+  "id": "lab_work_bench",
+  "name": "Laboratory Work Bench",
+  "segment": "lab",
+  "category": "General-purpose laboratory work table",
+  "gem_category_ids": [],
+  "keywords": [
+   "lab bench",
+   "laboratory table",
+   "work bench",
+   "science lab furniture"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "chemical-resistant compact laminate"
+  ],
+  "dimensions_mm": {
+   "width": 1800,
+   "height": 900,
+   "depth": 750
+  },
+  "specs": [
+   "chemical-resistant work surface",
+   "stiffened steel frame",
+   "rear service rail",
+   "adjustable feet"
+  ],
+  "standards": [
+   "IS 17633:2022"
+  ],
+  "monthly_capacity": 70,
+  "unit_price_inr": [
+   28500,
+   68000
+  ],
+  "glb": "/kb/models/lab_work_bench.glb",
+  "image": "/kb/images/lab_work_bench.png"
+ },
+ {
+  "id": "lab_stool",
+  "name": "Laboratory Work Stool",
+  "segment": "lab",
+  "category": "Height-adjustable laboratory stool",
+  "gem_category_ids": [],
+  "keywords": [
+   "lab stool",
+   "laboratory stool",
+   "workshop stool",
+   "general purpose stool"
+  ],
+  "materials": [
+   "stainless steel",
+   "moulded polymer"
+  ],
+  "dimensions_mm": {
+   "width": 460,
+   "height": 680,
+   "depth": 460
+  },
+  "specs": [
+   "height-adjustable seat",
+   "foot ring",
+   "non-slip base",
+   "cleanable seat surface"
+  ],
+  "standards": [
+   "IS 17632:2022"
+  ],
+  "monthly_capacity": 260,
+  "unit_price_inr": [
+   2800,
+   6200
+  ],
+  "glb": "/kb/models/lab_stool.glb",
+  "image": "/kb/images/lab_stool.png"
+ },
+ {
+  "id": "lab_reagent_cabinet",
+  "name": "Laboratory Reagent Storage Cabinet",
+  "segment": "lab",
+  "category": "Lockable chemical storage furniture",
+  "gem_category_ids": [],
+  "keywords": [
+   "reagent cabinet",
+   "laboratory storage cabinet",
+   "lab cupboard",
+   "chemical storage furniture"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "chemical-resistant liner"
+  ],
+  "dimensions_mm": {
+   "width": 900,
+   "height": 1800,
+   "depth": 500
+  },
+  "specs": [
+   "lockable double doors",
+   "adjustable shelves",
+   "spill-retaining lower tray",
+   "ventilation provision"
+  ],
+  "standards": [
+   "IS 17634:2022"
+  ],
+  "monthly_capacity": 65,
+  "unit_price_inr": [
+   19500,
+   42000
+  ],
+  "glb": "/kb/models/lab_reagent_cabinet.glb",
+  "image": "/kb/images/lab_reagent_cabinet.png"
+ },
+ {
+  "id": "lab_instrument_table",
+  "name": "Laboratory Instrument Table",
+  "segment": "lab",
+  "category": "Stable instrument work table",
+  "gem_category_ids": [],
+  "keywords": [
+   "instrument table",
+   "laboratory table",
+   "equipment bench",
+   "lab work table"
+  ],
+  "materials": [
+   "powder-coated steel",
+   "laminated worktop"
+  ],
+  "dimensions_mm": {
+   "width": 1200,
+   "height": 900,
+   "depth": 700
+  },
+  "specs": [
+   "reinforced frame",
+   "level-adjustable feet",
+   "rear upstand",
+   "under-table shelf"
+  ],
+  "standards": [
+   "IS 17633:2022"
+  ],
+  "monthly_capacity": 110,
+  "unit_price_inr": [
+   14200,
+   32500
+  ],
+  "glb": "/kb/models/lab_instrument_table.glb",
+  "image": "/kb/images/lab_instrument_table.png"
+ }
+]

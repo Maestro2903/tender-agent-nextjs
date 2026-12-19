@@ -1,0 +1,47 @@
+---
+import { env } from "cloudflare:workers";
+import App from "../layouts/App.astro";
+import Icon from "../components/Icon.astro";
+import { getDb } from "../agent/db";
+import { since } from "../lib/format";
+
+const db = await getDb(env);
+const notes = (await db.prepare("SELECT id, kind, title, body, tender_id, created_at, read_at FROM notifications ORDER BY id DESC LIMIT 100").all<{ id: number; kind: string; title: string; body: string; tender_id: string | null; created_at: string; read_at: string | null }>()).results;
+const unread = notes.filter((n) => !n.read_at).length;
+const KIND: Record<string, { text: string; pill: string; icon: "alert" | "clock" | "hourglass" | "activity" }> = {
+  alert: { text: "Alert", pill: "bad", icon: "alert" },
+  reminder: { text: "Reminder", pill: "warn", icon: "clock" },
+  deadline: { text: "Deadline", pill: "hot", icon: "hourglass" },
+  run: { text: "Run", pill: "info", icon: "activity" },
+};
+---
+<App title="Notifications" nav="notifications">
+  <div class="head">
+    <div><h1>Notifications</h1></div>
+    {unread > 0 && <div class="actions"><form method="post" action="/api/notifications"><button class="btn" type="submit"><Icon name="check" size={15} />Mark all read</button></form></div>}
+  </div>
+  {
+    notes.length === 0 ? (
+      <div class="card empty dotted"><span class="glyph"><Icon name="bell" size={20} /></span><h2>Nothing yet</h2><p>Reminders follow the times set in Settings.</p></div>
+    ) : (
+      <div class="card" style="overflow:hidden">
+        {notes.map((n, i) => {
+          const k = KIND[n.kind] ?? KIND.run;
+          return (
+            <div style={`display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 20px;${i ? "border-top:1px solid var(--line);" : ""}${n.read_at ? "" : "background:color-mix(in srgb, var(--accent-soft) 45%, transparent)"}`}>
+              <span class={`gicon ${k.pill === "bad" ? "bad" : k.pill === "info" ? "" : "warn"}`} style="width:30px;height:30px;background:var(--press)"><Icon name={k.icon} size={15} /></span>
+              <div style="min-width:0">
+                <div style={`font-weight:${n.read_at ? 400 : 500}`}>{n.tender_id ? <a class="link" href={`/tenders/${encodeURIComponent(n.tender_id)}`}>{n.title}</a> : n.title}</div>
+                {n.body && <div class="small muted" style="margin-top:2px">{n.body}</div>}
+              </div>
+              <div style="display:grid;justify-items:end;gap:4px">
+                <span class={`pill ${k.pill}`}>{k.text}</span>
+                <span class="tiny faint">{since(n.created_at)}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )
+  }
+</App>

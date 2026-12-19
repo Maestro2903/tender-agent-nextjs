@@ -1,0 +1,41 @@
+{
+  "portal": "GeM BidPlus (bidplus.gem.gov.in)",
+  "segment": "office",
+  "bid_number": "GEM/2026/B/8349608",
+  "gem_b_id": 10253393,
+  "title": "Modular Extendable Conference Table (V2), Modular Table / Meeting Table / Centre Table (V2), Composite Office Tables (IS 8126), Executive Table (V4), Revolving Chair (V5), Chair for General Purpose, Waiting Area / Reception Chair or Seat (V2), Steel Almirah / Cabinets (V4), Computer Table (V3)",
+  "listing_items_field": "Modular Extendable Conference Table (V2),Modular Table / Meeting Table / Centre Table (V2),...",
+  "buyer": "Public Works Circle Amravati, Public Works Department, Government of Maharashtra",
+  "total_quantity": 1517,
+  "url": "https://bidplus.gem.gov.in/showbidDocument/10253393",
+  "bid_end_datetime_ist": "2026-12-14T21:00:00+05:30",
+  "bid_opening_datetime_ist": "2026-12-15T21:00:00+05:30",
+  "api_final_end_date_sort": "2026-12-14T21:00:00Z",
+  "api_note": "all-bids-data returns IST wall-clock time with a misleading Z suffix",
+  "found_via": "POST https://bidplus.gem.gov.in/all-bids-data (keyword search, ongoing_bids)",
+  "downloaded_at": "2026-12-04",
+  "login_required": false,
+  "captcha_required": false,
+  "files": [
+    {
+      "file": "GeM-Bidding-10253393.pdf",
+      "role": "GeM system-generated bid document (wkhtmltopdf, bilingual Hindi/English)",
+      "url": "https://bidplus.gem.gov.in/showbidDocument/10253393",
+      "pages": 61,
+      "sha256": "31a7d84c7dee3ced1fbba11f11d15683ebdd455157467239461f90f8263cb7a0"
+    },
+    {
+      "file": "attachment-ATC.pdf",
+      "role": "Buyer Additional Terms & Conditions (29 pages)",
+      "url": "https://fulfilment.gem.gov.in/contract/slafds?fileDownloadPath=SLA_UPLOAD_PATH/2026/Dec/GEM_2026_B_8349608/CLM0010/Terms_ebf899ef-6f5a-4c16-88a51796309945024_buyconpwdamt.pdf",
+      "pages": 29,
+      "sha256": "0cd240fdbbe4e2c83874041e77b8c297369771aa4b4284e91453963ee1f690a1"
+    }
+  ],
+  "linked_but_not_fetched": [
+    {
+      "url": "https://bidplus.gem.gov.in/resources/upload_nas/DecQ426/bidding/excel/bid-10253393/1796309731.xlsx",
+      "reason": "robots.txt disallows /resources/ on bidplus.gem.gov.in (BoQ xlsx)"
+    }
+  ]
+}

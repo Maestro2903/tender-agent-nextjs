@@ -1,0 +1,155 @@
+---
+/**
+ * The site's own PDF viewer: the browser's built-in viewer (search, zoom, print) framed beside what the
+ * agent read from this document. Every cited fact jumps to its page. "Open in new tab" and "Download" are
+ * always there, and phones that cannot show a PDF inline get those two buttons instead of an empty frame.
+ */
+import { env } from "cloudflare:workers";
+import App from "../../../../layouts/App.astro";
+import Icon from "../../../../components/Icon.astro";
+import { FIELD_LABELS } from "../../../../agent/extract/extractor";
+import { TenderStore } from "../../../../agent/store";
+import { isVerified } from "../../../../agent/types";
+import { claimValue, DOC_LABEL, docViewUrl, fileSize, fileUrl, PORTAL_NAME, portalLink, tidyTitle } from "../../../../lib/format";
+
+const id = Astro.params.id!;
+const fileId = Astro.params.file!;
+const t = await new TenderStore(env).get(id);
+if (!t) return new Response("Tender not found", { status: 404 });
+const doc = t.documents.find((d) => d.fileId === fileId);
+if (!doc) return Astro.redirect(`/tenders/${encodeURIComponent(id)}`);
+const pages = doc.pages ?? 0;
+const page = Math.max(1, Math.min(pages || 9999, Number(Astro.url.searchParams.get("page")) || 1));
+const title = tidyTitle(t.listing.title) || t.listing.refNo || t.tenderId;
+const onPortal = portalLink(t.listing);
+// What the agent took from this document, in page order; one line per fact.
+const facts = t.claims
+  .filter((c) => c.fileId === fileId && isVerified(c) && c.source !== "system2" && FIELD_LABELS[c.field])
+  .sort((a, b) => a.page - b.page || a.field.localeCompare(b.field))
+  .filter((c, i, all) => all.findIndex((x) => x.field === c.field && x.value === c.value) === i)
+  .slice(0, 80);
+const src = (p: number) => `${fileUrl(id, fileId)}#page=${p}&view=FitH&navpanes=0`;
+---
+<App title={`${DOC_LABEL[doc.kind] ?? doc.kind} · ${t.listing.refNo || t.tenderId}`} nav="board">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/">Board</a><Icon name="chevronRight" size={13} />
+    <a href={`/tenders/${encodeURIComponent(id)}`} class="mono">{t.listing.refNo || t.tenderId}</a><Icon name="chevronRight" size={13} />
+    <span>{DOC_LABEL[doc.kind] ?? doc.kind}</span>
+  </nav>
+
+  <div class="head pdfhead">
+    <div style="min-width:0">
+      <h1>{DOC_LABEL[doc.kind] ?? doc.kind}</h1>
+      <p class="clip">{title}</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href={fileUrl(id, fileId, { page })} target="_blank" rel="noopener" data-astro-prefetch="false" data-pdf-newtab><Icon name="external" size={15} />Open in new tab</a>
+      <a class="btn" href={fileUrl(id, fileId, { download: true })} download data-astro-prefetch="false"><Icon name="download" size={15} />Download</a>
+      {onPortal && <a class="btn ghost" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note}><Icon name="globe" size={15} />Open on {PORTAL_NAME[t.listing.portal] ?? "the portal"}</a>}
+    </div>
+  </div>
+
+  <div class="pdfbar">
+    {t.documents.length > 1 && (
+      <nav class="segmented" aria-label="Documents">
+        {t.documents.map((d) => (
+          <a href={docViewUrl(id, d.fileId)} aria-current={d.fileId === fileId ? "page" : undefined} data-astro-prefetch="false">
+            {DOC_LABEL[d.kind] ?? d.kind}<span class="count">{d.pages ?? "?"}</span>
+          </a>
+        ))}
+      </nav>
+    )}
+    <span class="faint small">{pages ? `${pages} pages` : "Pages not counted"}, {fileSize(doc.bytes)}</span>
+    <form class="pagejump" data-pagejump data-local>
+      <label for="pg">Page</label>
+      <input id="pg" name="page" type="number" min="1" max={pages || undefined} value={page} inputmode="numeric" />
+      {pages ? <span class="faint small">of {pages}</span> : null}
+      <button class="btn sm" type="submit">Go</button>
+    </form>
+  </div>
+
+  <div class="pdfgrid">
+    <div class="card pdfframe" data-pdf data-src={fileUrl(id, fileId)}>
+      <iframe src={src(page)} title={`${DOC_LABEL[doc.kind] ?? doc.kind}, page ${page}`} data-pdf-frame></iframe>
+      <div class="pdf-fallback" hidden data-pdf-fallback>
+        <span class="glyph"><Icon name="file" size={22} /></span>
+        <h2>This browser cannot show PDFs inside the page</h2>
+        <p>Open it in a new tab (your browser's PDF viewer or app) or save it.</p>
+        <div class="actions">
+          <a class="btn primary" href={fileUrl(id, fileId, { page })} target="_blank" rel="noopener" data-astro-prefetch="false"><Icon name="external" size={15} />Open in new tab</a>
+          <a class="btn" href={fileUrl(id, fileId, { download: true })} download data-astro-prefetch="false"><Icon name="download" size={15} />Download</a>
+        </div>
+      </div>
+    </div>
+
+    <aside class="card pdfrail">
+      <div class="card-head"><div><h2>Read from this document</h2><p>{facts.length ? `${facts.length} facts, each checked against the page` : "No facts were taken from this document"}</p></div></div>
+      {facts.length > 0 && (
+        <ul class="factlist">
+          {facts.map((c) => (
+            <li>
+              <button type="button" class="fact" data-goto={c.page} title={`“${c.quote}”`}>
+                <span class="f-top"><b>{FIELD_LABELS[c.field] ?? c.field}</b><span class="pg mono">p.{c.page}</span></span>
+                <span class="f-val">{claimValue(c.field, c.value || c.text)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {t.documents.length > 0 && (
+        <div class="card-body pdfdocs">
+          <h3>All documents</h3>
+          {t.documents.map((d) => (
+            <a href={docViewUrl(id, d.fileId)} class={d.fileId === fileId ? "on" : ""} data-astro-prefetch="false">
+              <span class="fileglyph">PDF</span>
+              <span><b>{DOC_LABEL[d.kind] ?? d.kind}</b><span class="tiny faint">{d.pages ?? "?"} pages, {fileSize(d.bytes)}</span></span>
+            </a>
+          ))}
+        </div>
+      )}
+    </aside>
+  </div>
+
+  <script>
+    document.addEventListener("astro:page-load", () => {
+      const box = document.querySelector<HTMLElement>("[data-pdf]");
+      if (!box) return;
+      const frame = box.querySelector<HTMLIFrameElement>("[data-pdf-frame]")!;
+      const fallback = box.querySelector<HTMLElement>("[data-pdf-fallback]")!;
+      const input = document.querySelector<HTMLInputElement>("#pg");
+      const newTab = document.querySelector<HTMLAnchorElement>("[data-pdf-newtab]");
+      // Phones that cannot render a PDF inline would show an empty frame or start a download.
+      if (navigator.pdfViewerEnabled === false) {
+        frame.remove();
+        fallback.hidden = false;
+        return;
+      }
+      const go = (page: number) => {
+        const max = Number(input?.max) || Infinity;
+        const p = Math.max(1, Math.min(max, Math.round(page) || 1));
+        // A fresh frame is the one jump every browser's viewer honours (the file itself comes from cache).
+        const next = frame.cloneNode() as HTMLIFrameElement;
+        next.src = `${box.dataset.src}#page=${p}&view=FitH&navpanes=0`;
+        next.title = frame.title.replace(/page \d+/, `page ${p}`);
+        box.replaceChild(next, box.querySelector("[data-pdf-frame]")!);
+        if (input) input.value = String(p);
+        if (newTab) newTab.href = `${box.dataset.src}#page=${p}`;
+        const url = new URL(location.href);
+        url.searchParams.set("page", String(p));
+        history.replaceState(history.state, "", url);
+      };
+      document.querySelector<HTMLFormElement>("[data-pagejump]")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // not a navigation: the page router must leave it alone
+        go(Number(input?.value));
+      });
+      document.querySelectorAll<HTMLButtonElement>("[data-goto]").forEach((b) =>
+        b.addEventListener("click", () => {
+          document.querySelectorAll(".fact.on").forEach((x) => x.classList.remove("on"));
+          b.classList.add("on");
+          go(Number(b.dataset.goto));
+        }),
+      );
+    });
+  </script>
+</App>

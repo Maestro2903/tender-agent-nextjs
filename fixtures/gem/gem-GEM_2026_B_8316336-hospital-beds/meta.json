@@ -1,0 +1,53 @@
+{
+  "portal": "GeM BidPlus (bidplus.gem.gov.in)",
+  "segment": "hospital",
+  "bid_number": "GEM/2026/B/8316336",
+  "gem_b_id": 10214926,
+  "title": "Fowler Bed, Patient Bed Mattress, Wheel Chair, Three seater Steel Bench, Iron Stool, Patient Trolleys, Examination Couch, Bed side locker, Load trolley, Metal cloth locker, Shoe Rack, Patient Record Holder, Revolving Stool, Over bed table, SS Medicine Box",
+  "listing_items_field": "Fowler Bed,Patient Bed Mattress,Wheel Chair,Three seater Steel Bench,Iron Stool,...",
+  "buyer": "Safdarjung Hospital, Department of Health and Family Welfare, Ministry of Health and Family Welfare",
+  "total_quantity": null,
+  "url": "https://bidplus.gem.gov.in/showbidDocument/10214926",
+  "bid_end_datetime_ist": "2026-12-24T12:00:00+05:30",
+  "bid_opening_datetime_ist": "2026-12-25T12:00:00+05:30",
+  "api_final_end_date_sort": "2026-12-24T12:00:00Z",
+  "api_note": "all-bids-data returns IST wall-clock time with a misleading Z suffix",
+  "found_via": "POST https://bidplus.gem.gov.in/all-bids-data (keyword search, ongoing_bids)",
+  "downloaded_at": "2026-12-04",
+  "login_required": false,
+  "captcha_required": false,
+  "files": [
+    {
+      "file": "GeM-Bidding-10214926.pdf",
+      "role": "GeM system-generated bid document (wkhtmltopdf, bilingual Hindi/English)",
+      "url": "https://bidplus.gem.gov.in/showbidDocument/10214926",
+      "pages": 17,
+      "sha256": "225f0fead90f73e938f35971843986795c5666cfa4ed128fb756fd5562ac5b00"
+    },
+    {
+      "file": "attachment-specifications.pdf",
+      "role": "Buyer technical specifications for hospital furniture (BoQ document)",
+      "url": "https://mkp.gem.gov.in/uploaded_documents/51/16/877/OrderItem/BoqDocument/2026/11/25/hospital_furniture_specifications_2026-11-25-18-58-29_dfd87cba0615928030c96bf6cd7826a6.pdf",
+      "pages": 3,
+      "sha256": "bf4cfa3200139a953e54eb4721fc176ccbe22a5fee2855e28cfa2d3f7b9f7c7d"
+    },
+    {
+      "file": "attachment-ATC.pdf",
+      "role": "Buyer ATC: Integrity Pact clause (2 pages)",
+      "url": "https://fulfilment.gem.gov.in/contract/slafds?fileDownloadPath=SLA_UPLOAD_PATH/2026/Nov/GEM_2026_B_8316336/CL10360/Intipac_ec788d6f-dec3-4880-a6121795614780774_GENERALSTORES.pdf",
+      "pages": 2,
+      "sha256": "ab6e1e3baed5b975f9a3ab3071f1c58e3ac46f813bab274853c1a356260de5fd"
+    }
+  ],
+  "linked_but_not_fetched": [
+    {
+      "url": "https://mkp.gem.gov.in/uploaded_documents/51/16/877/OrderItem/BoqLineItemsDocument/2026/11/25/boq_item_sample_file_-1_2026-11-25-18-58-29_251fbefefb6b1cee70b2bed527e77b7d.csv",
+      "reason": "not needed for PDF fixtures (BoQ line-item CSV); robots allows it"
+    },
+    {
+      "url": "https://assets-bg.gem.gov.in/resources/upload/shared_doc/general-terms-and-conditions-of-rate-contract-v1_1756814127.pdf",
+      "reason": "robots.txt on assets-bg.gem.gov.in disallows /resources/ (generic GTC, same for all bids)"
+    }
+  ],
+  "total_quantity_note": "BoQ-style bid: the bid PDF has no Total Quantity row; quantities are per line item in the specifications/BoQ"
+}

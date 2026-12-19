@@ -1,0 +1,454 @@
+---
+import { env } from "cloudflare:workers";
+import App from "../../layouts/App.astro";
+import Icon from "../../components/Icon.astro";
+import ScoreRing from "../../components/ScoreRing.astro";
+import GateBar from "../../components/GateBar.astro";
+import ProductStage from "../../components/ProductStage.astro";
+import { getDb } from "../../agent/db";
+import { FIELD_LABELS } from "../../agent/extract/extractor";
+import { SECTIONS } from "../../agent/explain/explainer";
+import { getKb } from "../../agent/kb";
+import { RUBRIC } from "../../agent/score/rubric";
+import { TenderStore } from "../../agent/store";
+import type { Claim, Tender } from "../../agent/types";
+import { isSoftNote, isVerified } from "../../agent/types";
+import { LANES } from "../../lib/board";
+import { since, deadline, DECISION_LABEL, DECISION_TONE, fmtIst, gateSummary, hasScore, HUMAN_LABEL, inr, int, joinUnique, pct, PORTAL_NAME, portalLink, tidyTitle, VERIFY_LABEL, docViewUrl, DOC_LABEL, fileSize, modelLabel } from "../../lib/format";
+
+const id = Astro.params.id!;
+const store = new TenderStore(env);
+const row = await store.row(id);
+if (!row) return new Response("Tender not found", { status: 404 });
+const t = JSON.parse(row.data) as Tender;
+const db = await getDb(env);
+if (!row.reviewed_at && Astro.locals.role !== "viewer") await db.prepare("UPDATE tenders SET reviewed_at = ?2 WHERE tender_id = ?1 AND reviewed_at IS NULL").bind(id, new Date().toISOString()).run();
+const changes = await store.changes(id);
+const decisions = (await db.prepare("SELECT decision, reason, by, at FROM decisions WHERE tender_id = ?1 ORDER BY id DESC").bind(id).all<{ decision: string; reason: string; by: string; at: string }>()).results;
+const others = (
+  await db
+    .prepare("SELECT tender_id, title, score FROM tenders WHERE tender_id != ?1 AND duplicate_of IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?2) ORDER BY score IS NULL, score DESC LIMIT 60")
+    .bind(id, new Date().toISOString())
+    .all<{ tender_id: string; title: string; score: number | null }>()
+).results;
+
+const kb = getKb();
+const s = t.scorecard;
+const l = t.listing;
+const e = t.explanation;
+const claims = new Map(t.claims.map((c) => [c.claimId, c]));
+const dl = deadline(t.fields.bidEndAt ?? l.bidEndAt);
+const lane = row.human_decision ? "decided" : s?.decision ?? "all";
+const laneLabel = LANES.find((x) => x.id === lane)?.label ?? "All open";
+// Citations open the site's PDF viewer at the cited page.
+const citeUrl = (c: Pick<Claim, "fileId" | "page">) => docViewUrl(t.tenderId, c.fileId, c.page);
+const matched = (s?.matchedProducts ?? []).slice(0, 6).map((pid) => kb.product(pid)).filter((p) => !!p);
+// Not scored yet (or System 1 was down): show the closest catalogue products by the tender's own words.
+const products = matched.length ? matched : kb.search([l.title, t.fields.itemsSummary, ...t.fields.boq.slice(0, 40).map((b) => b.item)].join(", "), 4).map((m) => m.product);
+const saved = Astro.url.searchParams.get("saved");
+const queued = Astro.url.searchParams.get("queued");
+const title = tidyTitle(l.title) || l.refNo || t.tenderId;
+const problems = t.errors.filter((x) => !isSoftNote(x));
+const softNote = t.errors.find((x) => isSoftNote(x));
+const explainFailed = t.errors.some((x) => x.startsWith("explain:"));
+const gs = gateSummary(t);
+const mainDoc = t.documents.find((d) => d.kind === "bid") ?? t.documents[0];
+const onPortal = portalLink(l);
+const toneToPill: Record<string, string> = { ok: "", warn: "warn", severe: "hot", bad: "bad", quiet: "" };
+const decisionPill: Record<string, string> = { ok: "ok", warn: "warn", severe: "hot", bad: "bad", quiet: "", info: "info" };
+
+type FieldKey = keyof typeof FIELD_LABELS;
+const FIELD_ORDER: FieldKey[] = ["bidEndAt", "bidOpenAt", "prebidAt", "estimatedValueInr", "emdAmountInr", "emdExemptMse", "minTurnoverInr", "oemTurnoverInr", "pastExperienceYears", "mseRelaxation", "startupRelaxation", "bisIsiRequired", "oemAuthorisationRequired", "deliveryLocation", "deliveryDays", "totalQuantity", "itemsSummary"];
+function showValue(k: string, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (k.endsWith("At")) return fmtIst(String(v), { year: true });
+  if (k.endsWith("Inr")) return inr(Number(v));
+  if (k === "pastExperienceYears") return `${v} year${Number(v) === 1 ? "" : "s"}`;
+  if (k === "deliveryDays") return `${v} days`;
+  if (k === "totalQuantity") return int(Number(v));
+  if (k === "itemsSummary") return tidyTitle(String(v));
+  return String(v);
+}
+const fields = t.fields as unknown as Record<string, unknown>;
+const fieldRows = FIELD_ORDER.map((k) => {
+  const cid = t.fields.claimIds[k];
+  const claim = cid ? claims.get(cid) : t.claims.find((c) => c.field === k);
+  return { k, label: FIELD_LABELS[k], value: showValue(k, fields[k]), claim };
+}).filter((r) => r.value || r.claim);
+const verifiedFields = fieldRows.filter((r) => r.claim && isVerified(r.claim)).length;
+
+const size = fileSize;
+const sentenceClaims = (ids: string[]) => ids.map((cid) => claims.get(cid)).filter((c): c is Claim => !!c);
+const dropped = t.claims.filter((c) => c.source === "system2" && !isVerified(c)).length;
+const gateTone = (st: string) => (st === "pass" || st === "pass_exempt" ? "ok" : st === "fail" ? "bad" : "warn");
+const gateIcon = (st: string) => (st === "pass" || st === "pass_exempt" ? "check" : st === "fail" ? "x" : "help");
+const verifyIcon = (st: string) => (st === "verified" || st === "moved" ? "check" : st === "fuzzy" ? "alert" : "x");
+const reasonTone = (r: string) => (/^(Strong fit|Exemptions)/.test(r) ? "ok" : /^Ineligible/.test(r) ? "bad" : /Needs a person|Not stated|could not|did not|Close call|queued|Low-confidence/.test(r) ? "warn" : "");
+const history = [
+  ...decisions.map((d) => ({ at: d.at, cls: "ok", html: `<b>${HUMAN_LABEL[d.decision]}</b> by ${d.by}: ${d.reason.replace(/</g, "&lt;")}` })),
+  ...changes.map((c) => ({ at: c.at, cls: "info", html: `${c.summary.replace(/</g, "&lt;")} <span class="faint">v${c.version}</span>` })),
+].sort((a, b) => (a.at < b.at ? 1 : -1));
+---
+<App title={title} nav="board">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/">Board</a><Icon name="chevronRight" size={13} /><a href={`/?lane=${lane}`}>{laneLabel}</a><Icon name="chevronRight" size={13} /><span class="mono">{l.refNo || t.tenderId}</span>
+  </nav>
+
+  <section class="card hero">
+    <div style="min-width:0">
+      <div class="top">
+        <span class="tag portal">{PORTAL_NAME[l.portal] ?? l.portal}</span>
+        <span class="tag mono">{l.refNo || t.tenderId}</span>
+        {s && <span class={`pill ${decisionPill[DECISION_TONE[s.decision]]}`}>{DECISION_LABEL[s.decision]}</span>}
+        {row.human_decision && <span class="pill ok">Decided: {HUMAN_LABEL[row.human_decision]}</span>}
+        {t.status === "updated" && <span class="pill warn">Updated, review again</span>}
+        {l.isReverseAuction && <span class="tag">Reverse auction</span>}
+        {t.version > 1 && <span class="tag">Version {t.version}</span>}
+      </div>
+      <h1>{title}</h1>
+      <div class="facts">
+        {joinUnique([l.buyerOffice, l.buyerDept, l.buyerOrg]) && <span><Icon name="building" size={14} />{joinUnique([l.buyerOffice, l.buyerOrg])}</span>}
+        <span><Icon name="calendar" size={14} />{dl ? <>Closes {dl.day}, {dl.date.split(", ")[1]} <span class={`pill ${toneToPill[dl.tone]}`} style="margin-left:4px">{dl.text}</span></> : "Closing date not found"}</span>
+        {t.fields.estimatedValueInr && <span><Icon name="rupee" size={14} />{inr(t.fields.estimatedValueInr)} estimated</span>}
+        {(t.fields.deliveryLocation || l.location) && <span><Icon name="pin" size={14} />{t.fields.deliveryLocation || l.location}</span>}
+      </div>
+      <div class="actionbar">
+        <details class="pop" open={saved === "error" ? true : undefined}>
+          <summary class="btn primary"><Icon name="check" size={15} />{row.human_decision ? "Change decision" : "Decide"}</summary>
+          <div class="pop-body">
+            <form class="decide" method="post" action={`/api/tenders/${encodeURIComponent(id)}/decide`}>
+              <div>
+                <h2>Your decision</h2>
+                <p class="small faint" style="margin-top:2px">Only people decide. The agent never bids and never changes this.</p>
+              </div>
+              <div class="choices" role="radiogroup" aria-label="Decision">
+                <label><input type="radio" name="decision" value="bid" required checked={row.human_decision === "bid"} />Bid</label>
+                <label><input type="radio" name="decision" value="no_bid" checked={row.human_decision === "no_bid"} />No bid</label>
+                <label><input type="radio" name="decision" value="hold" checked={row.human_decision === "hold"} />Hold</label>
+              </div>
+              <div class="field">
+                <label for="reason">Reason</label>
+                <textarea id="reason" name="reason" rows="3" required placeholder="What decided it, for the team and for next time">{row.human_reason ?? ""}</textarea>
+              </div>
+              <button class="btn primary" type="submit"><span class="spin" aria-hidden="true"></span>Save decision</button>
+            </form>
+          </div>
+        </details>
+        <a class="btn" href={`/ask?t=${encodeURIComponent(id)}`}><Icon name="message" size={15} />Ask about this tender</a>
+        {
+          others.length > 0 && (
+            <details class="pop">
+              <summary class="btn"><Icon name="compare" size={15} />Compare</summary>
+              <div class="pop-body">
+                <form class="decide" method="get" action="/compare">
+                  <input type="hidden" name="a" value={id} />
+                  <label for="cmp">Compare with</label>
+                  <select id="cmp" name="b" required>
+                    {others.map((o) => <option value={o.tender_id}>{o.score ?? "–"}  {tidyTitle(o.title).slice(0, 70)}</option>)}
+                  </select>
+                  <button class="btn primary" type="submit">Compare</button>
+                </form>
+              </div>
+            </details>
+          )
+        }
+        {mainDoc && <a class="btn" href={docViewUrl(t.tenderId, mainDoc.fileId)} title="Read the bid document here, beside what the agent took from it"><Icon name="file" size={15} />Open PDF</a>}
+        {onPortal && <a class="btn ghost" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note} title={`Opens ${PORTAL_NAME[l.portal] ?? "the portal"} and copies ${onPortal.copy} to search there`}><Icon name="external" size={15} />Open on {PORTAL_NAME[l.portal] ?? "the portal"}</a>}
+        <form class="push" method="post" action={`/api/tenders/${encodeURIComponent(id)}/rerun`} data-confirm="Read and score this tender again with the current settings and models?">
+          <button class="btn ghost" type="submit"><span class="spin" aria-hidden="true"></span><Icon name="refresh" size={15} />Score again</button>
+        </form>
+      </div>
+    </div>
+    <div class="scorecol">
+      <ScoreRing score={hasScore(s) ? s!.score : null} size={96} stroke={6} />
+      <small>{!s ? "Not scored yet" : !hasScore(s) ? "No System 1 answer yet" : s.scoreMin !== s.scoreMax ? `Score out of 100, range ${s.scoreMin}–${s.scoreMax}` : "Score out of 100"}</small>
+      {s?.gates.length ? <><GateBar gates={s.gates} /><small class={`st-${gs.tone === "ok" ? "ok" : gs.tone === "bad" ? "bad" : "warn"}`} style="font-weight:500">{gs.text}</small></> : null}
+    </div>
+  </section>
+
+  {saved === "1" && <template data-flash="Decision saved" data-flash-text={row.human_decision === "bid" ? "You will get a reminder before the bid closes." : undefined} />}
+  {queued && <template data-flash="Added to the next run" data-flash-text="A run is already going, so this tender is processed in the next one." data-flash-tone="info" />}
+  {row.human_decision && <div class="notice"><Icon name="user" /><span><b>{HUMAN_LABEL[row.human_decision]}</b>, decided by {row.human_by} on {fmtIst(row.human_at)}. {row.human_reason}</span></div>}
+  {t.status === "updated" && <div class="notice warn"><Icon name="alert" /><span>This tender changed after it was first scored: {changes[0]?.summary ?? "new version"}. Check the reasons again.</span></div>}
+  {problems.length > 0 && <div class="notice bad"><Icon name="alert" /><span>{problems.join("; ")}</span></div>}
+
+  <div class="detail">
+    <div class="stack">
+      <section class="card" id="why">
+        <div class="card-head">
+          <div>
+            <h2>Why</h2>
+            <p>{e && !e.hidden ? `${pct(e.verifiedRatio)} of the write-up is verified against the PDF` : "The decision, computed in code from the gates and System 1"}</p>
+          </div>
+        </div>
+        <div class="card-body">
+          {
+            s ? (
+              <ul class="why-list">
+                {s.reasons.map((r) => {
+                  const tone = reasonTone(r);
+                  return (
+                    <li>
+                      <span class={`bullet ${tone}`}><Icon name={tone === "ok" ? "check" : tone === "bad" ? "x" : tone === "warn" ? "alert" : "chevronRight"} size={13} /></span>
+                      <span>{r}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p class="muted">Not scored yet. It is scored in the next run.</p>
+            )
+          }
+          {
+            e && !e.hidden && (
+              <div class="writeup">
+                {SECTIONS.map((h) => {
+                  const list = sentenceClaims(e.sections.find((x) => x.heading === h)?.claimIds ?? []);
+                  return list.length ? (
+                    <>
+                      <h3>{h}</h3>
+                      {list.map((c) => (
+                        <p>
+                          {c.text}
+                          <a class="cite" href={citeUrl(c)} title={`“${c.quote}”`}>p.{c.page} {c.fileId}</a>
+                        </p>
+                      ))}
+                    </>
+                  ) : null;
+                })}
+                {dropped > 0 && <p class="tiny faint" style="margin-top:12px">{dropped} sentence{dropped === 1 ? " was" : "s were"} dropped because the quote was not found in the PDF.</p>}
+              </div>
+            )
+          }
+          {e?.hidden && <div class="notice warn" style="margin:16px 0 0"><Icon name="alert" /><span>The write-up is hidden: only {pct(e.verifiedRatio)} of its sentences could be checked against the PDF. Fields and gates are still checked one by one.</span></div>}
+          {!e && s?.escalate && !explainFailed && <p class="small faint" style="margin-top:14px">The System 2 write-up is queued for the next run.</p>}
+          {!e && explainFailed && <p class="small faint" style="margin-top:14px">The System 2 write-up could not be written. Use “Score again” once a model is available.</p>}
+        </div>
+      </section>
+
+      <section class="card table-card" id="fields">
+        <div class="card-head">
+          <div>
+            <h2>Fields</h2>
+            <p>{fieldRows.length ? `${verifiedFields} of ${fieldRows.length} verified word for word in the documents` : "Pulled from the documents, each with its quote"}</p>
+          </div>
+        </div>
+        {softNote && <div class="notice warn" style="margin:14px 20px 0"><Icon name="alert" /><span>{softNote}</span></div>}
+        {
+          fieldRows.length ? (
+            <div class="table-wrap">
+              <table>
+                <colgroup><col style="width:190px" /><col /><col style="width:240px" /></colgroup>
+                <thead><tr><th>Field</th><th>Value</th><th>Source</th></tr></thead>
+                <tbody>
+                  {fieldRows.map((r) => (
+                    <tr>
+                      <td class="muted">{r.label}</td>
+                      <td style="font-weight:500">{r.value || <span class="faint" style="font-weight:400">Not verified</span>}</td>
+                      <td>
+                        {r.claim ? (
+                          <>
+                            <span class={`verify st-${VERIFY_LABEL[r.claim.status].tone === "ok" ? "ok" : VERIFY_LABEL[r.claim.status].tone === "warn" ? "warn" : "bad"}`} title={r.claim.source === "header_regex" ? "Read by code from the GeM header" : `Extracted by ${modelLabel(r.claim.model)}`}>
+                              <Icon name={verifyIcon(r.claim.status)} size={13} />{VERIFY_LABEL[r.claim.status].text}
+                            </span>
+                            <a class="cite" href={citeUrl(r.claim)} title={`“${r.claim.quote}”`}>p.{r.claim.page} {r.claim.fileId}</a>
+                          </>
+                        ) : (
+                          <span class="faint">–</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div class="card-body"><p class="muted">No fields yet{t.documents.length ? "" : ": no documents were downloaded for this tender"}.</p></div>
+          )
+        }
+        {
+          t.fields.boq.length > 0 && (
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Bill of quantities</th><th class="num">Quantity</th><th>Source</th></tr></thead>
+                <tbody>
+                  {t.fields.boq.map((b) => {
+                    const c = claims.get(b.claimId);
+                    return (
+                      <tr>
+                        <td>{b.item}{b.description && <div class="tiny faint">{b.description.slice(0, 160)}</div>}</td>
+                        <td class="num mono">{b.quantity !== null ? `${int(b.quantity)} ${b.unit}` : ""}</td>
+                        <td>{c && <a class="cite" href={citeUrl(c)}>p.{c.page} {c.fileId}</a>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </section>
+
+      <section class="card" id="gates">
+        <div class="card-head">
+          <div>
+            <h2>Eligibility</h2>
+            <p>Numbers and dates compared in code against our company profile, never by a model</p>
+          </div>
+        </div>
+        {
+          s?.gates.length ? (
+            <div style="margin-top:14px">
+              <div class="gate thead" style="margin-top:0"><span /><span>Gate</span><span>Tender asks</span><span>We have</span></div>
+              {s.gates.map((g) => (
+                <div class="gate">
+                  <span class={`gicon ${gateTone(g.status)}`}><Icon name={gateIcon(g.status)} size={13} /></span>
+                  <span>
+                    <span class="glabel">{g.label}</span>
+                    {g.claimIds.map((cid) => claims.get(cid)).filter((c) => !!c).slice(0, 1).map((c) => <a class="cite" href={citeUrl(c!)}>p.{c!.page}</a>)}
+                  </span>
+                  <span>{g.required}</span>
+                  <span class="muted gours" title={g.ours.length > 120 ? g.ours : undefined}>{g.ours}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div class="card-body"><p class="muted">Not checked yet.</p></div>
+          )
+        }
+      </section>
+
+      <section class="card table-card" id="system1">
+        <div class="card-head">
+          <div>
+            <h2>System 1</h2>
+            <p>{s ? (s.answers.length ? `Answered by ${modelLabel(s.answers[0].model)}` : "No scorer was available, so this tender goes to a person") : "Not scored yet"}</p>
+          </div>
+        </div>
+        {
+          s?.answers.length ? (
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Question</th><th>Answer</th><th>Probability we act on</th><th class="num">Weight</th></tr></thead>
+                <tbody>
+                  {s.answers.map((a) => {
+                    const r = RUBRIC.find((x) => x.id === a.questionId);
+                    const answer = a.primitive === "noul" ? (a.value === "true" ? "Yes" : "No") : a.primitive === "score" ? `${a.score !== null ? a.score.toFixed(1) : a.value} of 3` : a.value;
+                    return (
+                      <tr>
+                        <td>{r?.label ?? a.questionId}{r?.decisive && <span class="tag" style="margin-left:6px;height:18px">decisive</span>}</td>
+                        <td style="font-weight:500">{answer}{a.reasonCode && <div class="tiny faint">{a.reasonCode.replace(/_/g, " ")}</div>}</td>
+                        <td>
+                          <div style="display:flex;align-items:center;gap:10px">
+                            <div class="bar" style="flex:1;max-width:180px"><i style={`width:${Math.round(a.pAct * 100)}%`} /></div>
+                            <span class="mono">{pct(a.pAct)}</span>
+                          </div>
+                        </td>
+                        <td class="num mono faint">{r ? `${Math.round(r.weight * 100)}%` : ""}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div class="card-body" />
+          )
+        }
+      </section>
+
+      <section class="card" id="products">
+        <div class="card-head">
+          <div>
+            <h2>What we would supply</h2>
+            <p>{matched.length ? "Our catalogue products that match the items in this tender" : "Closest catalogue products by the tender's wording; scoring confirms the match"}</p>
+          </div>
+          <a class="btn sm ghost" href="/catalogue">Catalogue</a>
+        </div>
+        <div class="card-body">
+          {
+            products.length ? (
+              <div class="products">
+                {products.map((p) => (
+                  <div class="card product">
+                    <ProductStage product={p!} />
+                    <div class="body">
+                      <b>{p!.name}</b>
+                      <span class="faint">{p!.category}</span>
+                      <div class="tiny muted" style="margin-top:8px">{p!.dimensions_mm.width} × {p!.dimensions_mm.depth} × {p!.dimensions_mm.height} mm</div>
+                      <div class="tiny muted">{inr(p!.unit_price_inr[0])}–{inr(p!.unit_price_inr[1])} a unit, {int(p!.monthly_capacity)} a month</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p class="muted">No catalogue product matches the items in this tender.</p>
+            )
+          }
+        </div>
+      </section>
+    </div>
+
+    <aside class="rail">
+      <section class="card">
+        <div class="card-head"><div><h2>Key facts</h2><p>Verified values only</p></div></div>
+        <div class="card-body" style="padding-top:8px">
+          <dl class="kv">
+            <div><dt><Icon name="calendar" size={14} />Bid closes</dt><dd>{t.fields.bidEndAt ? fmtIst(t.fields.bidEndAt) : <span class="faint">–</span>}</dd></div>
+            <div><dt><Icon name="clock" size={14} />Bid opens</dt><dd>{t.fields.bidOpenAt ? fmtIst(t.fields.bidOpenAt) : <span class="faint">–</span>}</dd></div>
+            <div><dt><Icon name="rupee" size={14} />Estimated value</dt><dd class="mono">{inr(t.fields.estimatedValueInr) || <span class="faint">–</span>}</dd></div>
+            <div><dt><Icon name="shield" size={14} />EMD</dt><dd class="mono">{t.fields.emdAmountInr !== null ? inr(t.fields.emdAmountInr) || "Nil" : <span class="faint">–</span>}</dd></div>
+            <div><dt><Icon name="activity" size={14} />Min. turnover</dt><dd class="mono">{inr(t.fields.minTurnoverInr) || <span class="faint">–</span>}</dd></div>
+            <div><dt><Icon name="layers" size={14} />Quantity</dt><dd class="mono">{int(t.fields.totalQuantity ?? l.quantity) || <span class="faint">–</span>}</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h2>Documents</h2><p>{t.documents.length ? `${t.documents.length} saved, ${t.documents.reduce((n, d) => n + (d.pages ?? 0), 0)} pages` : "None downloaded"}</p></div></div>
+        {t.documents.map((d) => (
+          <a class="doc" href={docViewUrl(t.tenderId, d.fileId)}>
+            <span class="fileglyph">PDF</span>
+            <span class="doc-main">
+              <b>{DOC_LABEL[d.kind] ?? d.kind}</b>
+              <span class="tiny faint">{d.pages ?? "?"} pages, {size(d.bytes)}, <span class="mono" title={d.sha256}>{d.sha256.slice(0, 8)}</span></span>
+            </span>
+            <Icon name="external" size={14} class="faint" />
+          </a>
+        ))}
+        {t.skippedLinks.length > 0 && (
+          <div class="card-body" style="border-top:1px solid var(--line)">
+            <h3 style="margin-bottom:8px">Left for a person</h3>
+            {t.skippedLinks.map((sl) => (
+              <p class="tiny" style="margin-bottom:8px">
+                <a class="link" href={sl.url} target="_blank" rel="noopener" style="word-break:break-all">{sl.url.replace(/^https?:\/\//, "").slice(0, 60)}…</a>
+                <span class="faint" style="display:block">{sl.reason}</span>
+              </p>
+            ))}
+          </div>
+        )}
+        {!t.documents.length && !t.skippedLinks.length && <div class="card-body" />}
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h2>History</h2></div></div>
+        <ul class="timeline tl2">
+          {history.map((h) => (
+            <li class={h.cls}>
+              <span class="tl-ic" aria-hidden="true"><Icon name={h.cls === "ok" ? "check" : "refresh"} size={13} /></span>
+              <div class="tl-body">
+                <div set:html={h.html} />
+                <time class="tiny faint" datetime={h.at} title={fmtIst(h.at)}>{since(h.at)}</time>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </aside>
+  </div>
+  <script>
+    import { enable3d } from "../../lib/viewer";
+    enable3d();
+  </script>
+</App>

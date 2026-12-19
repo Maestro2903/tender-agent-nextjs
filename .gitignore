@@ -1,0 +1,18 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# build and local runtime state
+node_modules/
+dist/
+.astro/
+.wrangler/
+.cloudflare/
+.DS_Store
+
+# real tender PDFs used as test fixtures (downloaded from GeM; not ours to redistribute)
+fixtures/**/*.pdf
+

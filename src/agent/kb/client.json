@@ -1,0 +1,103 @@
+{
+  "name": "Demo Furniture Works (fictional)",
+  "avg_turnover_inr": 48500000,
+  "years_in_business": 17,
+  "is_manufacturer": true,
+  "mse_udyam": true,
+  "udyam_no": "UDYAM-XX-00-0000000",
+  "startup_dpiit": false,
+  "bis_licences": [
+    "IS 7378:1974 — Bed, Fowler's, Hospital",
+    "IS 17631:2022 — Work Chairs",
+    "IS 17632:2022 — General Purpose Chairs and Stools",
+    "IS 17633:2022 — Tables and Desks",
+    "IS 17634:2022 — Storage Units",
+    "IS 17635:2022 — Beds",
+    "IS 1883:2020 — Metal Shelving Racks (Adjustable Type)",
+    "IS 3314:1984 — Steel Clothes Lockers"
+  ],
+  "iso": ["ISO 9001:2015", "ISO 14001:2015", "ISO 45001:2018"],
+  "states_served": ["Tamil Nadu", "Karnataka", "Kerala", "Andhra Pradesh", "Telangana", "Maharashtra", "Puducherry"],
+  "min_order_inr": 25000,
+  "max_order_inr": 18000000,
+  "typical_delivery_days": 45,
+  "blacklisted": false,
+  "segments": ["school", "hospital", "office", "hostel", "lab"],
+  "does_not_make": ["mattresses", "wheelchairs", "medical electronics", "computers"],
+
+  "profile": {
+    "legal_name": "Demo Furniture Works Private Limited (fictional)",
+    "constitution": "Private limited company",
+    "incorporated": 2009,
+    "headquarters": "Coimbatore, Tamil Nadu",
+    "ids": {
+      "gstin": "33XXXXX0000X1ZX",
+      "pan": "XXXXX0000X",
+      "cin": "UXXXXXTN2009PTCXXXXXX",
+      "gem_seller_id": "GEM-SELLER-XXXXXX"
+    }
+  },
+  "financials": [
+    { "fy": "2022-23", "turnover_inr": 41200000, "net_profit_inr": 2470000 },
+    { "fy": "2023-24", "turnover_inr": 48800000, "net_profit_inr": 3120000 },
+    { "fy": "2024-25", "turnover_inr": 55500000, "net_profit_inr": 3890000 }
+  ],
+  "net_worth_inr": 19400000,
+  "bank_solvency_inr": 15000000,
+  "mse_category": "Small",
+  "make_in_india": { "class": "Class-I local supplier", "local_content_pct": 74 },
+  "gem": { "seller_rating": 4.6, "vendor_assessment": "Completed, as OEM", "orders_completed": 312 },
+  "certifications": [
+    { "name": "ISO 9001:2015", "scope": "Design and manufacture of steel and wooden institutional furniture", "valid_till": "2027-08-31" },
+    { "name": "ISO 14001:2015", "scope": "Environmental management at the Coimbatore plant", "valid_till": "2027-08-31" },
+    { "name": "ISO 45001:2018", "scope": "Occupational health and safety at the Coimbatore plant", "valid_till": "2027-01-15" }
+  ],
+  "bis": [
+    { "standard": "IS 7378:1974", "product": "Bed, Fowler's, Hospital", "licence": "CM/L-XXXXXX01", "valid_till": "2027-06-30" },
+    { "standard": "IS 17631:2022", "product": "Work Chairs", "licence": "CM/L-XXXXXX02", "valid_till": "2027-09-30" },
+    { "standard": "IS 17632:2022", "product": "General Purpose Chairs and Stools", "licence": "CM/L-XXXXXX03", "valid_till": "2027-09-30" },
+    { "standard": "IS 17633:2022", "product": "Tables and Desks", "licence": "CM/L-XXXXXX04", "valid_till": "2027-12-31" },
+    { "standard": "IS 17634:2022", "product": "Storage Units", "licence": "CM/L-XXXXXX05", "valid_till": "2027-12-31" },
+    { "standard": "IS 17635:2022", "product": "Beds", "licence": "CM/L-XXXXXX06", "valid_till": "2027-03-31" },
+    { "standard": "IS 1883:2020", "product": "Metal Shelving Racks (Adjustable Type)", "licence": "CM/L-XXXXXX07", "valid_till": "2027-02-28" },
+    { "standard": "IS 3314:1984", "product": "Steel Clothes Lockers", "licence": "CM/L-XXXXXX08", "valid_till": "2027-01-31" }
+  ],
+  "past_orders": [
+    { "fy": "2025-26", "buyer": "State school education department, Tamil Nadu", "items": "Classroom desk and bench sets", "segment": "school", "quantity": 2400, "value_inr": 15600000, "portal": "GeM", "status": "Completed" },
+    { "fy": "2025-26", "buyer": "District headquarters hospital, Karnataka", "items": "Fowler beds, bedside lockers and overbed tables", "segment": "hospital", "quantity": 180, "value_inr": 9450000, "portal": "GeM", "status": "Completed" },
+    { "fy": "2025-26", "buyer": "Government medical college, Kerala", "items": "Examination couches and patient trolleys", "segment": "hospital", "quantity": 64, "value_inr": 2880000, "portal": "Kerala eTenders", "status": "In delivery" },
+    { "fy": "2024-25", "buyer": "State police housing corporation, Telangana", "items": "Steel almirahs with shelves", "segment": "office", "quantity": 600, "value_inr": 11400000, "portal": "GeM", "status": "Completed" },
+    { "fy": "2024-25", "buyer": "State university library, Kerala", "items": "Library racks and reading tables", "segment": "school", "quantity": 320, "value_inr": 8960000, "portal": "GeM", "status": "Completed" },
+    { "fy": "2024-25", "buyer": "Medical college hostel, Andhra Pradesh", "items": "Bunk beds and steel clothes lockers", "segment": "hostel", "quantity": 450, "value_inr": 7650000, "portal": "AP eProcurement", "status": "Completed" },
+    { "fy": "2023-24", "buyer": "Central government office, Chennai", "items": "Workstations and revolving chairs", "segment": "office", "quantity": 260, "value_inr": 6240000, "portal": "GeM", "status": "Completed" },
+    { "fy": "2023-24", "buyer": "Government polytechnic labs, Maharashtra", "items": "Lab work benches and reagent cabinets", "segment": "lab", "quantity": 90, "value_inr": 4410000, "portal": "Maharashtra eTender", "status": "Completed" },
+    { "fy": "2023-24", "buyer": "Municipal schools, Puducherry", "items": "Polymer student chairs", "segment": "school", "quantity": 3000, "value_inr": 3900000, "portal": "GeM", "status": "Completed" }
+  ],
+  "plant": {
+    "location": "Industrial estate unit, Coimbatore (fictional)",
+    "area_sqft": 62000,
+    "workforce": 140,
+    "shifts": 2,
+    "monthly_capacity_units": 8600,
+    "max_concurrent_orders": 6,
+    "equipment": [
+      "CNC fibre laser cutter",
+      "CNC press brake",
+      "Robotic MIG welding cell",
+      "Seven-tank pretreatment and powder-coating line",
+      "CNC panel saw and edge bander",
+      "In-house load and durability test rig"
+    ]
+  },
+  "delivery": {
+    "typical_days": 45,
+    "fastest_days": 21,
+    "installation_cities": ["Chennai", "Coimbatore", "Bengaluru", "Kochi", "Hyderabad"],
+    "warranty_years": 5
+  },
+  "commercial": {
+    "quote_validity_days": 90,
+    "payment_terms": "Within 30 days of delivery and installation",
+    "price_basis": "Delivered and installed, GST extra as applicable"
+  }
+}

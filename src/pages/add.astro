@@ -1,0 +1,59 @@
+---
+import App from "../layouts/App.astro";
+import Icon from "../components/Icon.astro";
+const error = Astro.url.searchParams.get("error");
+---
+<App title="Add a tender" nav="add">
+  <div class="head">
+    <div>
+      <h1>Add a tender</h1>
+      <p>The agent reads and scores it straight away.</p>
+    </div>
+  </div>
+  {error && <div class="notice bad" role="alert"><Icon name="alert" /><span>{error}</span></div>}
+  <div class="settings">
+    <form class="card setting" method="post" action="/api/tenders/add">
+      <input type="hidden" name="mode" value="gem" />
+      <header>
+        <h2>From GeM</h2>
+        <p>Paste the bid document link. The agent downloads the bid PDF and its ATC and specification attachments, then reads, checks and scores them.</p>
+      </header>
+      <div class="fields">
+        <div class="field">
+          <label for="gem">Bid document link or number</label>
+          <label class="inputicon">
+            <Icon name="link" size={15} />
+            <input id="gem" name="gem" type="text" required placeholder="https://bidplus.gem.gov.in/showbidDocument/10214926" inputmode="url" autocomplete="off" />
+          </label>
+        </div>
+        <div><button class="btn primary" type="submit"><span class="spin" aria-hidden="true"></span><Icon name="plus" size={15} />Add and score</button></div>
+      </div>
+    </form>
+
+    <form class="card setting" method="post" action="/api/tenders/add" enctype="multipart/form-data" data-astro-reload>
+      <input type="hidden" name="mode" value="upload" />
+      <header>
+        <h2>Upload the PDFs</h2>
+        <p>For tenders from other portals or sent by email. Scanned pages without a text layer are flagged for a person to read.</p>
+      </header>
+      <div class="fields">
+        <div class="field">
+          <label for="title">Title</label>
+          <input id="title" name="title" type="text" required placeholder="Supply of hostel furniture for Government ITI, Salem" />
+        </div>
+        <div class="row-3">
+          <div class="field"><label for="buyer">Buyer</label><input id="buyer" name="buyer" type="text" placeholder="Department or office" /></div>
+          <div class="field"><label for="ref">Reference no</label><input id="ref" name="ref" type="text" placeholder="Optional" /></div>
+          <div class="field"><label for="closes">Closes (IST)</label><input id="closes" name="closes" type="datetime-local" /></div>
+        </div>
+        <div class="field"><label for="location">Delivery location</label><input id="location" name="location" type="text" placeholder="City or state" /></div>
+        <div class="field">
+          <label for="files">Tender PDFs</label>
+          <input id="files" name="files" type="file" accept="application/pdf" multiple required />
+          <span class="hint">Up to 8 files, 24 MB each.</span>
+        </div>
+        <div><button class="btn primary" type="submit"><span class="spin" aria-hidden="true"></span><Icon name="upload" size={15} />Upload and score</button></div>
+      </div>
+    </form>
+  </div>
+</App>

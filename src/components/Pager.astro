@@ -1,0 +1,56 @@
+---
+/**
+ * Pagination for a table, as Supabase's and shadcn's data tables do it: what is in view on the left; rows
+ * per page, page n of m, and first / previous / numbered / next / last on the right. `[` and `]` page too.
+ * Everything is a link or a GET form, so it works without JavaScript and every page has its own address.
+ */
+import Icon from "./Icon.astro";
+
+interface Props {
+  page: number;
+  size: number;
+  total: number;
+  sizes: readonly number[];
+  noun: string; // "tenders"
+  /** The address for a page and size; empty values are dropped from the query. */
+  href: (patch: Record<string, string>) => string;
+  /** Query parameters to keep when the rows-per-page form submits. */
+  keep: Record<string, string>;
+  extra?: string; // e.g. "$1.73 on models"
+}
+const { page, size, total, sizes, noun, href, keep, extra } = Astro.props;
+const pages = Math.max(1, Math.ceil(total / size));
+const from = total ? (page - 1) * size + 1 : 0;
+const to = Math.min(total, page * size);
+// 1 … 4 5 6 … 12: the first, the last, and two either side of the current page
+const nums: (number | "gap")[] = [];
+for (let p = 1; p <= pages; p++) {
+  if (p === 1 || p === pages || Math.abs(p - page) <= 1 || (page <= 3 && p <= 4) || (page >= pages - 2 && p >= pages - 3)) nums.push(p);
+  else if (nums.at(-1) !== "gap") nums.push("gap");
+}
+const at = (p: number) => href({ page: p > 1 ? String(p) : "" });
+---
+<nav class="pager pager2" aria-label="Pages" data-pager data-prev={page > 1 ? at(page - 1) : undefined} data-next={page < pages ? at(page + 1) : undefined}>
+  <span class="small muted pager-info">
+    {total ? <>Viewing <b class="mono">{from}–{to}</b> of <b class="mono">{total}</b> {noun}</> : `No ${noun}`}{extra ? <>, {extra}</> : null}
+  </span>
+  <slot />
+  <form class="pager-size" method="get" data-autosubmit-size>
+    {Object.entries(keep).filter(([, v]) => v).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+    <label for="pagesize" class="small muted">Rows per page</label>
+    <select id="pagesize" name="size">
+      {sizes.map((n) => <option value={n} selected={n === size}>{n}</option>)}
+    </select>
+    <noscript><button class="btn sm" type="submit">Apply</button></noscript>
+  </form>
+  {pages > 1 && (
+    <div class="pager-nav">
+      <span class="small muted pager-of">Page <b class="mono">{page}</b> of <b class="mono">{pages}</b></span>
+      {page > 1 ? <a class="pbtn" href={at(1)} aria-label="First page" title="First page"><Icon name="chevronsLeft" size={14} /></a> : <span class="pbtn" aria-disabled="true"><Icon name="chevronsLeft" size={14} /></span>}
+      {page > 1 ? <a class="pbtn" href={at(page - 1)} aria-label="Previous page" title="Previous page ( [ )"><Icon name="chevronLeft" size={14} /></a> : <span class="pbtn" aria-disabled="true"><Icon name="chevronLeft" size={14} /></span>}
+      {nums.map((n) => (n === "gap" ? <span class="pgap" aria-hidden="true">…</span> : <a class="pbtn num" href={at(n)} aria-current={n === page ? "page" : undefined} aria-label={`Page ${n}`}>{n}</a>))}
+      {page < pages ? <a class="pbtn" href={at(page + 1)} aria-label="Next page" title="Next page ( ] )"><Icon name="chevronRight" size={14} /></a> : <span class="pbtn" aria-disabled="true"><Icon name="chevronRight" size={14} /></span>}
+      {page < pages ? <a class="pbtn" href={at(pages)} aria-label="Last page" title="Last page"><Icon name="chevronsRight" size={14} /></a> : <span class="pbtn" aria-disabled="true"><Icon name="chevronsRight" size={14} /></span>}
+    </div>
+  )}
+</nav>

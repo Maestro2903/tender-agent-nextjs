@@ -1,0 +1,52 @@
+{
+  "portal": "GeM BidPlus (bidplus.gem.gov.in)",
+  "segment": "school",
+  "bid_number": "GEM/2026/B/8322910",
+  "gem_b_id": 10222508,
+  "title": "Polymer Sitting Arrangement (4 types), Furniture 1-4 for classroom, Integrated Furniture for Library, Carpet Mat / EVA Foam Mat for Library, Interior Design and work of Library",
+  "listing_items_field": "Polymer Sitting Arrangement 1, Polymer Sitting Arrangement 2, Polymer Sitting Arra...",
+  "buyer": "Maharashtra Prathamik Shikshan Parishad (MPSP), School Education and Sports Department, Government of Maharashtra (Office: Mumbai)",
+  "total_quantity": 100300,
+  "url": "https://bidplus.gem.gov.in/showbidDocument/10222508",
+  "bid_end_datetime_ist": "2026-12-23T14:00:00+05:30",
+  "bid_opening_datetime_ist": "2026-12-24T14:00:00+05:30",
+  "api_final_end_date_sort": "2026-12-23T14:00:00Z",
+  "api_note": "all-bids-data returns IST wall-clock time with a misleading Z suffix",
+  "found_via": "POST https://bidplus.gem.gov.in/all-bids-data (keyword search, ongoing_bids)",
+  "downloaded_at": "2026-12-04",
+  "login_required": false,
+  "captcha_required": false,
+  "files": [
+    {
+      "file": "GeM-Bidding-10222508.pdf",
+      "role": "GeM system-generated bid document (wkhtmltopdf, bilingual Hindi/English)",
+      "url": "https://bidplus.gem.gov.in/showbidDocument/10222508",
+      "pages": 14,
+      "sha256": "904ad46745deaddabf035624afb2a927a173cbc517fe6a46269d5a4eddf27e2a"
+    },
+    {
+      "file": "attachment-specifications.pdf",
+      "role": "Buyer technical specifications (Annexure-I, polymer seating models A-D)",
+      "url": "https://mkp.gem.gov.in/uploaded_documents/51/16/877/OrderItem/BoqDocument/2026/11/27/specifications_2026-11-27-12-01-56_642f7b83aea5cd5e23bf6ab66bcaff67.pdf",
+      "pages": 5,
+      "sha256": "3728f265251c5ca39d55061597a67960b4234d35ef91d6e3f5b718cbc2d5a359"
+    },
+    {
+      "file": "attachment-ATC.pdf",
+      "role": "Buyer Additional Terms & Conditions: full 51-page e-tender document (Samagra Shiksha Maharashtra)",
+      "url": "https://fulfilment.gem.gov.in/contract/slafds?fileDownloadPath=SLA_UPLOAD_PATH/2026/Dec/GEM_2026_B_8322910/CLM0010/tender_586f9f43-96de-4c1d-a1fd1796278618100_mpspce.pdf",
+      "pages": 51,
+      "sha256": "b8fe7a8b6fbde86c75a2bb213d9a25d1d74c18af06a6a140907ee7cc77f2a317"
+    }
+  ],
+  "linked_but_not_fetched": [
+    {
+      "url": "https://bidplus.gem.gov.in/resources/upload_nas/NovQ426/bidding/excel/bid-10222508/1796278405.xlsx",
+      "reason": "robots.txt disallows /resources/ on bidplus.gem.gov.in"
+    },
+    {
+      "url": "https://mkp.gem.gov.in/uploaded_documents/51/16/877/OrderItem/BoqLineItemsDocument/2026/11/27/boq_item_sample_file_-1_2026-11-27-12-01-56_dcf0def6e48b8dbb99cad3a288388508.csv",
+      "reason": "not needed for PDF fixtures (BoQ line-item CSV); robots allows it"
+    }
+  ]
+}
