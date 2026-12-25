@@ -1,0 +1,41 @@
+# Checks the live site from outside. A failed check fails the workflow, and GitHub emails the owner.
+# Daytime only (07:15 to 21:15 IST): at night the free server is allowed to sleep, to stay inside its free hours.
+name: Monitor
+
+on:
+  schedule:
+    - cron: "45 1-15 * * *"
+    - cron: "15 4 * * *" # once a day: the packages
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: Live site
+    if: github.event.schedule != '15 4 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Dashboard
+        run: curl -fsS -o /dev/null --max-time 60 --retry 3 --retry-delay 20 --retry-all-errors https://tender-agent-nextjs.vercel.app/login
+      - name: Backend, database and schedule # the first try may have to wake the server
+        run: |
+          curl -sS --max-time 90 --retry 3 --retry-delay 20 --retry-all-errors -f https://tender-agent-api-617r.onrender.com/health/deep || {
+            echo "::error::The backend is down, cannot reach its database, or missed today's run. See Settings, Health."
+            curl -sS --max-time 60 https://tender-agent-api-617r.onrender.com/health/deep || true
+            exit 1
+          }
+
+  packages:
+    name: Known security holes
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '15 4 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm audit --omit=dev --audit-level=high

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { typing } from "@/lib/keys";
 import { confirmDialog } from "@/lib/confirm";
 import { FORWARD } from "@/lib/motion";
+import { reportProblem } from "@/lib/report";
 import { toast } from "@/lib/toast";
 import { type Base, rememberPlace } from "@/lib/way-back";
 
@@ -12,6 +13,8 @@ export function PageBehaviour() {
   const router = useRouter();
   useEffect(() => {
     const ac = new AbortController();
+    addEventListener("error", (e) => e.error && reportProblem(e.error), { signal: ac.signal });
+    addEventListener("unhandledrejection", (e) => reportProblem(e.reason), { signal: ac.signal });
     const on = <K extends keyof DocumentEventMap>(type: K, fn: (e: DocumentEventMap[K]) => void, capture = false) =>
       document.addEventListener(type, fn, { signal: ac.signal, capture });
 

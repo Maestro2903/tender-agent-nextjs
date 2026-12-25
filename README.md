@@ -64,6 +64,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 - **Lays out what the buyer wants built.** Every item with its quantity, sizes, materials and the buyer's own drawing, next to the closest product you make in 3D, and every term of the agreement by topic. Each line links to its page; what could not be confirmed is marked "Check". On GeM bids the quantities are added up in code and compared with the total the bid prints.
 - **Shows every product in 3D.** 32 models at their real size, in a viewport that works like Blender's: an axis ball, wireframe, solid and material looks, flat views, and the sizes drawn on the model.
 - **Tells you in time.** Bid deadlines and problems go out by email at once, and a morning summary lists the best tenders waiting. Closing times also go into Google, Apple or Outlook calendars.
+- **Says when something breaks.** Faults on the server and in the browser are kept on one Health page, counted once each, with keys and emails taken out. A missed morning run raises an alert, and GitHub checks the live site from outside every hour of the day.
 - **One-file backup.** Everything downloads from Settings, a small daily job can do it for you, and one command restores it into any Postgres.
 - **Works on a phone.** Tables become cards, the main pages sit in a bar at the bottom, and a tablet gets the sidebar as icons.
 - **Keeps an inbox.** Prices to approve, tenders closing within a week and licences to renew, with search, snooze and bulk decisions. News from the agent is separate, under Notifications.
@@ -102,7 +103,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 
 <p align="center"><b>On a phone.</b> Tenders, one tender, activity and the 3D view.</p>
 
-More in [`docs/screenshots`](docs/screenshots): company profile, sign-in and the compact list.
+More in [`docs/screenshots`](docs/screenshots): company profile, health, sign-in and the compact list.
 
 ## How it works
 
@@ -226,7 +227,7 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers and to make the bid papers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
 | 3D | [three.js](https://threejs.org), with models built in Blender by `scripts/models` ([licence](public/kb/models/LICENSE.txt)) |
 | Retrieval | BM25 over page-tagged chunks, for tender and company documents |
-| Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push |
+| Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push; the live site hourly, and known security holes in packages daily |
 
 ## Project structure
 
@@ -301,7 +302,7 @@ Both deploy again on every push to `main`.
 - **Assistant:** a chat about any tender, or one to three you choose. It knows your company record and documents too, so "can we qualify?" gets a straight answer.
 - **Activity and Notifications:** every run with its log and cost, and the news from it.
 - **Products and Company profile:** what every tender is matched and checked against. Add, edit, paste rows from a spreadsheet, or fill it in from a certificate; anything deleted can be restored from Trash.
-- **Settings:** a page each for the schedule, portals, scoring and spending, models, people, roles, alerts, API keys and data. Saving one page never changes another.
+- **Settings:** a page each for the schedule, portals, scoring and spending, models, people, roles, alerts, health, API keys and data. Saving one page never changes another.
 
 ## Known limits
 

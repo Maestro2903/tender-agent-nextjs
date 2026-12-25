@@ -3393,7 +3393,7 @@ details.pop > .pop-body {
   font-size: 13px;
 }
 
-/* PDF.js text layer (rules from pdfjs-dist 5 web/pdf_viewer.css): invisible text over the canvas, so
+/* PDF.js text layer (rules from pdfjs-dist 6 web/pdf_viewer.css): invisible text over the canvas, so
    the page can be selected and copied, and quotes can be highlighted */
 .pdfpage .textLayer {
   position: absolute;
@@ -3401,6 +3401,8 @@ details.pop > .pop-body {
   overflow: clip;
   opacity: 1;
   line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
   text-align: initial;
   text-size-adjust: none;
   -webkit-text-size-adjust: none;

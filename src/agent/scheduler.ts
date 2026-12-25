@@ -9,10 +9,11 @@ import { loadCompany } from "./kb/company";
 import { Ledger } from "./ledger";
 import { digest, sendMail } from "./mail";
 import { notify } from "./notify";
+import { missedRun } from "./problems";
 import { loadSettings } from "./settings";
 import { hmToMinutes, istDate, istParts } from "./time";
 
-const RUN_CATCH_UP_MIN = 180; // a missed 8:00 still runs if the server wakes before 11:00
+export const RUN_CATCH_UP_MIN = 180; // a missed 8:00 still runs if the server wakes before 11:00
 const REMINDER_WINDOW_MIN = 120; // the waking cron fires once an hour, at any minute of it
 
 let agent: TenderAgent | null = null;
@@ -44,6 +45,11 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
       const r = await director(env).startRun("schedule", slot, baseUrl);
       log.push(r.started ? `started scheduled run ${r.runId}` : r.runId ? `a run is already going (${r.runId}); will retry` : `slot ${slot} already ran`);
     }
+  }
+
+  if (await missedRun(env, settings, RUN_CATCH_UP_MIN, now)) {
+    const told = await notify(env, settings, { key: `missed:${today}`, kind: "alert", title: `The ${settings.runTime} run did not start today`, body: "The server may have been asleep or down at that time. Press Run now to search the portals." }, baseUrl);
+    if (told) log.push("the scheduled run was missed");
   }
 
   const db = await getDb(env);

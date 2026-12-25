@@ -1,5 +1,6 @@
 /** The JSON each page gets from the backend (server/pages.ts). Types only. */
 import type { Part } from "../agent/paperwork";
+import type { Check, Problem } from "../agent/problems";
 import type { Person } from "../agent/people";
 import type { RoleDef } from "./access";
 import type { CostSheet } from "./cost";
@@ -135,6 +136,11 @@ export interface PeopleView {
   people: Person[];
   mine: string[]; // what the person looking may do, and so may hand out
   roles: RoleDef[];
+}
+export interface HealthView {
+  checks: Check[];
+  problems: Problem[];
+  mayFix: boolean;
 }
 export interface DocView {
   tender: Tender;

@@ -182,6 +182,12 @@ Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time p
 
 `src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see, so nothing hidden reaches the browser. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A changed role applies to the next request; a changed password, or a login switched off, ends the session.
 
+## When something breaks
+
+`src/agent/problems.ts` keeps faults in the table `problems`: errors a route did not expect, the 10-minute check failing, and pages that broke in someone's browser (`src/lib/report.ts`). The same fault is one row with a count, whatever tender it happened on. A new one, or one that returns after being marked fixed, raises an alert. Passwords, keys, email addresses and query strings are removed before anything is stored.
+
+If the day's run has not started three hours after its time, that is an alert too. `/health` answers while the server is up and is what Render asks; `/health/deep` also checks the database and the schedule, says only working or not, and is asked hourly from 07:15 to 21:15 IST by `.github/workflows/monitor.yml`. When that fails, GitHub emails the owner.
+
 ## Working a bid
 
 - **Costs** (`src/lib/cost.ts`): plain sums, the same on the page and the server. A line without a cost keeps the result blank rather than counting as free.

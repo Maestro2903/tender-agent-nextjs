@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { reportProblem } from "@/lib/report";
 
 // Loaded in the browser only, and only by the page that needs it (PDF.js cannot even load on the server).
 const BEHAVIOURS = {
@@ -16,6 +17,12 @@ export function Behaviour({ name }: { name: keyof typeof BEHAVIOURS }) {
     let stop = () => {};
     void BEHAVIOURS[name]().then((init) => {
       if (!gone) stop = init();
+    }).catch((e) => {
+      if (gone) return;
+      reportProblem(e);
+      if (name !== "pdf") return; // a browser too old for the viewer still gets the way to open the file
+      document.querySelector<HTMLElement>("[data-pdf-scroll]")?.setAttribute("hidden", "");
+      document.querySelector<HTMLElement>("[data-pdf-fallback]")?.removeAttribute("hidden");
     });
     return () => {
       gone = true;

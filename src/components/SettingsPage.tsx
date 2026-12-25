@@ -8,10 +8,11 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { DECISION_MODELS, MODEL_OPTIONS } from "@/agent/settings-options";
 import { fileSize, fmtIst, int } from "@/lib/format";
-import type { PeopleView, SettingsView, Shell } from "@/lib/views";
+import type { HealthView, PeopleView, SettingsView, Shell } from "@/lib/views";
 import { load } from "@/web/backend";
 import { gmailReady } from "@/web/gmail";
 import { Behaviour } from "./Behaviour";
+import { Health } from "./Health";
 import { Flash } from "./Flash";
 import { Icon, type IconName } from "./Icon";
 import { Page } from "./Page";
@@ -20,7 +21,7 @@ import { Roles } from "./Roles";
 import { ScoreBands } from "./ScoreBands";
 import { CalendarFeed, TestMail } from "./SettingsActions";
 
-type Id = "schedule" | "portals" | "scoring" | "models" | "people" | "roles" | "alerts" | "keys" | "data";
+type Id = "schedule" | "portals" | "scoring" | "models" | "people" | "roles" | "alerts" | "health" | "keys" | "data";
 const GROUPS: { label: string; items: { id: Id; label: string; icon: IconName; about: string }[] }[] = [
   { label: "Agent", items: [
     { id: "schedule", label: "Schedule", icon: "clock", about: "When the agent runs and reminds you. All times are IST." },
@@ -34,6 +35,7 @@ const GROUPS: { label: string; items: { id: Id; label: string; icon: IconName; a
     { id: "alerts", label: "Alerts", icon: "bell", about: "Bid deadlines and anything that needs a person go out at once. The rest waits for the morning summary." },
   ] },
   { label: "System", items: [
+    { id: "health", label: "Health", icon: "heart", about: "What is working, and what went wrong." },
     { id: "keys", label: "API keys", icon: "key", about: "Keys are kept on the server and never shown here." },
     { id: "data", label: "Data", icon: "database", about: "Tenders, documents, decisions, products and the company profile, in one file." },
   ] },
@@ -76,7 +78,8 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
   if (index && !may(section) && may("people")) redirect("/settings/people");
   if (!may(section)) redirect("/no-access");
   const staff = team ? await load<PeopleView>("/people") : null;
-  const all = team ? null : await load<SettingsView>("/settings");
+  const well = section === "health" ? await load<HealthView>("/health") : null;
+  const all = team || well ? null : await load<SettingsView>("/settings");
   const mail = gmailReady();
   const now = ALL.find((x) => x.id === section)!;
   const error = sp.get("error");
@@ -172,7 +175,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
     </>,
     };
   };
-  const body: ReactNode = staff ? (section === "roles" ? <Roles {...staff} /> : <People {...staff} />) : all && pagesOf(all)[section];
+  const body: ReactNode = well ? <Health {...well} /> : staff ? (section === "roles" ? <Roles {...staff} /> : <People {...staff} />) : all && pagesOf(all)[section];
   const admin = perms.includes("settings.edit");
   const form = ["schedule", "portals", "scoring", "models", "alerts"].includes(section);
 

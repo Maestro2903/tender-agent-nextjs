@@ -65,11 +65,13 @@ const RULES: Rule[] = [
   ["GET", /^\/data\/company$|^\/company\/docs\//, "company.see"],
   ["GET", /^\/data\/runs(\/|$)/, "activity.see"],
   ["GET", /^\/data\/ask$/, "assistant.edit"],
-  ["GET", /^\/data\/settings$/, "settings.see"],
+  ["GET", /^\/data\/(settings|health)$/, "settings.see"],
   ["GET", /^\/data\/roles$/, "people"],
   ["GET", /^\/api\/tenders\/[^/]+\/papers\.pdf$/, "bids.see"],
   ["GET", /./, null],
   ["*", /^\/api\/(logout|password)$/, null],
+  ["*", /^\/api\/problems$/, null], // a page that broke may say so, whoever is looking at it
+  ["*", /^\/api\/problems\/fixed$/, "settings.edit"],
   ["*", /^\/api\/(delete|restore|purge)$/, null], // each kind is checked where it happens
   ["*", /^\/api\/ask$|^\/api\/chats\//, "assistant.edit"],
   ["*", /^\/api\/awards(\/|$)/, "prices.edit"],

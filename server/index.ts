@@ -16,11 +16,13 @@ import { pages } from "./pages";
 import { calendarRoutes } from "./calendar";
 import { data } from "./data";
 import { needs, READY } from "../src/lib/access";
+import { health } from "./health";
+import { report } from "../src/agent/problems";
 import { office, people, roles } from "./office";
 import { records } from "./records";
 
 const READ = ["GET", "HEAD", "OPTIONS"];
-const PUBLIC = [/^\/health$/, /^\/api\/login$/, /^\/api\/calendar\/[\w-]{32}\.ics$/]; // the calendar address carries its own key
+const PUBLIC = [/^\/health(\/deep)?$/, /^\/api\/login$/, /^\/api\/calendar\/[\w-]{32}\.ics$/]; // the calendar address carries its own key
 const ORIGINS = new Set((env.PUBLIC_URL ?? "http://localhost:3100").split(",").map((u) => new URL(u.trim()).origin));
 
 const cookie = (header: string | undefined, name: string) =>
@@ -75,6 +77,7 @@ app.use(async (c, next) => {
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/", calendarRoutes);
+app.route("/", health);
 app.route("/data", pages);
 app.route("/", data);
 app.route("/", office);
@@ -88,6 +91,7 @@ app.onError((e, c) => {
   if (e instanceof Refused) return c.json({ error: e.message }, e.status);
   if (BAD_VALUE.has((e as { code?: string }).code ?? "")) return c.json({ error: "That value is not valid" }, 400);
   console.error(c.req.method, c.req.path, e);
+  void report(env, { source: "server", place: `${c.req.method} ${c.req.path.replace(/^(\/(?:api|data)\/[^/]+)\/[^/]+/, "$1/…")}`, error: e }, publicUrl);
   return c.json({ error: "Something went wrong on the server" }, 500);
 });
 
@@ -97,7 +101,10 @@ const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => cons
 const check = () =>
   tick(env, new Date(), publicUrl).then(
     (log) => log.length && console.log("tick", log.join("; ")),
-    (e) => console.error("tick failed", e),
+    (e) => {
+      console.error("tick failed", e);
+      void report(env, { source: "schedule", place: "The 10-minute check", error: e }, publicUrl);
+    },
   );
 reader(env, publicUrl).resume().catch((e) => console.error("reading resume failed", e));
 director(env).resume().catch((e) => console.error("resume failed", e));
@@ -113,6 +120,12 @@ const every10 = setInterval(() => {
   if (env.RENDER_EXTERNAL_URL && h >= 7 && h < 22) void fetch(`${env.RENDER_EXTERNAL_URL}/health`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
 }, 10 * 60_000);
 void check();
+
+// A promise nobody waited for: note it and carry on, as one failed lookup should not stop the server.
+process.on("unhandledRejection", (e) => {
+  console.error("unhandled rejection", e);
+  void report(env, { source: "server", place: "In the background", error: e }, publicUrl);
+});
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {

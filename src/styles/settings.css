@@ -135,3 +135,17 @@
 .rolehas .icon { color: var(--ok); }
 .rolehas.off, .rolehas.off .icon { color: var(--ink-3); }
 @media (max-width: 640px) { .sp-card.rolehead { flex-wrap: wrap; padding: 16px; } .rolehead > div { flex: 1 0 calc(100% - 48px); } .rolehead > .btn { width: 100%; } }
+
+/* health */
+.checkrow .sp-control { align-items: center; gap: 10px; }
+.fault + .fault { border-top: 1px solid var(--line); }
+.fault summary { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; padding: 10px 20px; list-style: none; cursor: pointer; }
+.fault summary::-webkit-details-marker { display: none; }
+.fault summary:hover { background: var(--hover); }
+.fault summary > .icon { color: var(--ink-3); transition: transform var(--fast); }
+.fault[open] summary > .icon { transform: rotate(90deg); }
+.fault b { display: block; overflow: hidden; font: 500 13.5px/20px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.fault small, .fault div > p { color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+.fault > div { padding: 0 20px 16px 46px; }
+.fault pre { max-height: 260px; margin-top: 8px; padding: 12px; overflow: auto; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font: 400 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .fault summary { padding-inline: 16px; } .fault b { white-space: normal; } .fault > div { padding: 0 16px 16px; } }

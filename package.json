@@ -30,7 +30,7 @@
     "next": "^16.5.3",
     "nodemailer": "^11.2.0",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "puppeteer-core": "^26.3.0",
     "react": "^19.3.1",
