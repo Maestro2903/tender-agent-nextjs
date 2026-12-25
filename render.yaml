@@ -20,6 +20,8 @@ services:
       - { key: DASHBOARD_PASSWORD, sync: false }
       - { key: DEMO_USER, sync: false }
       - { key: DEMO_PASSWORD, sync: false }
+      - { key: BACKUP_TOKEN, sync: false }      # optional: lets a daily job read the backup
+      - { key: DATABASE_EXPIRES, sync: false }  # YYYY-MM-DD, when the free database is deleted
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: HELPER_TOKEN, sync: false } # the bidding helper, npm run bid
       - { key: OPENROUTER_API_KEY, sync: false }

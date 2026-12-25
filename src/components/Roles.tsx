@@ -55,6 +55,9 @@ export function Roles({ roles, people, mine }: PeopleView) {
 
 const LEVEL = { none: "No access", see: "See", edit: "See and edit" };
 
+/** What a role that cannot be edited here allows, as a value and not a switched-off control. */
+const Has = ({ on, children }: { on: boolean; children: string }) => <span className={`rolehas${on ? "" : " off"}`}><Icon name={on ? "check" : "x"} size={14} />{children}</span>;
+
 function Editor({ first, mine, has, busy, close, copy, save }: { first: Draft; mine: string[]; has: string[]; busy: boolean; close: () => void; copy: () => void; save: (d: Draft) => Promise<void> }) {
   const [d, setD] = useState(first);
   const fixed = !!first.fixed;
@@ -69,21 +72,28 @@ function Editor({ first, mine, has, busy, close, copy, save }: { first: Draft; m
   return (
     <form className="roleedit" onSubmit={(e) => { e.preventDefault(); if (!locked) void save(d); }}>
       <button type="button" className="roleback" onClick={() => void leave()}><Icon name="chevronLeft" size={15} />All roles</button>
-      {locked && <div className="notice"><Icon name="lock" /><span>{fixed ? "A ready-made role does not change. " : "This role can do things you cannot, so you can only look. "}{fixed && <button type="button" className="link" onClick={copy}>Copy it to make your own</button>}</span></div>}
+      {locked ? (
+        <section className="sp-card rolehead">
+          <span className="roleicon"><Icon name={fixed ? "lock" : "shield"} size={16} /></span>
+          <div><h3>{first.name}{fixed && <span className="tag">Ready-made</span>}</h3><p>{fixed ? `${first.about}. To change something, copy it and edit the copy.` : "This role can do things you cannot, so you can only look."}</p></div>
+          {fixed && <button className="btn primary" type="button" onClick={copy}><Icon name="copy" size={14} />Make a copy</button>}
+        </section>
+      ) : (
       <section className="sp-card">
-        <div className="sp-row"><div><label htmlFor="r-name">Name</label></div><div className="sp-control"><input id="r-name" value={d.name} maxLength={40} required disabled={locked} placeholder="Estimator" autoFocus={!first.id} onChange={(e) => setD({ ...d, name: e.target.value })} /></div></div>
-        <div className="sp-row"><div><label htmlFor="r-about">What it is for</label></div><div className="sp-control"><input id="r-about" value={d.about} maxLength={160} disabled={locked} placeholder="Works out prices" onChange={(e) => setD({ ...d, about: e.target.value })} /></div></div>
+        <div className="sp-row"><div><label htmlFor="r-name">Name</label></div><div className="sp-control"><input id="r-name" value={d.name} maxLength={40} required placeholder="Estimator" autoFocus={!first.id} onChange={(e) => setD({ ...d, name: e.target.value })} /></div></div>
+        <div className="sp-row"><div><label htmlFor="r-about">What it is for</label></div><div className="sp-control"><input id="r-about" value={d.about} maxLength={160} placeholder="Works out prices" onChange={(e) => setD({ ...d, about: e.target.value })} /></div></div>
       </section>
+      )}
       <section className="sp-card">
         <header><h3>What they can open</h3><p>An area without access is hidden from the menu, and its address is refused.</p></header>
         {AREAS.map((a) => {
           const now = levelOf(d.perms, a.id) === "see" && a.id === "assistant" ? "none" : levelOf(d.perms, a.id);
           return (
             <div className="sp-row" key={a.id}><div><b>{a.label}</b><p>{a.about}</p></div>
-              <div className="sp-control"><div className="levels" role="radiogroup" aria-label={a.label}>{a.levels.map((l) => {
+              <div className="sp-control">{locked ? <Has on={now !== "none"}>{now === "edit" ? a.edit ?? LEVEL.edit : LEVEL[now as "none" | "see"]}</Has> : <div className="levels" role="radiogroup" aria-label={a.label}>{a.levels.map((l) => {
                 const need = l === "none" ? null : `${a.id}.${l}`, over = need !== null && !mine.includes(need);
-                return <label key={l} title={over ? "You do not have this yourself" : undefined}><input type="radio" name={a.id} checked={now === l} disabled={locked || over} onChange={() => setD({ ...d, perms: withLevel(d.perms, a.id, l) })} />{l === "edit" ? a.edit ?? LEVEL.edit : LEVEL[l]}</label>;
-              })}</div></div></div>
+                return <label key={l} title={over ? "You do not have this yourself" : undefined}><input type="radio" name={a.id} checked={now === l} disabled={over} onChange={() => setD({ ...d, perms: withLevel(d.perms, a.id, l) })} />{l === "edit" ? a.edit ?? LEVEL.edit : LEVEL[l]}</label>;
+              })}</div>}</div></div>
           );
         })}
       </section>
@@ -92,12 +102,12 @@ function Editor({ first, mine, has, busy, close, copy, save }: { first: Draft; m
         {POWERS.map((p) => {
           const on = d.perms.includes(p.id);
           return (
-            <div className="sp-row" key={p.id}><div><label htmlFor={`p-${p.id}`}>{p.label}</label><p>{p.about}</p></div>
-              <div className="sp-control"><label className="switch"><input id={`p-${p.id}`} type="checkbox" checked={on} disabled={locked || !mine.includes(p.id)} onChange={() => setD({ ...d, perms: tidy(on ? d.perms.filter((x) => x !== p.id) : [...d.perms, p.id]) })} /></label></div></div>
+            <div className="sp-row" key={p.id}><div>{locked ? <b>{p.label}</b> : <label htmlFor={`p-${p.id}`}>{p.label}</label>}<p>{p.about}</p></div>
+              <div className="sp-control">{locked ? <Has on={on}>{on ? "Yes" : "No"}</Has> : <label className="switch"><input id={`p-${p.id}`} type="checkbox" checked={on} disabled={!mine.includes(p.id)} onChange={() => setD({ ...d, perms: tidy(on ? d.perms.filter((x) => x !== p.id) : [...d.perms, p.id]) })} /></label>}</div></div>
           );
         })}
       </section>
-      {has.length > 0 && <p className="rolenote"><b>{has.length === 1 ? has[0] : `${has.length} people`}</b> {has.length === 1 ? "has" : "have"} this role{has.length > 1 ? `: ${has.join(", ")}` : ""}. Changes apply to them at once.</p>}
+      {has.length > 0 && <p className="rolenote"><b>{has.length === 1 ? has[0] : `${has.length} people`}</b> {has.length === 1 ? "has" : "have"} this role{has.length > 1 ? `: ${has.join(", ")}` : ""}.{!locked && " Changes apply to them at once."}</p>}
       {tools && !locked && <p className="rolenote">With the Assistant on, Bids, Products and Company profile stay visible, because it can read them out.</p>}
       {!locked && <div className="rolebar"><button className="btn" type="button" onClick={() => void leave()}>Cancel</button><button className="btn primary" type="submit" disabled={busy || !dirty || d.name.trim().length < 2}>{first.id ? "Save role" : "Add role"}</button></div>}
     </form>

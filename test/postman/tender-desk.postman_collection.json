@@ -906,7 +906,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/settings",
+            "url": "{{baseUrl}}/api/settings/schedule",
             "body": {
               "mode": "raw",
               "raw": "{}"
@@ -1249,6 +1249,291 @@
                 "type": "text/javascript",
                 "exec": [
                   "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "/api/backup, signed out",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/backup"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"/api/backup, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "/api/export/prices, signed out",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/export/prices"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"/api/export/prices, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/people, signed out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/people",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /api/people, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/roles, signed out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /api/roles, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/tenders/{{tender}}/costs, signed out",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/{{tender}}/costs",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PUT /api/tenders/{{tender}}/costs, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/awards, signed out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/awards",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /api/awards, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/calendar, signed out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/calendar",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /api/calendar, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
                 ]
               }
             }
@@ -6997,7 +7282,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/settings",
+            "url": "{{baseUrl}}/api/settings/schedule",
             "body": {
               "mode": "raw",
               "raw": "{}"
@@ -7015,6 +7300,1213 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"settings: not a form changes nothing → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Costs, prices, calendar, people and roles",
+      "item": [
+        {
+          "name": "export past prices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/export/prices"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"export past prices → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "calendar feed: wrong key",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/calendar/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.ics"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"calendar feed: wrong key → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "calendar file of one tender",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/{{tender}}/calendar.ics"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"calendar file of one tender → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reminder: no title",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reminders",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"reminder: no title → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "remove an unknown reminder",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reminders/nope"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"remove an unknown reminder → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "costs: not a sheet",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/{{tender}}/costs",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"costs: not a sheet → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "costs of an unknown tender",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/nope/costs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lines\": [], \"freight\": 0, \"installation\": 0, \"other\": 0, \"overheadPct\": 0, \"profitPct\": 0, \"gstPct\": 18}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"costs of an unknown tender → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "papers: none chosen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/{{tender}}/papers.pdf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"papers: none chosen → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "papers: covering letter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/{{tender}}/papers.pdf?parts=cover"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"papers: covering letter → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "past price: no quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/awards",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rows\": [{\"item\": \"Desk\", \"quantity\": 0, \"amount\": 5}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"past price: no quantity → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "change an unknown past price",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/awards/nope",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"item\": \"Desk\", \"quantity\": 1, \"amount\": 5}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"change an unknown past price → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "give a tender to nobody we know",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ids\": [\"{{tender}}\"], \"to\": \"Nobody Here\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"give a tender to nobody we know → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "person: bad login ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/people",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Test\", \"login\": \"a b\", \"role\": \"member\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"person: bad login ID → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "person: unknown role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/people",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Test Person\", \"login\": \"test.person\", \"role\": \"nope\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"person: unknown role → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "change an unknown person",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/people/nope",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"off\": true}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"change an unknown person → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "role: no name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"perms\": []}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"role: no name → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "role: name of a ready-made one",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Admin\", \"perms\": []}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"role: name of a ready-made one → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "a ready-made role does not change",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/roles/member",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Member\", \"perms\": [\"people\"]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"a ready-made role does not change → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "a ready-made role is not deleted",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/roles/viewer"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"a ready-made role is not deleted → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "password of the main login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"current\": \"x\", \"next\": \"yyyyyyyyyyyy\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"password of the main login → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "no such page of settings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/settings/nope",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"no such page of settings → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "a change nobody listed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/not-a-real-address",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"a change nobody listed → 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page /calendar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/calendar"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /calendar → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page /prices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/prices"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /prices → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page /settings/roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/settings/roles"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /settings/roles → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page /settings/people",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/settings/people"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /settings/people → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page /settings/portals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/settings/portals"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /settings/portals → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page /settings/data",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/settings/data"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /settings/data → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
                 ]
               }

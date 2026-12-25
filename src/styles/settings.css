@@ -127,3 +127,11 @@
   .rolemain { grid-template-columns: 32px minmax(0, 1fr) 15px; padding-left: 16px; } .rolewho { display: none; }
   .rolebar { bottom: var(--tabbar); }
 }
+.sp-card.rolehead { display: flex; align-items: center; gap: 14px; padding: 16px 20px; }
+.rolehead > div { flex: 1; min-width: 0; }
+.rolehead h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 22px; }
+.rolehead p { margin-top: 1px; color: var(--ink-3); font-size: 13px; line-height: 19px; }
+.rolehas { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.rolehas .icon { color: var(--ok); }
+.rolehas.off, .rolehas.off .icon { color: var(--ink-3); }
+@media (max-width: 640px) { .sp-card.rolehead { flex-wrap: wrap; padding: 16px; } .rolehead > div { flex: 1 0 calc(100% - 48px); } .rolehead > .btn { width: 100%; } }

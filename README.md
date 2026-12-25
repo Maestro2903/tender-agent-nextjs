@@ -223,7 +223,7 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | Agent | [LangGraph.js](https://langchain-ai.github.io/langgraphjs/) `StateGraph`, checkpointed after every step |
 | Data | [PostgreSQL](https://www.postgresql.org): tenders, runs, checkpoints, settings and the PDFs |
 | Models | Claude Sonnet 5.5 (extraction, items and terms, write-ups, Assistant), Perplexity decider (System 1), Claude Haiku 5.5 (backup). Each job's model is a setting |
-| PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
+| PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers and to make the bid papers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
 | 3D | [three.js](https://threejs.org), with models built in Blender by `scripts/models` ([licence](public/kb/models/LICENSE.txt)) |
 | Retrieval | BM25 over page-tagged chunks, for tender and company documents |
 | Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push |
@@ -273,6 +273,8 @@ The rest are optional and explained in [`.env.example`](.env.example).
 | `npm test` | tests |
 | `npm run build` | production build of the dashboard |
 | `npm run ocr:bench -- <tender id>` | compares the models that can read scans, on your own scanned pages |
+| `npm run backup` | saves everything to a file, and keeps the newest 14 |
+| `npm run restore -- <file>` | puts a backup into an empty database |
 | `npm run bid` | the bidding helper, on the computer where you sign in to GeM |
 
 The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't mine to redistribute, so they're gitignored and those tests skip without them.

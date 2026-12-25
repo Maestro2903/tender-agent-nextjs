@@ -140,3 +140,4 @@
 .p-dot { fill: var(--ink-3); stroke: var(--surface); stroke-width: 2; transition: r var(--fast); } .p-dot.us { fill: var(--accent); }
 .p-tip { position: absolute; display: grid; width: max-content; max-width: 220px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.2); font-size: 12.5px; line-height: 18px; pointer-events: none; }
 .p-tip b { font-weight: 600; } .p-tip span { overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+button.link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
