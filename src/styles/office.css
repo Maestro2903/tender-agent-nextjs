@@ -1,0 +1,142 @@
+/** Costs, papers, past prices and people. */
+.numbox { display: inline-flex; align-items: center; height: 30px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink-3); font-size: 13px; }
+.numbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.numbox:has(:disabled) { border-color: transparent; background: none; }
+.numbox i { padding-left: 9px; font-style: normal; }
+.numbox.pc i { padding: 0 8px 0 0; }
+.main .numbox input:not(.x) { width: 92px; height: 28px; padding: 0 9px 0 6px; border: 0; outline: 0; box-shadow: none; background: none; color: var(--ink); font: 500 13px var(--font); text-align: right; font-variant-numeric: tabular-nums; }
+.main .numbox.pc input:not(.x) { width: 44px; padding-right: 2px; }
+.costgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; border-top: 1px solid var(--line); margin-top: 14px; }
+.costgrid > .table-wrap { margin: 0; border: 0; border-right: 1px solid var(--line); }
+.costlines { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.costlines th { height: 36px; padding: 0 12px; background: var(--surface-2); color: var(--ink-3); font: 500 12px/18px var(--font); text-align: left; }
+.costlines :is(th, td).num { text-align: right; }
+.costlines :is(th, td):first-child { padding-left: 20px; }
+.costlines th:nth-child(2) { width: 112px; } .costlines th:nth-child(3) { width: 144px; } .costlines th:nth-child(4) { width: 112px; }
+.costlines td { padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+.costlines td :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.costlines b { font-weight: 500; }
+.costlines small { color: var(--ink-3); font-size: 12px; line-height: 17px; }
+.costsum { margin: 0; padding: 6px 20px; }
+.costsum > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-size: 13px; }
+.costsum > div + div { border-top: 1px solid var(--line); }
+.costsum dt { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.costsum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.costout { display: flex; align-items: center; gap: 28px; padding: 16px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.costout > div { display: grid; flex: 1; gap: 1px; align-content: start; align-self: stretch; }
+.costout span { color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+.costout b { font: 600 18px/30px var(--font); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.costout small { color: var(--ink-3); font-size: 12px; line-height: 17px; }
+.costout small.st-bad { color: var(--bad); }
+.costout .numbox { width: fit-content; }
+.costnote { padding: 12px 20px 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; line-height: 20px; }
+.costs, .papers { overflow: clip; }
+.costs { container-type: inline-size; }
+@container (max-width: 900px) {
+  .costgrid { grid-template-columns: minmax(0, 1fr); }
+  .costgrid > .table-wrap { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+.simgroup { border-top: 1px solid var(--line); margin-top: 14px; }
+.simgroup + .simgroup { margin-top: 0; }
+.simhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 12px 20px; font-size: 13px; }
+.simhead > b { font-weight: 600; }
+.simhead small { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+.simgroup ul, .paperlist { margin: 0; padding: 0; list-style: none; }
+.simgroup li { display: grid; grid-template-columns: minmax(0, 1fr) auto 104px; align-items: center; gap: 16px; padding: 8px 20px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.simgroup li > b { color: var(--ink); text-align: right; }
+.simgroup li span :is(b, small), .paperlist label :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.simgroup li span b { color: var(--ink); font-weight: 500; white-space: nowrap; }
+.simgroup li small { color: var(--ink-3); font-size: 12px; }
+
+.papers > .notice { margin: 14px 20px 0; }
+.paperlist { margin-top: 14px; border-top: 1px solid var(--line); }
+.paperlist li { display: flex; align-items: center; gap: 12px; padding-right: 20px; }
+.paperlist li + li { border-top: 1px solid var(--line); }
+.paperlist label { display: grid; flex: 1; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; padding: 10px 0 10px 20px; cursor: pointer; }
+.paperlist label:has(:disabled) { opacity: 0.55; cursor: default; }
+.paperlist b { font: 500 13.5px/20px var(--font); }
+.paperlist small { color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+.papers h3 { padding: 18px 20px 0; border-top: 1px solid var(--line); font: 600 13px/20px var(--font); }
+.papers h3 + .paperlist { margin-top: 10px; }
+.papernone { padding: 6px 20px 18px; font-size: 13px; }
+
+.pricetable td :is(b, small) { display: block; }
+.pricetable td:first-child { max-width: 380px; }
+.pricetable td:first-child :is(b, small) { overflow: hidden; text-overflow: ellipsis; }
+.pricetable b { font-weight: 500; }
+.pricetable small { color: var(--ink-3); font-size: 12px; line-height: 17px; }
+.ptable.pricetable tbody tr { cursor: auto; }
+.ptable.pricetable :is(th, td):is(:nth-child(2), :nth-child(3)) { display: table-cell; }
+.pbar select { width: auto; max-width: 240px; height: 32px; font-size: 13px; }
+.pricenote { margin-left: auto; color: var(--ink-3); font-size: 12.5px; }
+.pricenote b { color: var(--ink); font-weight: 600; }
+
+.srow.person { display: flex; align-items: center; gap: 12px; }
+.srow.person .srow-l { flex: 1; min-width: 0; }
+.srow.person .avatar { flex: none; width: 30px; height: 30px; font-size: 11px; }
+.srow.person.off :is(.avatar, .srow-l) { opacity: 0.55; }
+.onetime { display: grid; gap: 14px; margin: 0; }
+.onetime dt { color: var(--ink-3); font-size: 13px; }
+.onetime dd { margin: 2px 0 0; font-size: 18px; user-select: all; }
+.login > .card { display: grid; gap: 16px; width: min(380px, 100%); padding: 28px; }
+.login > .card > form { width: auto; padding: 0; }
+.login .notice { margin: 0; }
+.ownerbtn { height: 24px; margin: -2px 0; padding: 0 6px; border: 0; border-radius: 6px; background: none; font-family: inherit; cursor: pointer; }
+.ownerbtn:hover { background: var(--hover); color: var(--ink); }
+
+@media (max-width: 1240px) { .costgrid { grid-template-columns: minmax(0, 1fr); } .costgrid > .table-wrap { border-right: 0; border-bottom: 1px solid var(--line); } .costout { flex-wrap: wrap; } .costout > div { flex: 1 0 180px; } }
+@media (max-width: 767px) {
+  .costlines, .costlines tbody { display: block; }
+  .costlines thead { display: none; }
+  .costlines tr { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .costlines td { padding: 0 !important; border: 0; }
+  .costlines td:first-child { grid-column: 1 / -1; min-width: 0; }
+  .main .numbox input:not(.x) { width: 76px; height: 38px; }
+  .numbox { height: 40px; }
+  .costsum { padding: 6px 16px; }
+  .costout { padding: 16px; }
+  .simhead small { margin: 0; width: 100%; }
+  .simgroup li { grid-template-columns: minmax(0, 1fr) auto; } .simgroup li > span:nth-child(2) { display: none; }
+  .ptable.pricetable tbody tr { display: block; padding: 12px 16px; }
+  .ptable.pricetable tbody td, .ptable.pricetable tbody td:is(:nth-child(2), :nth-child(3)) { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: auto; max-width: none; height: auto; min-height: 30px; padding: 2px 0; border: 0; text-align: right; }
+  .ptable.pricetable tbody td:first-child { display: block; padding: 0 44px 6px 0; text-align: left; }
+  .ptable.pricetable tbody td[data-label]::before { content: attr(data-label); flex: none; color: var(--ink-3); font-weight: 400; }
+  .ptable.pricetable tbody td.rowmenu { position: absolute; top: 8px; right: 8px; }
+  .ptable.pricetable tbody tr { position: relative; }
+  .pricenote { margin: 0; width: 100%; }
+}
+@media (max-width: 640px) { .srow:not(.person):has(> .srow-r.end) { grid-template-columns: minmax(0, 1fr); } }
+
+/* past prices */
+.ptabs button { position: relative; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border: 0; background: none; color: var(--ink-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
+.ptabs button:first-child { margin-left: -10px; }
+.ptabs button[aria-selected="true"] { color: var(--ink); }
+.ptabs button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 10px -1px; height: 2px; border-radius: 2px; background: var(--ink); }
+.statstrip .value.named { display: block; overflow: hidden; font-size: 17px; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.wantlist { margin-bottom: 20px; overflow: clip; }
+.wantlist ul { margin: 14px 0 0; padding: 0; list-style: none; }
+.wantlist li { display: flex; align-items: center; gap: 14px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.wantlist li > span:nth-child(2) { flex: 1; min-width: 0; }
+.wantlist li :is(b, small) { display: block; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.wantlist li b { font-weight: 500; } .wantlist li small { color: var(--ink-3); font-size: 12px; }
+.ptable.pricetable.all :is(th, td) { display: table-cell; }
+.rowlink { max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 500 13px/20px var(--font); text-align: left; cursor: pointer; }
+.rowlink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pricetable .clip { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfocus { padding: 16px 20px 8px; border-bottom: 1px solid var(--line); }
+.pfocus > p { color: var(--ink-2); font-size: 13.5px; line-height: 20px; }
+.pfocus > p b { color: var(--ink); font-weight: 600; }
+.pchart { margin: 14px 0 0; }
+.pchart figcaption { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--ink-2); font-size: 12.5px; }
+.pchart figcaption span { display: inline-flex; align-items: center; gap: 7px; }
+.pchart i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); }
+.pchart i.us { background: var(--accent); } .pchart i.band { width: 16px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.pchart-box { position: relative; margin-top: 6px; overflow: hidden; }
+.pchart svg { display: block; touch-action: pan-y; }
+.pchart text { fill: var(--ink-3); font: 400 12px var(--font); font-variant-numeric: tabular-nums; }
+.p-grid { stroke: var(--line); }
+.p-band { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.p-low { stroke: var(--accent); stroke-width: 1.5; }
+.p-dot { fill: var(--ink-3); stroke: var(--surface); stroke-width: 2; transition: r var(--fast); } .p-dot.us { fill: var(--accent); }
+.p-tip { position: absolute; display: grid; width: max-content; max-width: 220px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.2); font-size: 12.5px; line-height: 18px; pointer-events: none; }
+.p-tip b { font-weight: 600; } .p-tip span { overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }

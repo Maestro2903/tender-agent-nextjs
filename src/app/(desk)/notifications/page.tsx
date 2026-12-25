@@ -37,7 +37,7 @@ export default async function Route(props: PageProps) {
       <div className="head">
         <div><h1>Notifications</h1><p>What happened, newest first. Work that waits for you is in the <Link className="inline" href="/inbox">Inbox</Link>.</p></div>
         {!viewer && <div className="actions">
-          <Link className="btn" href="/settings#schedule"><Icon name="settings" size={14} />Reminder settings</Link>
+          <Link className="btn" href="/settings/schedule"><Icon name="settings" size={14} />Reminder settings</Link>
           {notes.length > unread && <ClearRead n={notes.length - unread} />}
           {unread > 0 && <form method="post" action="/api/notifications"><button className="btn" type="submit"><Icon name="checks" size={14} />Mark all as read</button></form>}
         </div>}

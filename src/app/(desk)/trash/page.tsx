@@ -9,6 +9,7 @@ const KIND: Record<TrashView["items"][number]["kind"], { label: string; icon: Ic
   tender: { label: "Tender", icon: "board" },
   product: { label: "Product", icon: "package" },
   document: { label: "Company document", icon: "file" },
+  award: { label: "Past price", icon: "banknote" },
   chat: { label: "Chat", icon: "message" },
 };
 

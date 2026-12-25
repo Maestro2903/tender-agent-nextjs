@@ -42,7 +42,7 @@ export interface ClientProfile {
   segments: string[];
   does_not_make: string[];
   // The fuller record: what a bid team keeps on file. All optional, so a thinner profile still works.
-  profile?: { legal_name: string; constitution: string; incorporated: number; headquarters: string; ids: Record<string, string> };
+  profile?: { legal_name: string; constitution: string; incorporated: number; headquarters: string; ids: Record<string, string>; address?: string; phone?: string; email?: string; signatory_name?: string; signatory_title?: string };
   financials?: { fy: string; turnover_inr: number; net_profit_inr: number }[];
   net_worth_inr?: number;
   bank_solvency_inr?: number;

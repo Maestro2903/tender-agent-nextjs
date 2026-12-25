@@ -139,7 +139,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
         <span className="phonebar-end">{!viewer && <Link className="iconbtn" href="/add" aria-label="Add a tender"><Icon name="plus" size={18} /></Link>}<button className="iconbtn" type="button" aria-label="Search" onClick={() => setSearch(true)}><Icon name="search" size={17} /></button></span>
       </header>
       <nav className="tabbar" aria-label="Main, short">
-        {NAV[0].items.map((l) => {
+        {NAV[0].items.filter((l) => !l.more).map((l) => {
           const n = l.count?.(shell) ?? 0;
           return (
             <Link key={l.href} href={l.href} prefetch={warm ? true : null} onNavigate={() => head(l.href)} aria-current={isActive(l, at) ? "page" : undefined}>
@@ -147,7 +147,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
             </Link>
           );
         })}
-        <button type="button" aria-expanded={drawer} aria-current={NAV.slice(1).some((g) => g.items.some((l) => isActive(l, at))) ? "page" : undefined} onClick={() => setDrawer(true)}>
+        <button type="button" aria-expanded={drawer} aria-current={NAV.some((g, i) => g.items.some((l) => (i > 0 || l.more) && isActive(l, at))) ? "page" : undefined} onClick={() => setDrawer(true)}>
           <span><Icon name="menu" size={20} />{shell.unread > 0 && <i aria-label="Unread notifications" />}</span>More
         </button>
       </nav>
@@ -178,7 +178,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
         </nav>
         <div className="side-foot">
           <AgentStatus shell={shell} refresh={refresh} />
-          <AccountMenu user={shell.user} viewer={viewer} shortcuts={() => setKeys(true)} />
+          <AccountMenu user={shell.user} role={shell.role} own={shell.own} shortcuts={() => setKeys(true)} />
         </div>
       </aside>
       {keys && <Shortcuts close={() => setKeys(false)} />}

@@ -74,6 +74,16 @@ export const COMPANY: Section[] = [
     ],
   },
   {
+    id: "contact", label: "Contact and signatory", icon: "building", about: "Printed on the papers made for each bid. The signatory is the person authorised to sign for the company.",
+    fields: [
+      { k: "profile.address", label: "Address", type: "textarea", required: true, hint: "As on your GST certificate, with the PIN code" },
+      { k: "profile.phone", label: "Phone", type: "text", required: true, half: true },
+      { k: "profile.email", label: "Email", type: "text", required: true, half: true, check: pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That is not an email address") },
+      { k: "profile.signatory_name", label: "Who signs", type: "text", required: true, half: true },
+      { k: "profile.signatory_title", label: "Their post", type: "text", required: true, half: true, placeholder: "Director" },
+    ],
+  },
+  {
     id: "finance", label: "Finances", icon: "rupee", about: "The turnover check uses the average of the latest three years.",
     fields: [
       { k: "net_worth_inr", label: "Net worth", type: "rupees", required: true, half: true },

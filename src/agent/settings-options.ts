@@ -5,7 +5,7 @@
  */
 
 export interface PortalConfig {
-  portal: string; // "gem", "cppp", "tntenders"
+  portal: string; // "gem", "cppp", "tntenders", "kerala"
   label: string;
   enabled: boolean;
   kind: "http" | "browser"; // deterministic HTTP adapter, or the model-driven browser
@@ -68,7 +68,13 @@ export interface Settings {
   budgetUsdPerRead: number; // for "Read the documents" on one tender
   maxTendersPerRun: number;
   notifyWebhook: string; // optional: Slack-style incoming webhook for alerts and reminders
+  alertEmails: string[]; // who gets urgent alerts and the morning summary
+  digestTime: string; // "HH:MM" IST for the summary; empty: no summary
+  calendarKey: string; // the secret part of the calendar address; empty: off
 }
+
+/** Portals that belong to one state, for the place of a tender that does not name it. */
+export const PORTAL_STATE: Record<string, string> = { tntenders: "Tamil Nadu", kerala: "Kerala", maharashtra: "Maharashtra", puducherry: "Puducherry" };
 
 export const DEFAULT_KEYWORDS = [
   "furniture", "almirah", "chair", "desk", "bench", "table", "cupboard", "locker", "rack",
@@ -99,6 +105,21 @@ export const DEFAULT_SETTINGS: Settings = {
     {
       portal: "tntenders", label: "Tamil Nadu tenders", enabled: true, kind: "browser",
       baseUrl: "https://tntenders.gov.in/nicgep/app", keywords: [], categoryIds: [],
+      maxRequests: 40, minDelayS: 3, maxPagesPerQuery: 1,
+    },
+    {
+      portal: "kerala", label: "Kerala tenders", enabled: true, kind: "browser",
+      baseUrl: "https://etenders.kerala.gov.in/nicgep/app", keywords: [], categoryIds: [],
+      maxRequests: 40, minDelayS: 3, maxPagesPerQuery: 1,
+    },
+    {
+      portal: "maharashtra", label: "Maharashtra tenders", enabled: true, kind: "browser",
+      baseUrl: "https://mahatenders.gov.in/nicgep/app", keywords: [], categoryIds: [],
+      maxRequests: 40, minDelayS: 3, maxPagesPerQuery: 1,
+    },
+    {
+      portal: "puducherry", label: "Puducherry tenders", enabled: true, kind: "browser",
+      baseUrl: "https://pudutenders.gov.in/nicgep/app", keywords: [], categoryIds: [],
       maxRequests: 40, minDelayS: 3, maxPagesPerQuery: 1,
     },
   ],
@@ -135,6 +156,9 @@ export const DEFAULT_SETTINGS: Settings = {
   budgetUsdPerRead: 2,
   maxTendersPerRun: 60,
   notifyWebhook: "",
+  alertEmails: [],
+  digestTime: "09:00",
+  calendarKey: "",
 };
 
 /** Typed decision models for System 1 (OpenRouter's decisions endpoint). */
@@ -174,7 +198,8 @@ export function mergeSettings(saved: Partial<Settings> | null | undefined): Sett
     models: { ...s.models, ...(saved.models ?? {}) },
     thresholds: { ...s.thresholds, ...(saved.thresholds ?? {}) },
     read: { ...s.read, ...(saved.read ?? {}) },
-    portals: (saved.portals?.length ? saved.portals : s.portals).map((p) => {
+    // a portal added to the app since the settings were saved joins the list
+    portals: [...(saved.portals ?? []), ...s.portals.filter((d) => !saved.portals?.some((p) => p.portal === d.portal))].map((p) => {
       const base = s.portals.find((d) => d.portal === p.portal);
       return { ...(base ?? s.portals[0]), ...p, minDelayS: Math.max(3, p.minDelayS ?? 3) };
     }),

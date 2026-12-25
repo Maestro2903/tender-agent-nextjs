@@ -13,8 +13,8 @@
   /* iOS zooms the page in on a field whose text is smaller than this */
   :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea, select) { font-size: 16px !important; }
   /* the control keeps its size; what a finger can hit is 44 px high */
-  :where(.btn, .iconbtn, .pbtn, .addval, .cite, .crumbs a, .toolbar select, .pseg button, .chips button, .density a, .setnav a, .link) { position: relative; }
-  :is(.btn, .iconbtn, .backlink, .pbtn, .addval, .cite, .crumbs a, .pseg button, .density a):not([data-tip])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; min-width: 40px; height: 44px; transform: translate(-50%, -50%); }
+  :where(.ownerbtn, .btn, .iconbtn, .pbtn, .addval, .cite, .crumbs a, .toolbar select, .pseg button, .chips button, .density a, .setnav a, .link) { position: relative; }
+  :is(.ownerbtn, .btn, .iconbtn, .backlink, .pbtn, .addval, .cite, .crumbs a, .pseg button, .density a):not([data-tip])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; min-width: 40px; height: 44px; transform: translate(-50%, -50%); }
   :is(.rowpick, .pickall, .irow input[type="checkbox"], .checks input[type="checkbox"]) { width: 20px; height: 20px; }
   .rowpick::before, .irow input[type="checkbox"]::before, .checks input[type="checkbox"]::before { content: ""; position: absolute; inset: -12px; }
   .menu [role="menuitem"], .acct [role="menuitem"], .cmd-list button { height: 44px; }
@@ -141,3 +141,4 @@
   .main.fill:not(:has(.chatpage)) { height: auto; }
   .chatpage.is-empty .chatmain { justify-content: flex-start; padding-top: 60px; overflow-y: auto; }
 }
+@media (pointer: coarse) { .recnav > :is(div, span) > * { width: 40px; height: 40px; } }

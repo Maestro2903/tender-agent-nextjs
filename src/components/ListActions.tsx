@@ -47,7 +47,12 @@ export function ClearRead({ n }: { n: number }) {
 
 export function BidMenu({ id, tenderId, outcome, submitted }: { id: string; tenderId: string; outcome: string | null; submitted: boolean }) {
   const { act } = useAct();
-  const set = (o: "won" | "lost" | null) => async () => void ((await act("POST", `/api/bids/${id}/outcome`, { outcome: o })) && toast(o ? `Marked as ${o}` : "Result cleared"));
+  const set = (o: "won" | "lost" | null) => async () => {
+    const d = await act<{ kept: boolean }>("POST", `/api/bids/${id}/outcome`, { outcome: o });
+    if (!d) return;
+    if (!o) return toast("Result cleared");
+    toast(`Marked as ${o}`, d.kept ? { text: "Your price is kept under Past prices." } : { text: "Keep the winning price for next time.", ms: 9000, action: { label: "Add price", href: `/prices?add=${encodeURIComponent(tenderId)}` } });
+  };
   return <Menu label="Bid actions" items={[
     { label: "Open tender", icon: "file", href: `/tenders/${encodeURIComponent(tenderId)}#bid` },
     submitted && outcome !== "won" && { label: "Mark as won", icon: "trophy", run: set("won") },

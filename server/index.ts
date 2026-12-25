@@ -13,12 +13,17 @@ import { COOKIE, passwordConfigured, readSession, sameSecret } from "../src/lib/
 import { actions } from "./actions";
 import { env, publicUrl, Refused, type App } from "./context";
 import { pages } from "./pages";
+import { calendarRoutes } from "./calendar";
+import { data } from "./data";
+import { office, people } from "./office";
 import { records } from "./records";
 
 /** The only changes a read-only demo login may make: signing out, and Ask (which caps itself per day). */
 const VIEWER_MAY_POST = [/^\/api\/logout$/, /^\/api\/ask$/];
+/** What a member's login may not do: approve a price, or change settings, people, the calendar address or a backup. */
+const ADMIN_ONLY = [/^\/api\/settings(\/|$)/, /^\/api\/people(\/|$)/, /^\/api\/calendar$/, /^\/api\/mail\//, /^\/api\/purge$/, /^\/api\/bids\/[^/]+\/approve$/];
 const READ = ["GET", "HEAD", "OPTIONS"];
-const PUBLIC = [/^\/health$/, /^\/api\/login$/];
+const PUBLIC = [/^\/health$/, /^\/api\/login$/, /^\/api\/calendar\/[\w-]{32}\.ics$/]; // the calendar address carries its own key
 const ORIGINS = new Set((env.PUBLIC_URL ?? "http://localhost:3100").split(",").map((u) => new URL(u.trim()).origin));
 
 const cookie = (header: string | undefined, name: string) =>
@@ -38,6 +43,12 @@ app.use(async (c, next) => {
   const read = READ.includes(c.req.method);
   const bearer = c.req.header("authorization")?.replace(/^Bearer /, "") ?? "";
   if (c.req.path === "/api/tick" && env.CRON_SECRET && sameSecret(bearer, env.CRON_SECRET)) return next();
+  // A backup job on another machine may read the backup, and nothing else.
+  if (c.req.path === "/api/backup" && bearer && env.BACKUP_TOKEN && sameSecret(bearer, env.BACKUP_TOKEN)) {
+    c.set("user", "Backup job");
+    c.set("role", "admin");
+    return next();
+  }
   // The bidding helper reaches only its own two addresses, and only with its token.
   if (c.req.path.startsWith("/api/helper/")) {
     return env.HELPER_TOKEN && sameSecret(bearer, env.HELPER_TOKEN) ? next() : c.json({ error: "The helper's token is not right" }, 401);
@@ -46,19 +57,29 @@ app.use(async (c, next) => {
   if (!read && !ORIGINS.has(c.req.header("origin") ?? "")) return c.json({ error: "This request came from another site" }, 403);
   if (PUBLIC.some((re) => re.test(c.req.path))) return next();
   const session = await readSession(env, cookie(c.req.header("cookie"), COOKIE));
+  // A staff login that was switched off, or whose role or password changed, has to sign in again.
+  const person = session?.person ? await people.get(session.person.id) : null;
+  if (session?.person && (!person || person.disabled_at || person.version !== session.person.version)) return c.json({ error: "Sign in again" }, 401);
   // With no password set, only a developer's own machine is let through.
   const who = session ?? (!passwordConfigured(env) && !env.RENDER ? { name: "Local developer", role: "admin" as const } : null);
   if (!who) return c.json({ error: "Sign in first" }, 401);
-  if (who.role === "viewer" && !read && !VIEWER_MAY_POST.some((re) => re.test(c.req.path))) {
+  const ownPassword = !!person && c.req.path === "/api/password";
+  if (who.role === "viewer" && !read && !ownPassword && !VIEWER_MAY_POST.some((re) => re.test(c.req.path))) {
     return c.json({ error: "This is a read-only demo login, so changes are switched off." }, 403);
   }
+  if (person?.must_change && !["/api/password", "/api/logout", "/data/people"].includes(c.req.path)) return c.json({ error: "Choose your own password first" }, 403, { "x-choose-password": "1" });
+  if (who.role !== "admin" && (c.req.path === "/api/backup" || (!read && !ownPassword && who.role === "member" && ADMIN_ONLY.some((re) => re.test(c.req.path))))) return c.json({ error: "Only an admin can do this" }, 403);
   c.set("user", who.name);
   c.set("role", who.role);
+  c.set("person", person?.id);
   return next();
 });
 
 app.get("/health", (c) => c.json({ ok: true }));
+app.route("/", calendarRoutes);
 app.route("/data", pages);
+app.route("/", data);
+app.route("/", office);
 app.route("/", records);
 app.route("/", actions);
 app.notFound((c) => c.json({ error: "Not found" }, 404));

@@ -5,6 +5,10 @@
 .dev.vars
 .dev.vars.*
 
+# copies of the database
+backups/
+*.backup.gz
+
 # build and local runtime state
 node_modules/
 dist/

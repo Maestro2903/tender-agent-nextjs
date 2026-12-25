@@ -112,7 +112,7 @@ export function InboxList({ groups, viewer, snoozed }: { groups: { label: string
                   {!viewer ? <input type="checkbox" aria-label={`Select ${tidyTitle(i.title)}`} checked={picked.has(i.id)} onChange={() => undefined} onClick={(e) => pick(me, e.shiftKey)} /> : <span />}
                   <span className={`iic ${k.tone}`}>{i.score !== undefined && i.score !== null ? <b title="Score out of 100">{i.score}</b> : <Icon name={k.icon} size={16} />}</span>
                   <Link transitionTypes={FORWARD} href={i.href} data-inrow onFocus={() => setAt(me)} className="imain"><b>{tidyTitle(i.title) || i.ref}</b><small><span>{i.note}</span>{i.ref && <span className="mono">{i.ref}</span>}</small></Link>
-                  <span className="ibuyer" title={i.buyer}>{i.buyer}</span>
+                  <span className="ibuyer" title={i.buyer}>{i.owner ? `${i.owner}: ` : ""}{i.buyer}</span>
                   <span className="idue">{snoozed && i.snoozed ? <><b>{fmtIst(i.snoozed)}</b>{d && <small>Closes {d.date.split(",")[0]}</small>}</> : d ? <><b className={urgent ? "st-bad" : undefined}>{d.text}</b><small>{d.date}</small></> : <b>Now</b>}</span>
                   <span className="iact">{!viewer && menu(i)}</span>
                 </li>

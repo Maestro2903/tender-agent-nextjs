@@ -6,6 +6,9 @@ import { Flash } from "@/components/Flash";
 import { GateBar } from "@/components/GateBar";
 import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
+import { Costs } from "@/components/Costs";
+import { Owner } from "@/components/Owner";
+import { Papers } from "@/components/Papers";
 import { ProductCard } from "@/components/ProductCard";
 import { RecordNav } from "@/components/RecordNav";
 import { Checklist, Notes, RemoveFile, TenderMenu } from "@/components/TenderTools";
@@ -57,7 +60,7 @@ function linkName(url: string): string {
 export default async function Route(props: PageProps<{ id: string }>) {
   const { id } = await props.params.then((p) => ({ id: decodeURIComponent(p.id) }));
   const sp = await query(props);
-  const { row, tender: t, changes, decisions, others, bid, pricing, viewer, me, edits, notes, tasks, products, matched, fits, activity } = await load<TenderView>(`/tenders/${encodeURIComponent(id)}`);
+  const { row, tender: t, changes, decisions, others, bid, pricing, viewer, me, edits, notes, tasks, products, matched, fits, activity, office, admin = true } = await load<TenderView>(`/tenders/${encodeURIComponent(id)}`);
   const s = t.scorecard;
   const l = t.listing;
   const e = t.explanation;
@@ -115,6 +118,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
             {t.version > 1 && <span className="tag">Version {t.version}</span>}
             {buyer && <span className="rec-fact"><Icon name="building" size={14} />{buyer}</span>}
             {place && <span className="rec-fact"><Icon name="pin" size={14} />{place}</span>}
+            {office && <Owner tenderId={t.tenderId} owner={row.assigned_to ?? null} people={office.people} me={me} viewer={viewer} />}
           </div>
         </div>
         <div className="rec-actions">
@@ -165,7 +169,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
       {t.status === "updated" && <div className="notice warn"><Icon name="alert" /><span>This tender changed after it was first scored: {changes[0]?.summary ?? "new version"}. Check the reasons again.</span></div>}
       {problems.length > 0 && <div className="notice bad"><Icon name="alert" /><span>{problems.join("; ")}</span></div>}
 
-      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={viewer} pricing={pricing} current={bid} />}
+      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={viewer} admin={admin} pricing={pricing} current={bid} />}
 
       <div className="detail">
         <div className="rec-main">
@@ -354,6 +358,10 @@ export default async function Route(props: PageProps<{ id: string }>) {
               )
             }
           </section> },
+              ...(office ? [
+                { id: "costs", label: "Costs", body: <Costs tenderId={t.tenderId} office={office} viewer={viewer} bidding={!!pricing} /> },
+                { id: "papers", label: "Papers", body: <Papers tenderId={t.tenderId} office={office} /> },
+              ] : []),
               { id: "products", label: "Products", count: products.length, body: <section className="card">
             <div className="card-head">
               <div>

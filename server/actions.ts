@@ -21,12 +21,12 @@ import type { Listing } from "../src/agent/types";
 import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/lib/auth";
 import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
-import { env, formOf, publicUrl, Refused, type App } from "./context";
+import { COOKIE_FLAGS, env, formOf, publicUrl, Refused, type App } from "./context";
+import { people } from "./office";
 import { shell } from "./pages";
 
 export const actions = new Hono<App>();
 
-const COOKIE_FLAGS = `Path=/; HttpOnly; SameSite=Lax${publicUrl.startsWith("https:") ? "; Secure" : ""}`;
 
 // ------------------------------------------------------------------ sign-in
 
@@ -41,6 +41,12 @@ actions.post("/api/login", async (c) => {
   const ip = clientAddress(c.req.raw);
   if (await lockedOut(env, ip)) return back("locked");
   const role = id ? checkLogin(env, id, password) : null;
+  const person = !role && id ? await people.signIn(id, password) : null;
+  if (person) {
+    await clearFailures(env, ip);
+    c.header("set-cookie", `${COOKIE}=${await makeSession(env, person.name, person.role, { id: person.id, version: person.version })}; Max-Age=${MAX_AGE_S}; ${COOKIE_FLAGS}`);
+    return c.redirect(person.must_change ? "/password?first=1" : safeNext, 303);
+  }
   if (!role) {
     await recordFailure(env, ip);
     return back("wrong"); // one message for both, so the form never says which half was wrong
@@ -368,11 +374,22 @@ const model = (v: FormDataEntryValue | null, fallback: string) => {
   return MODEL_OPTIONS.some((m) => m.id === id) ? id : fallback;
 };
 
-actions.post("/api/settings", async (c) => {
+/** What each page of Settings saves. The page sends only its own fields, so nothing else may be read from it. */
+const SAVES: Record<string, (keyof Settings)[]> = {
+  schedule: ["runTime", "runDays", "reminders", "deadlineReminderDays"],
+  portals: ["portals", "keywords", "browserBackend"],
+  scoring: ["thresholds", "budgetUsdPerRun", "budgetUsdPerRead", "autoRead", "maxTendersPerRun"],
+  models: ["models"],
+  alerts: ["alertEmails", "digestTime", "notifyWebhook"],
+};
+actions.post("/api/settings/:section", async (c) => {
+  const section = c.req.param("section"), saves = SAVES[section];
+  if (!saves) return c.json({ error: "There is no such page of settings" }, 404);
+  const page = `/settings/${section}`;
   const f = await formOf(c);
   const cur = await loadSettings(env);
   const runTime = String(f.get("runTime") ?? cur.runTime);
-  if (hmToMinutes(runTime) === null) return c.redirect("/settings?error=time", 303);
+  if (hmToMinutes(runTime) === null) return c.redirect(`${page}?error=time`, 303);
   const reminders = csv(f.get("reminders")).filter((r) => hmToMinutes(r) !== null);
   const th = cur.thresholds;
   const thresholds = {
@@ -385,7 +402,7 @@ actions.post("/api/settings", async (c) => {
     maxEscalationShare: within(f.get("maxEscalationShare"), 0, 100, th.maxEscalationShare * 100) / 100,
     minVerifiedRatio: within(f.get("minVerifiedRatio"), 0, 100, th.minVerifiedRatio * 100) / 100,
   };
-  const changed = (["shortlistScore", "reviewScore", "cMin", "expiringHours", "spotCheckRate"] as const).some((k) => thresholds[k] !== th[k]);
+  const changed = section === "scoring" && (["shortlistScore", "reviewScore", "cMin", "expiringHours", "spotCheckRate"] as const).some((k) => thresholds[k] !== th[k]);
   if (changed) thresholds.version = `t-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
   const next: Settings = {
     ...cur,
@@ -423,10 +440,12 @@ actions.post("/api/settings", async (c) => {
     budgetUsdPerRead: within(f.get("budgetUsdPerRead"), 0.1, 100, cur.budgetUsdPerRead),
     maxTendersPerRun: within(f.get("maxTendersPerRun"), 1, 500, cur.maxTendersPerRun),
     notifyWebhook: /^https:\/\//.test(String(f.get("notifyWebhook") ?? "")) ? String(f.get("notifyWebhook")) : "",
+    alertEmails: [...new Set(csv(f.get("alertEmails")).map((x) => x.toLowerCase()).filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x)))].slice(0, 10),
+    digestTime: hmToMinutes(String(f.get("digestTime") ?? "")) === null ? "" : String(f.get("digestTime")),
   };
-  if (!next.keywords.length) return c.redirect("/settings?error=keywords", 303);
-  await saveSettings(env, next);
-  return c.redirect(`/settings?saved=1${changed ? "&rescore=1" : ""}`, 303);
+  if (section === "portals" && !next.keywords.length) return c.redirect(`${page}?error=keywords`, 303);
+  await saveSettings(env, { ...cur, ...Object.fromEntries(saves.map((k) => [k, next[k]])) } as Settings);
+  return c.redirect(`${page}?saved=1${changed ? "&rescore=1" : ""}`, 303);
 });
 
 // ------------------------------------------------------------------ company documents

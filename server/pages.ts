@@ -14,10 +14,13 @@ import type { SpaceResult } from "../src/agent/space";
 import { TenderStore } from "../src/agent/store";
 import type { Tender } from "../src/agent/types";
 import { boardItems, laneCounts, portalsInUse } from "../src/lib/board";
+import { tidyTitle } from "../src/lib/format";
 import { defaultLane, LANES, pageSize, type LaneId } from "../src/lib/lanes";
 import type * as V from "../src/lib/views";
-import { env, type App } from "./context";
+import { env, publicUrl, type App } from "./context";
+import { dataView } from "./data";
 import { inboxItems } from "./inbox";
+import { officeView } from "./office";
 
 const OPEN = "duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)";
 const WAITING = `${OPEN} AND human_decision IS NULL AND decision IN ('shortlist','review','expiring')`;
@@ -44,6 +47,7 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
   return {
     user: c.get("user"),
     role: c.get("role"),
+    own: !!c.get("person"),
     run: running ? JSON.parse(running.data) : null,
     lastRun: last ? JSON.parse(last.data) : null,
     nextRun: nextRunAt(settings),
@@ -113,7 +117,10 @@ pages.get("/runs", async (c) => {
 pages.get("/runs/:id", async (c) => {
   const ledger = new Ledger(env);
   const [run, events] = await Promise.all([ledger.getRun(c.req.param("id")), ledger.events(c.req.param("id"), 0, 2000)]);
-  return run ? c.json({ run, events } satisfies V.RunView) : c.json({ error: "Run not found" }, 404);
+  const ids = [...new Set(events.map((e) => e.tenderId).filter((x) => x !== null))];
+  const named = ids.length ? (await (await getDb(env)).prepare("SELECT tender_id, ref_no, title FROM tenders WHERE tender_id = ANY(string_to_array(?1, chr(10)))").bind(ids.join("\n")).all<{ tender_id: string; ref_no: string; title: string }>()).results : [];
+  const tenders = Object.fromEntries(named.map((t) => [t.tender_id, { ref: t.ref_no, title: tidyTitle(t.title) }]));
+  return run ? c.json({ run, events, tenders } satisfies V.RunView) : c.json({ error: "Run not found" }, 404);
 });
 
 pages.get("/tenders/:id", async (c) => {
@@ -137,6 +144,7 @@ pages.get("/tenders/:id", async (c) => {
   const tender = JSON.parse(data) as Tender;
   if (tender.brief && !tender.brief.total) tender.brief = null; // read before quantities were checked: read it again
   const kb = getKb();
+  const more = await officeView(tender);
   const matched = (tender.scorecard?.matchedProducts ?? []).slice(0, 6).map((p) => kb.product(p)).filter((p) => !!p);
   return c.json({
     row: { ...rest, edits: null }, tender, changes, decisions: decisions.results, others: others.results,
@@ -150,6 +158,8 @@ pages.get("/tenders/:id", async (c) => {
     products: matched.length ? matched : kb.search([tender.listing.title, tender.fields.itemsSummary, ...tender.fields.boq.slice(0, 40).map((b) => b.item)].join(", "), 4).map((m) => m.product),
     bid: bid && { bid, events: await bids.events(bid.id) },
     viewer: c.get("role") === "viewer",
+    admin: c.get("role") === "admin",
+    office: more,
     pricing: row.human_decision === "bid" ? priceOptions(tender, getKb()) : null,
   } satisfies V.TenderView);
 });
@@ -216,8 +226,10 @@ pages.get("/notifications", async (c) => {
 pages.get("/settings", async (c) => {
   const settings = await loadSettings(env);
   // whoever holds the webhook address can post to the team's Slack
-  if (c.get("role") === "viewer") settings.notifyWebhook = "";
-  return c.json({ settings, keys: keyStatus(env) } satisfies V.SettingsView);
+  // and the calendar's address, or people's email addresses, are not for the shared demo login either
+  const admin = c.get("role") === "admin";
+  if (!admin) Object.assign(settings, { notifyWebhook: "", alertEmails: [], calendarKey: "" });
+  return c.json({ admin, settings, keys: keyStatus(env), data: await dataView(), calendar: settings.calendarKey ? `${publicUrl}/api/calendar/${settings.calendarKey}.ics` : null } satisfies V.SettingsView);
 });
 
 pages.get("/company", async (c) => {
@@ -225,7 +237,7 @@ pages.get("/company", async (c) => {
   return c.json({ company, updated, docs, viewer: c.get("role") === "viewer" } satisfies V.CompanyView);
 });
 
-pages.get("/inbox", async (c) => c.json({ items: await inboxItems(c.get("user")), viewer: c.get("role") === "viewer" } satisfies V.InboxView));
+pages.get("/inbox", async (c) => c.json({ items: await inboxItems(c.get("user")), viewer: c.get("role") === "viewer", me: c.get("user") } satisfies V.InboxView));
 
 pages.get("/bids", async (c) => {
   const db = await getDb(env);
@@ -276,12 +288,13 @@ pages.get("/products/:id", async (c) => {
 pages.get("/trash", async (c) => {
   const db = await getDb(env);
   type Item = V.TrashView["items"][number];
-  const [tenders, products, docs, chats] = await Promise.all([
+  const [tenders, products, docs, prices, chats] = await Promise.all([
     db.prepare("SELECT 'tender' AS kind, tender_id AS id, title, ref_no AS note, deleted_at AS at FROM tenders WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'product' AS kind, id, json::json->>'name' AS title, json::json->>'category' AS note, deleted_at AS at FROM products WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'document' AS kind, id, name AS title, kind AS note, deleted_at AS at FROM company_docs WHERE deleted_at IS NOT NULL").all<Item>(),
+    db.prepare("SELECT 'award' AS kind, id, item AS title, COALESCE(winner, '') AS note, deleted_at AS at FROM awards WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'chat' AS kind, thread AS id, (ARRAY_AGG(question ORDER BY created_at))[1] AS title, COUNT(*) || ' questions' AS note, MAX(deleted_at) AS at FROM asks WHERE deleted_at IS NOT NULL AND by = ?1 GROUP BY thread").bind(c.get("user")).all<Item>(),
   ]);
-  const items = [tenders, products, docs, chats].flatMap((r) => r.results).sort((a, b) => b.at.localeCompare(a.at));
+  const items = [tenders, products, docs, prices, chats].flatMap((r) => r.results).sort((a, b) => b.at.localeCompare(a.at));
   return c.json({ items, viewer: c.get("role") === "viewer" } satisfies V.TrashView);
 });

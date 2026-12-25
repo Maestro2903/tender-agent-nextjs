@@ -7,6 +7,7 @@ import { TenderAgent } from "./director";
 import { getDb } from "./db";
 import { loadCompany } from "./kb/company";
 import { Ledger } from "./ledger";
+import { digest, sendMail } from "./mail";
 import { notify } from "./notify";
 import { loadSettings } from "./settings";
 import { hmToMinutes, istDate, istParts } from "./time";
@@ -66,6 +67,42 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
       }, baseUrl);
       if (sent) log.push(`reminder ${hm}: ${n} unreviewed`);
     }
+  }
+
+  const digestAt = hmToMinutes(settings.digestTime);
+  if (digestAt !== null && minutes >= digestAt && minutes - digestAt < REMINDER_WINDOW_MIN && settings.alertEmails.length) {
+    // claimed before it is sent, so two servers never send it twice; given back if it could not go
+    const slot = `digest:${today}`;
+    const claim = await db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?1, ?2)").bind(slot, now.toISOString()).run();
+    if (claim.meta.changes) {
+      try {
+        const m = await digest(env, settings, baseUrl, now);
+        if (m) await sendMail(env, settings.alertEmails, m);
+        log.push(m ? "morning summary sent" : "morning summary: nothing to say");
+        await db.prepare("DELETE FROM meta WHERE key LIKE 'digest:%' AND key < ?1").bind(slot).run();
+      } catch (e) {
+        await db.prepare("DELETE FROM meta WHERE key = ?1").bind(slot).run();
+        log.push(`morning summary failed: ${(e as Error).message}`);
+      }
+    }
+  }
+
+  // Reminders people set themselves. Marked as sent only once the notification exists, so none is lost.
+  const mine = await db.prepare("SELECT id, title, tender_id, by FROM reminders WHERE sent_at IS NULL AND at <= ?1 ORDER BY at LIMIT 50").bind(now.toISOString()).all<{ id: string; title: string; tender_id: string | null; by: string }>();
+  for (const r of mine.results) {
+    await notify(env, settings, { key: `mine:${r.id}`, kind: "reminder", title: r.title, body: `A reminder set by ${r.by}.`, tenderId: r.tender_id ?? undefined, now: true }, baseUrl);
+    await db.prepare("UPDATE reminders SET sent_at = ?2 WHERE id = ?1").bind(r.id, now.toISOString()).run();
+    log.push(`reminder: ${r.title}`);
+  }
+
+  // A free database is deleted by its host on a fixed day: say so 30, 14, 7, 3 and 1 days before.
+  const left = env.DATABASE_EXPIRES ? Math.round((Date.parse(env.DATABASE_EXPIRES) - Date.parse(today)) / 86_400_000) : NaN;
+  const near = [1, 3, 7, 14, 30].find((d) => left <= d);
+  if (near !== undefined && left >= 0) {
+    await notify(env, settings, {
+      key: `database:${env.DATABASE_EXPIRES}:${near}`, kind: "alert", title: `The database is deleted ${left === 0 ? "today" : `in ${left} day${left === 1 ? "" : "s"}`}`,
+      body: "It is on a free plan that ends on a fixed day. Download a backup in Settings, Data, and move to another database before then.",
+    }, baseUrl);
   }
 
   // Licences and certificates: 60, 30 and 7 days before they run out, and once when they have. Once each.

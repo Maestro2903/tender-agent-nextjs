@@ -137,7 +137,7 @@ The helper (`npm run bid`) runs on a person's computer with its own Chrome profi
 
 ## What's stored where
 
-Everything is in one Postgres database: tenders, version history, people's decisions, runs and their logs, the company record, notifications, chats, settings, checkpoints, and the files themselves (table `files`: PDFs, their read text, company documents). The schema is in `src/agent/db.ts` and applies itself.
+Everything is in one Postgres database: tenders, version history, people's decisions, runs and their logs, the company record, staff logins, costs, past prices, notifications, chats, settings, checkpoints, and the files themselves (table `files`: PDFs, their read text, company documents). The schema is in `src/agent/db.ts` and applies itself.
 
 ## Prompts and the prompt cache
 
@@ -170,9 +170,21 @@ One set of pages for every width. `src/styles/touch.css` holds what changes: up 
 
 Moves between pages use React's `ViewTransition` (`src/components/PageMotion.tsx`, `src/styles/motion.css`): into a record from the right, back from the left, and a plain fade between sidebar pages. Links say which with `transitionTypes`. Products load when the pointer reaches them, so their picture can travel to the page; tenders do not, because loading one marks it as opened.
 
+## Backups and alerts
+
+`src/agent/backup.ts` writes every table, at one moment in time, as compressed lines of JSON with a count at the end; a file without that count is refused. A restore goes into an empty database in one transaction. `src/agent/mail.ts` writes the emails and `src/web/gmail.ts` sends them from Vercel. The calendar feed (`server/data.ts`) is public but its address holds a random key, which Settings can replace.
+
 ## Sign-in
 
 A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at everything and ask 20 questions a day, but change nothing.
+
+Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time password they must replace, and a role. A member works on tenders but cannot approve a price or change settings, people or backups; the list of refused addresses is in `server/index.ts`. The session cookie carries the login's version, so a changed role or password, or a login switched off, ends it at once.
+
+## Working a bid
+
+- **Costs** (`src/lib/cost.ts`): plain sums, the same on the page and the server. A line without a cost keeps the result blank rather than counting as free.
+- **Past prices** (`src/lib/prices.ts`, table `awards`): typed or pasted by people. A bid marked won adds its own price, and undoing that removes it. Portals show prices with GST, so our range is compared with GST added.
+- **Papers** (`src/agent/paperwork.ts`): `pdf-lib` draws them from the company record and the verified fields. Our own notes, such as the states we serve, never go in, and neither does the price.
 
 ## Hard rules the agent follows
 

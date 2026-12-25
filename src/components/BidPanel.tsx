@@ -1,7 +1,7 @@
 "use client";
 /** A tender marked Bid: who submits it, at what price, and what has happened since. */
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Pricing } from "@/agent/bids/pricing";
 import type { Bid, BidEvent } from "@/agent/bids/store";
 import { BID_STATUS } from "@/lib/bids";
@@ -17,11 +17,12 @@ interface Props {
   version: number;
   gem: boolean;
   viewer: boolean;
+  admin: boolean; // may approve a price
   pricing: Pricing;
   current: { bid: Bid; events: BidEvent[] } | null;
 }
 
-export function BidPanel({ tenderId, version, gem, viewer, pricing, current }: Props) {
+export function BidPanel({ tenderId, version, gem, viewer, admin, pricing, current }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -29,6 +30,16 @@ export function BidPanel({ tenderId, version, gem, viewer, pricing, current }: P
   const amount = Number(text.replace(/[,\s₹]/g, ""));
   const valid = text.trim() !== "" && Number.isFinite(amount) && amount > 0;
   const bid = current?.bid;
+
+  // "Use for the bid" on the Costs tab
+  useEffect(() => {
+    const take = (e: Event) => {
+      setText(new Intl.NumberFormat("en-IN").format((e as CustomEvent<number>).detail));
+      setEditing(true);
+    };
+    addEventListener("bid:amount", take);
+    return () => removeEventListener("bid:amount", take);
+  }, []);
 
   const post = async (path: string, body: unknown, done: string) => {
     setBusy(true);
@@ -67,7 +78,7 @@ export function BidPanel({ tenderId, version, gem, viewer, pricing, current }: P
   }
 
   const st = BID_STATUS[bid.status];
-  const pricingOpen = !viewer && (bid.status === "price" || editing);
+  const pricingOpen = !viewer && (bid.status === "price" || (editing && ["approved", "needs_person"].includes(bid.status)));
   const changed = bid.status === "approved" && bid.tender_version !== version;
   const open = bid.status === "approved" || bid.status === "needs_person";
   return (
@@ -100,9 +111,10 @@ export function BidPanel({ tenderId, version, gem, viewer, pricing, current }: P
               <label htmlFor="amount">Total bid amount, as the portal asks for it</label>
               <div>
                 <span className="bid-field"><span aria-hidden="true">₹</span><input id="amount" inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} placeholder="0" /></span>
-                <button className="btn primary" type="submit" disabled={!valid || busy}>{valid ? `Approve ${full(amount)}` : "Approve"}</button>
+                <button className="btn primary" type="submit" disabled={!valid || busy || !admin}>{valid ? `Approve ${full(amount)}` : "Approve"}</button>
                 {editing && <button className="btn ghost" type="button" onClick={() => setEditing(false)}>Keep the old price</button>}
               </div>
+              {!admin && <p className="small muted">Only an admin can approve a price. Work it out here and ask one.</p>}
               {valid && pricing.options.length > 0 && (amount < pricing.options[0].amount * 0.7 || amount > pricing.options.at(-1)!.amount * 2) && <p className="small st-bad">This is far outside your usual price range. Check the zeros.</p>}
             </form>
           </>

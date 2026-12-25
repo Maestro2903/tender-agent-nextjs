@@ -13,18 +13,18 @@ export async function inboxItems(user: string): Promise<InboxItem[]> {
   const now = new Date();
   const from = now.toISOString();
   const till = new Date(now.getTime() + DECIDE_DAYS * 86_400_000).toISOString();
-  type Row = { tender_id: string; title: string; ref_no: string; bid_end_at: string | null; status: string | null; score: number | null; buyer_org: string };
+  type Row = { tender_id: string; title: string; ref_no: string; bid_end_at: string | null; status: string | null; score: number | null; buyer_org: string; assigned_to: string | null };
   const [bids, decide, last, asleep] = await Promise.all([
     db
       .prepare(
-        `SELECT t.tender_id, t.title, t.ref_no, t.bid_end_at, t.score, t.buyer_org, b.status FROM tenders t LEFT JOIN bids b ON b.tender_id = t.tender_id AND b.status != 'withdrawn'
+        `SELECT t.tender_id, t.title, t.ref_no, t.bid_end_at, t.score, t.buyer_org, t.assigned_to, b.status FROM tenders t LEFT JOIN bids b ON b.tender_id = t.tender_id AND b.status != 'withdrawn'
          WHERE t.deleted_at IS NULL AND t.bid_end_at > ?1 AND (b.status IN ('price', 'needs_person') OR (b.id IS NULL AND t.human_decision = 'bid')) `,
       )
       .bind(from)
       .all<Row>(),
     db
       .prepare(
-        `SELECT tender_id, title, ref_no, bid_end_at, score, buyer_org, NULL AS status FROM tenders WHERE duplicate_of IS NULL AND deleted_at IS NULL AND human_decision IS NULL
+        `SELECT tender_id, title, ref_no, bid_end_at, score, buyer_org, assigned_to, NULL AS status FROM tenders WHERE duplicate_of IS NULL AND deleted_at IS NULL AND human_decision IS NULL
          AND decision IN ('shortlist', 'review', 'expiring') AND bid_end_at > ?1 AND bid_end_at <= ?2 `,
       )
       .bind(from, till)
@@ -36,9 +36,9 @@ export async function inboxItems(user: string): Promise<InboxItem[]> {
   const items: InboxItem[] = [];
   if (last && (JSON.parse(last.data) as { status: string }).status === "failed") items.push({ kind: "fix", id: `fix:${last.run_id}`, title: "The last run failed", note: "No tenders were collected or scored after it stopped", due: null, href: `/runs/${last.run_id}` });
   for (const b of bids.results) {
-    items.push({ kind: "bid", id: `bid:${b.tender_id}`, title: b.title, note: b.status === "needs_person" ? "The agent needs you to finish this bid" : b.status === "price" ? "Approve the price" : "Choose who bids", due: b.bid_end_at, href: `/tenders/${encodeURIComponent(b.tender_id)}#bid`, ref: b.ref_no, buyer: b.buyer_org, score: b.score });
+    items.push({ kind: "bid", id: `bid:${b.tender_id}`, title: b.title, note: b.status === "needs_person" ? "The agent needs you to finish this bid" : b.status === "price" ? "Approve the price" : "Choose who bids", due: b.bid_end_at, href: `/tenders/${encodeURIComponent(b.tender_id)}#bid`, ref: b.ref_no, buyer: b.buyer_org, score: b.score, owner: b.assigned_to ?? undefined });
   }
-  for (const t of decide.results) items.push({ kind: "decide", id: `decide:${t.tender_id}`, ref_id: t.tender_id, title: t.title, note: "Decide whether to bid", due: t.bid_end_at, href: `/tenders/${encodeURIComponent(t.tender_id)}`, ref: t.ref_no, buyer: t.buyer_org, score: t.score });
+  for (const t of decide.results) items.push({ kind: "decide", id: `decide:${t.tender_id}`, ref_id: t.tender_id, title: t.title, note: "Decide whether to bid", due: t.bid_end_at, href: `/tenders/${encodeURIComponent(t.tender_id)}`, ref: t.ref_no, buyer: t.buyer_org, score: t.score, owner: t.assigned_to ?? undefined });
   const company = getKb().client as unknown as Record<string, { standard?: string; name?: string; product?: string; valid_till?: string }[] | undefined>;
   const soon = new Date(now.getTime() + RENEW_DAYS * 86_400_000).toISOString().slice(0, 10);
   for (const [list, anchor] of [["bis", "licences"], ["certifications", "certs"]] as const) {

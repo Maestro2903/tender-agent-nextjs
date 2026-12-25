@@ -7,11 +7,15 @@
  */
 import { secret } from "../agent/settings";
 
+export { secret };
+
 export const COOKIE = "td_session";
-export type Role = "admin" | "viewer";
+/** Admin: everything. Member: works on tenders, but does not approve prices or change settings, people or backups. Viewer: looks. */
+export type Role = "admin" | "member" | "viewer";
 export interface Session {
   name: string;
   role: Role;
+  person?: { id: string; version: number }; // a staff login; the two in the environment have none
 }
 export const MAX_AGE_S = 30 * 24 * 3600;
 const enc = new TextEncoder();
@@ -36,9 +40,9 @@ function sessionKey(env: Env): string | null {
   return secret(env, "SESSION_SECRET") ?? secret(env, "DASHBOARD_PASSWORD");
 }
 
-export async function makeSession(env: Env, name: string, role: Role = "admin"): Promise<string> {
+export async function makeSession(env: Env, name: string, role: Role = "admin", person?: Session["person"]): Promise<string> {
   const key = sessionKey(env) ?? "dev-only";
-  const payload = b64url(enc.encode(JSON.stringify({ n: name, r: role, e: Math.floor(Date.now() / 1000) + MAX_AGE_S })));
+  const payload = b64url(enc.encode(JSON.stringify({ n: name, r: role, ...(person ? { p: person.id, v: person.version } : {}), e: Math.floor(Date.now() / 1000) + MAX_AGE_S })));
   return `${payload}.${await hmac(key, payload)}`;
 }
 
@@ -49,9 +53,10 @@ export async function readSession(env: Env, cookie: string | undefined): Promise
   const key = sessionKey(env) ?? "dev-only";
   if (!sameSecret(sig, await hmac(key, payload))) return null;
   try {
-    const data = JSON.parse(new TextDecoder().decode(fromB64url(payload))) as { n: string; r?: Role; e: number };
+    const data = JSON.parse(new TextDecoder().decode(fromB64url(payload))) as { n: string; r?: Role; p?: string; v?: number; e: number };
     if (data.e <= Date.now() / 1000) return null;
-    return { name: data.n, role: data.r === "viewer" ? "viewer" : "admin" };
+    const role = data.r === "viewer" || data.r === "member" ? data.r : "admin";
+    return { name: data.n, role, ...(data.p ? { person: { id: data.p, version: data.v ?? 0 } } : {}) };
   } catch {
     return null;
   }

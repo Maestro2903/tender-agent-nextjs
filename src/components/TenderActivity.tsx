@@ -90,7 +90,7 @@ export function ReadPanel({ id, first, viewer, documents, problem }: { id: strin
       <span className={`glyph${failed ? " bad" : ""}`}><Icon name={failed ? "alert" : "layers"} size={20} /></span>
       <h2>{failed ? "The documents were not read" : r?.status === "stopped" ? "Reading was stopped" : "Not read yet"}</h2>
       <p>{failed ? `${failed}.${kept}` : r?.status === "stopped" ? `Nothing was changed.${kept}` : "The agent reads every page, scans included, and checks each detail against its page. It usually takes 1 to 3 minutes and costs $0.15 to $1."}</p>
-      <div className="actions">{button(failed ? "Try again" : r?.status === "stopped" ? "Go on reading" : "Read documents")}{money && !viewer && <a className="btn" href="/settings#scoring">Change the budget</a>}</div>
+      <div className="actions">{button(failed ? "Try again" : r?.status === "stopped" ? "Go on reading" : "Read documents")}{money && !viewer && <a className="btn" href="/settings/scoring">Change the budget</a>}</div>
     </div>
   );
 }

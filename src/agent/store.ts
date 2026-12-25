@@ -60,6 +60,7 @@ export interface TenderRow {
   human_by: string | null;
   human_at: string | null;
   reviewed_at: string | null;
+  assigned_to?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

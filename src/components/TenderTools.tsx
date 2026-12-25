@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Edits } from "@/agent/edits";
+import { istDate } from "@/agent/time";
 import type { Tender } from "@/agent/types";
 import { useAct } from "@/lib/act";
 import { TENDER } from "@/lib/company-schema";
-import { fmtIst, since } from "@/lib/format";
+import { fmtIst, since, tidyTitle } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { TenderView } from "@/lib/views";
+import { ReminderSheet } from "./Calendar";
 import { FieldForm, type Values } from "./FieldForm";
 import { FileDrop } from "./FileDrop";
 import { Icon } from "./Icon";
@@ -21,7 +23,7 @@ const local = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 
 export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tender; edits: Edits; decided: boolean; viewer: boolean }) {
   const { act, remove, busy } = useAct();
   const router = useRouter();
-  const [sheet, setSheet] = useState<"edit" | "files" | null>(null);
+  const [sheet, setSheet] = useState<"edit" | "files" | "remind" | null>(null);
   const dirty = useRef(false);
   const f = t.fields as unknown as Record<string, unknown>;
   const values: Values = Object.fromEntries(TENDER.map((x) => [x.k, x.k === "title" ? t.listing.title : x.k === "buyer" ? t.listing.buyerOffice || t.listing.buyerOrg : x.k === "refNo" ? t.listing.refNo : x.type === "datetime" ? local((f[x.k] as string | null) ?? (x.k === "bidEndAt" ? t.listing.bidEndAt : null)) : f[x.k] ?? null]));
@@ -37,9 +39,12 @@ export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tend
       <Menu label="More actions" className="btn icononly" items={[
         { label: "Edit details", icon: "pencil", run: () => setSheet("edit") },
         { label: "Add a document", icon: "upload", run: () => setSheet("files") },
+        { label: "Remind me", icon: "bell", run: () => setSheet("remind") },
+        !!t.fields.bidEndAt && { label: "Add closing time to calendar", icon: "calendar", href: `/api/tenders/${encodeURIComponent(t.tenderId)}/calendar.ics` },
         decided && { label: "Clear the decision", icon: "undo", run: async () => void ((await act("POST", "/api/tenders/undecide", { ids: [t.tenderId] })) && toast("Decision cleared")) },
         { label: "Delete tender", icon: "trash", danger: true, run: () => void remove("tender", [t.tenderId], "Tender", () => router.push("/")) },
       ]} />
+      {sheet === "remind" && <ReminderSheet day={istDate()} tender={{ id: t.tenderId, title: tidyTitle(t.listing.title) || t.listing.refNo }} close={() => setSheet(null)} />}
       {sheet === "edit" && (
         <Sheet title="Edit details" about="Your value wins over the document's, and the eligibility checks and score use it straight away." close={() => setSheet(null)} dirty={() => dirty.current}>
           <FieldForm

@@ -96,7 +96,7 @@ export const PORTAL_STATUS: Record<PortalStatus, { text: string; tone: string }>
   skipped: { text: "Off", tone: "quiet" },
 };
 
-export const PORTAL_NAME: Record<string, string> = { gem: "GeM", cppp: "CPPP", tntenders: "TN tenders", upload: "Uploaded" };
+export const PORTAL_NAME: Record<string, string> = { gem: "GeM", cppp: "CPPP", tntenders: "TN tenders", kerala: "Kerala", maharashtra: "Maharashtra", puducherry: "Puducherry", upload: "Uploaded" };
 
 /** One line saying how the gates stand. */
 export function gateSummary(t: Tender): { text: string; tone: string } {

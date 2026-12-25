@@ -4,6 +4,7 @@
  * set in Settings. A `key` makes a notification idempotent (one reminder per slot per day).
  */
 import { getDb } from "./db";
+import { sendMail } from "./mail";
 import type { Settings } from "./settings";
 import { nowIso } from "./time";
 
@@ -13,6 +14,7 @@ export interface Note {
   title: string;
   body?: string;
   tenderId?: string;
+  now?: boolean; // a person asked to be told at this time, so it does not wait for the summary
   quiet?: boolean; // kept in the inbox, but never counted as unread
 }
 
@@ -31,6 +33,16 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
       body: JSON.stringify({ text: `${note.title}${note.body ? `\n${note.body}` : ""}${link}` }),
       signal: AbortSignal.timeout(10_000),
     }).catch(() => undefined);
+  }
+  // Email only what cannot wait; the morning summary covers reminders, unless it is switched off.
+  const urgent = note.now || note.kind === "alert" || note.kind === "deadline" || (note.kind === "reminder" && !settings.digestTime);
+  if (inserted && urgent && !note.quiet && settings.alertEmails.length) {
+    const base = baseUrl || env.PUBLIC_URL?.split(",")[0].trim().replace(/\/$/, "") || "";
+    await sendMail(env, settings.alertEmails, {
+      subject: note.title, intro: note.body || undefined, sections: [],
+      button: note.tenderId ? { label: "Open the tender", href: `${base}/tenders/${encodeURIComponent(note.tenderId)}` } : { label: "Open Tender desk", href: `${base}/notifications` },
+      settingsUrl: `${base}/settings/alerts`,
+    }).catch((e: Error) => console.error("email failed:", e.message));
   }
   return inserted;
 }

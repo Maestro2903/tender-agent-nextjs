@@ -54,7 +54,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 
 ## What it does
 
-- **Collects tenders** from CPPP and Tamil Nadu eProcurement (their public feeds), every morning on a schedule or when you press Run now. GeM bids go in as PDF uploads ([here is why](#known-limits)).
+- **Collects tenders** from CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry (their public feeds), every morning on a schedule or when you press Run now. GeM bids go in as PDF uploads ([here is why](#known-limits)).
 - **Scores every tender it finds.** The decision model scores each listing from its title, buyer, place and quantity before anything is downloaded. Listings that aren't furniture (PCs, medicines, transport) are set aside there; the rest wait in "To read", best fit first.
 - **Reads the documents** of the ones worth reading. The PDF text is split into page-tagged chunks, and scanned pages are read by a model, then read again by a second one that has not seen the first text.
 - **Pulls out the hard facts** with Claude: closing date, EMD, turnover asked, past experience, BIS/ISI, delivery place and period, quantities and the BoQ. Every value carries a quote, and code checks that quote word for word against the PDF page. A quote that doesn't match is thrown out.
@@ -63,9 +63,15 @@ So the agent does the boring part: search the portals every morning, read everyt
 - **Explains the close calls (System 2).** Claude writes the "why" only for tenders that need it. Every sentence is checked against the PDF, and a write-up below the verification threshold is hidden.
 - **Lays out what the buyer wants built.** Every item with its quantity, sizes, materials and the buyer's own drawing, next to the closest product you make in 3D, and every term of the agreement by topic. Each line links to its page; what could not be confirmed is marked "Check". On GeM bids the quantities are added up in code and compared with the total the bid prints.
 - **Shows every product in 3D.** 32 models at their real size, in a viewport that works like Blender's: an axis ball, wireframe, solid and material looks, flat views, and the sizes drawn on the model.
+- **Tells you in time.** Bid deadlines and problems go out by email at once, and a morning summary lists the best tenders waiting. Closing times also go into Google, Apple or Outlook calendars.
+- **One-file backup.** Everything downloads from Settings, a small daily job can do it for you, and one command restores it into any Postgres.
 - **Works on a phone.** Tables become cards, the main pages sit in a bar at the bottom, and a tablet gets the sidebar as icons.
 - **Keeps an inbox.** Prices to approve, tenders closing within a week and licences to renew, with search, snooze and bulk decisions. News from the agent is separate, under Notifications.
 - **Submits GeM bids you approve.** Mark a tender Bid, choose whether the agent or you submit it, then pick a price worked out from your products or type your own. The agent submits that exact amount and nothing else ([how](#bidding)).
+- **Works out your price.** Type what one unit costs you, with transport, overheads, profit and GST, and it shows the lowest price you can go to without losing money. The costs are remembered for the next tender.
+- **Remembers what others won with.** Past winning prices, by product and by competitor, next to your own price and beside each new tender for the same item.
+- **Prepares the paperwork.** A covering letter, bidder's details, compliance sheet, declarations, product sheets and your certificates, as one PDF. It is filled in only from your record; what is missing stays blank, and you sign it.
+- **Gives each person a login.** Admins, members who cannot approve a price, and viewers. Every tender can have an owner, and every decision carries a name.
 - **Answers questions** about one tender, or across all of them. It looks things up with tools (search tenders, read one, search its PDFs, your products, your documents, price options, bids) and cites the page. The tools only read; none of them can decide, approve or submit.
 - **Tracks model cost** for every run, per model.
 
@@ -81,8 +87,12 @@ So the agent does the boring part: search the portals every morning, read everyt
 | **Inbox.** What waits for you, soonest first. | **Assistant.** Answers from the tenders and your own record, with page citations. |
 | ![Products](docs/screenshots/products.webp) | ![3D viewer](docs/screenshots/viewer-3d.webp) |
 | **Products.** What you make, and how many open tenders ask for it. | **3D view.** Works like Blender's viewport: axis ball, wireframe, flat views, and the sizes drawn on the model. |
+| ![Costs](docs/screenshots/costs.webp) | ![Past prices](docs/screenshots/prices.webp) |
+| **Costs.** What the bid costs you, the lowest safe price, and what similar tenders were won with. | **Past prices.** What others won with, against your own price. Sample data. |
+| ![Papers](docs/screenshots/papers.webp) | ![Calendar](docs/screenshots/calendar.webp) |
+| **Papers.** The documents for a bid as one PDF, with what is still missing said first. | **Calendar.** Closing dates, openings, pre-bid meetings, licences and your reminders. |
 | ![Activity](docs/screenshots/runs.webp) | ![A run](docs/screenshots/run-costs.webp) |
-| **Activity.** Every run, what it found and what it cost. | **A run.** What each step did, and what each model cost. |
+| **Activity.** Every run, what it found and what it cost. | **A run.** The log, the portals, and what each model cost. |
 
 <p align="center">
   <img src="docs/screenshots/phone.webp" alt="On a phone: tenders, a tender, activity and the 3D view" width="100%" />
@@ -114,7 +124,7 @@ flowchart LR
   end
   claude["Claude"]
   openrouter["OpenRouter<br/>decider, scan readers"]
-  portals["CPPP, Tamil Nadu"]
+  portals["CPPP and four<br/>state portals"]
   gem["GeM"]
   person --> web
   web -- "/api and /files passed through" --> api
@@ -270,19 +280,24 @@ The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't min
 - **Render:** `render.yaml` describes the web service and the database. Set the keys from `.env.example` on the service, with `PUBLIC_URL` as the Vercel address.
 - **Vercel:** set `BACKEND_URL` to the Render address, and `CRON_SECRET` to the same value as on Render.
 
+- **Email (optional):** set `GMAIL_USER` and `GMAIL_APP_PASSWORD` on Vercel, not Render, whose free plan blocks the mail ports. The backend hands each email to `/api/mail`, which sends it through Gmail with [Nodemailer](https://nodemailer.com).
+- **Daily backup (optional):** set `BACKUP_TOKEN` on Render, then run `npm run backup` once a day on any computer. It keeps the newest 14.
+
 Both deploy again on every push to `main`.
 
 ## Using it
 
 - **Inbox:** what waits for a person. `J` and `K` move, `X` selects, `H` snoozes until tomorrow.
 - **Tenders:** every open tender, by lane, each with a score. "To read" holds the ones scored from their listing that wait for the full read. Search, filter by portal, sort, select several, and switch between comfortable and compact rows.
-- **A tender:** Overview (why, and each eligibility check), Design (what to build), Terms (what the agreement asks), Details, Checklist, Notes, Scoring and Products. Read documents and Score again show their progress on the page. Decide Bid, No bid or Hold, with a reason.
+- **A tender:** Overview (why, and each eligibility check), Design (what to build), Terms (what the agreement asks), Details, Checklist, Notes, Scoring, Costs, Papers and Products. Read documents and Score again show their progress on the page. Decide Bid, No bid or Hold, with a reason.
   The arrow at the top goes back to your list as you left it; `[` and `]` step through it.
+- **Calendar:** closing and opening dates, pre-bid meetings, licences that run out and your own reminders, by month. Choose a day to see it in full; `[` and `]` change the month.
 - **Bids:** every tender you decided to bid on, who submits it, the approved amount and what happened.
+- **Past prices:** winning prices you add by hand or paste from Excel, with a chart for each product, and who wins most. A bid you mark as won is added for you.
 - **Assistant:** a chat about any tender, or one to three you choose. It knows your company record and documents too, so "can we qualify?" gets a straight answer.
 - **Activity and Notifications:** every run with its log and cost, and the news from it.
 - **Products and Company profile:** what every tender is matched and checked against. Add, edit, paste rows from a spreadsheet, or fill it in from a certificate; anything deleted can be restored from Trash.
-- **Settings:** schedule, portals and keywords, which model does which job, thresholds, budgets, and whether documents are read automatically.
+- **Settings:** a page each for the schedule, portals, scoring and spending, models, people, alerts, API keys and data. Saving one page never changes another.
 
 ## Known limits
 
@@ -292,6 +307,8 @@ Being upfront about what doesn't work yet:
 - **Reading a tender in full costs about $0.10 to $1** with the default models, so it starts when you ask. Settings can make it automatic.
 - **GeM is not collected automatically.** Checked on 25 Dec 2026: GeM refuses connections from Render, and shows a CAPTCHA to a server in Mumbai and to a plain request from a home connection in India. The agent never solves or bypasses one. Download the bid PDF in a browser and upload it under Add a tender.
 - **The free Render plan.** The schedule is checked every 10 minutes, which also keeps the server awake from 07:00 to 22:00 IST. At night it sleeps, takes about a minute to wake, and an hourly Vercel cron checks the schedule. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
-- **The free Render database is deleted 30 days after it is created** and has no backups. Move to a paid one, or point `DATABASE_URL` at another Postgres, before then.
-- **CPPP and Tamil Nadu show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing.
+- **The free Render database is deleted 30 days after it is created.** Set `DATABASE_EXPIRES` and the app reminds you. To move: Settings, Data, Download backup, then `DATABASE_URL=<the new one> npm run restore -- <file>`, and set that address on Render.
+- **CPPP and the state portals show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing.
+- **Karnataka is not covered.** Its portal has its own software, and its public search was not answering when it was tried on 25 Dec 2026.
+- **Winning prices are not collected automatically.** The results pages ask for a CAPTCHA, so a person adds them.
 - **The company data is a fictional demo** (Demo Furniture Works). Put the real record in under Company profile before using this for real bids.

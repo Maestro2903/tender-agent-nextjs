@@ -1,4 +1,7 @@
 /** The JSON each page gets from the backend (server/pages.ts). Types only. */
+import type { Part } from "../agent/paperwork";
+import type { Person } from "../agent/people";
+import type { CostSheet } from "./cost";
 import type { Reading } from "@/agent/reading";
 import type { Pricing } from "../agent/bids/pricing";
 import type { Bid, BidEvent } from "../agent/bids/store";
@@ -21,6 +24,7 @@ export interface Activity {
 export interface Shell {
   user: string;
   role: Role;
+  own?: boolean; // a staff login, which can change its own password
   run: RunSummary | null;
   lastRun: RunSummary | null;
   nextRun: string | null;
@@ -67,6 +71,7 @@ export interface RunsView {
 export interface RunView {
   run: RunSummary;
   events: RunEvent[];
+  tenders?: Record<string, { ref: string; title: string }>; // the ones its steps name
 }
 export interface TenderView {
   row: Omit<TenderRow, "data">;
@@ -84,7 +89,47 @@ export interface TenderView {
   fits: (Product | null)[]; // our closest product for each item of the brief
   bid: { bid: Bid; events: BidEvent[] } | null;
   viewer: boolean;
+  admin?: boolean; // may approve a price
+  office?: OfficeView;
   pricing: Pricing | null; // only once the tender is marked Bid
+}
+export interface Award {
+  id: string;
+  item: string;
+  product_id: string | null;
+  product?: string | null;
+  quantity: number;
+  amount: number; // the whole winning bid, as the portal shows it
+  winner: string | null;
+  ours?: boolean; // we won it
+  buyer: string | null;
+  ref_no: string | null;
+  awarded_on: string | null;
+  by: string;
+  created_at: string;
+}
+/** A bid of ours with a result, but no winning price kept yet. */
+export interface PriceWanted { tender_id: string; item: string; quantity: number | null; amount: number | null; winner: string | null; buyer: string | null; ref_no: string; outcome: "won" | "lost" }
+export interface PricesView {
+  viewer: boolean;
+  wanted: PriceWanted[];
+  awards: Award[];
+  products: { id: string; name: string; price: [number, number] }[];
+}
+export interface OfficeView {
+  people: string[]; // who a tender can be given to
+  costs: { sheet: CostSheet; at: string; by: string } | null;
+  blank: CostSheet; // a new sheet, with the costs we already know
+  ranges: { id: string; name: string; price: [number, number] }[];
+  estimate: number | null;
+  similar: Award[]; // past winning prices for the products this tender needs
+  papers: Part[];
+  attachable: { id: string; name: string; kind: string; pages: number; pdf: boolean }[];
+}
+export interface PeopleView {
+  me: string | null;
+  main: string;
+  people: Person[];
 }
 export interface DocView {
   tender: Tender;
@@ -122,7 +167,7 @@ export interface ProductView {
   viewer: boolean;
 }
 export interface TrashView {
-  items: { kind: "tender" | "product" | "document" | "chat"; id: string; title: string; note: string; at: string }[];
+  items: { kind: "tender" | "product" | "document" | "chat" | "award"; id: string; title: string; note: string; at: string }[];
   viewer: boolean;
 }
 export interface InboxItem {
@@ -136,19 +181,50 @@ export interface InboxItem {
   score?: number | null;
   buyer?: string;
   ref_id?: string; // the tender, when it can be decided from here
+  owner?: string; // who has it
   snoozed?: string; // when it comes back
 }
 export interface InboxView {
   viewer: boolean;
+  me?: string;
   items: InboxItem[];
+}
+export interface CalendarItem {
+  id: string;
+  kind: "closes" | "opens" | "prebid" | "renew" | "reminder";
+  day: string; // YYYY-MM-DD in India
+  at: string; // the time, or the day alone
+  title: string;
+  href?: string;
+  ref?: string;
+  buyer?: string;
+  score?: number | null;
+  bid?: boolean; // someone decided to bid on it
+  by?: string; // who set the reminder
+}
+export interface CalendarView {
+  viewer: boolean;
+  today: string;
+  items: CalendarItem[];
+  next: CalendarItem[]; // what comes up first, whatever month is shown
 }
 export interface NotificationsView {
   viewer: boolean;
   notes: { id: number; kind: string; title: string; body: string; tender_id: string | null; created_at: string; read_at: string | null }[];
 }
+export interface DataView {
+  bytes: number;
+  tenders: number;
+  files: number;
+  lastBackup: { at: string; by: string; bytes: number } | null;
+  expires: string | null; // the day a free database is deleted by its host
+}
 export interface SettingsView {
   settings: Settings;
   keys: Record<string, boolean>;
+  admin?: boolean;
+  data: DataView;
+  calendar: string | null;
 }
 export interface CompanyView {
   viewer: boolean;

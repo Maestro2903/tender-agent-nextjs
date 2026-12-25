@@ -17,12 +17,12 @@ function setTheme(t: Theme) {
   } catch {} // private window: it lasts until the page is closed
 }
 
-export function AccountMenu({ user, viewer, shortcuts }: { user: string; viewer: boolean; shortcuts: () => void }) {
+export function AccountMenu({ user, role: may, own, shortcuts }: { user: string; role: "admin" | "member" | "viewer"; own?: boolean; shortcuts: () => void }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [theme, show] = useState<Theme>("system");
-  const role = viewer ? "Can view" : "Admin";
+  const role = { admin: "Admin", member: "Member", viewer: "Can view" }[may];
   const close = () => box.current?.hidePopover();
   return (
     <>
@@ -50,6 +50,7 @@ export function AccountMenu({ user, viewer, shortcuts }: { user: string; viewer:
         <hr />
         <Link role="menuitem" href="/settings" onClick={close}><Icon name="settings" />Settings</Link>
         <Link role="menuitem" href="/trash" onClick={close}><Icon name="trash" />Trash</Link>
+        {own && <Link role="menuitem" href="/password" onClick={close}><Icon name="shield" />Change password</Link>}
         <button role="menuitem" type="button" onClick={() => { close(); shortcuts(); }}><Icon name="keyboard" />Keyboard shortcuts</button>
         <hr />
         <div className="acct-theme"><span id={`${id}t`}>Theme</span>

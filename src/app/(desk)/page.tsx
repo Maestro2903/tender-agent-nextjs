@@ -139,7 +139,6 @@ export default async function Route(props: PageProps) {
           </div>
         ) : (
           <div className={`card tlist scrollcard ${density}`}>
-            <div className="scrollbody" role="list" aria-label="Tenders">
             <div className="headwrap">
             {!viewer && <input type="checkbox" className="pickall" aria-label="Select every tender on this page" />}
             <div className="trow thead" aria-hidden="true">
@@ -152,6 +151,7 @@ export default async function Route(props: PageProps) {
               <span />
             </div>
             </div>
+            <div className="scrollbody" role="list" aria-label="Tenders">
             {items.map(({ tender: t, humanDecision, humanBy }, i) => {
               const s = t.scorecard;
               const dl = deadline(t.fields.bidEndAt ?? t.listing.bidEndAt);

@@ -29,8 +29,10 @@ function bucket(due: string | null): string {
 }
 
 export default async function Route(props: PageProps) {
-  const [{ items, viewer }, sp] = await Promise.all([load<InboxView>("/inbox"), query(props)]);
-  const tab = TABS.find((t) => t.id === (sp.get("show") ?? "")) ?? TABS[0];
+  const [{ items, viewer, me }, sp] = await Promise.all([load<InboxView>("/inbox"), query(props)]);
+  const mine = { id: "mine", label: "Mine", has: (i: InboxItem) => !i.snoozed && !!me && i.owner === me, none: "Nobody has given you a tender. Open one and press Give to someone." };
+  const tabs = items.some((i) => i.owner) ? [TABS[0], mine, ...TABS.slice(1)] : TABS;
+  const tab = tabs.find((t) => t.id === (sp.get("show") ?? "")) ?? TABS[0];
   const q = (sp.get("q") ?? "").trim();
   const sort = sp.get("sort") === "score" ? "score" : "due";
   const size = SIZES.find((n) => n === Number(sp.get("size"))) ?? SIZES[0];
@@ -59,7 +61,7 @@ export default async function Route(props: PageProps) {
       <div className="head"><div><h1>Inbox</h1><p>Work that waits for you. Each item leaves when it is done.</p></div></div>
       <div className="boardbar">
         <nav className="tabs" aria-label="Show">
-          {TABS.filter((t) => t.id !== "fix" || items.some(t.has) || tab.id === "fix").map((t) => <Link key={t.id} href={`/inbox${t.id ? `?show=${t.id}` : ""}`} aria-current={t === tab ? "page" : undefined}>{t.label}<span className="count">{items.filter(t.has).length}</span></Link>)}
+          {tabs.filter((t) => t.id !== "fix" || items.some(t.has) || tab.id === "fix").map((t) => <Link key={t.id} href={`/inbox${t.id ? `?show=${t.id}` : ""}`} aria-current={t === tab ? "page" : undefined}>{t.label}<span className="count">{items.filter(t.has).length}</span></Link>)}
         </nav>
         <Form key={`${tab.id}|${q}|${sort}`} className="toolbar" action="/inbox" data-autosubmit>
           {tab.id && <input type="hidden" name="show" value={tab.id} />}

@@ -21,6 +21,7 @@ export async function load<T>(path: string): Promise<T> {
   }
   if (!res) throw new Error("The backend did not answer");
   if (res.status === 401) redirect(`/login?next=${encodeURIComponent(h.get("x-page") ?? "/")}`);
+  if (res.status === 403 && res.headers.get("x-choose-password")) redirect("/password?first=1");
   if (res.status === 404) notFound();
   if (!res.ok) throw new Error(`The backend answered HTTP ${res.status}`);
   return (await res.json()) as T;

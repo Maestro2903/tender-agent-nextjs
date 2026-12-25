@@ -3,6 +3,7 @@
  * record and its documents, chats and notifications. Deleting only hides a row, so every delete can be undone;
  * "Delete forever" in Deleted items is the one place that removes it.
  */
+import { awards, keepOwnPrice } from "./office";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { Bids } from "../src/agent/bids/store";
@@ -235,7 +236,7 @@ export function suggestTasks(t: Awaited<ReturnType<typeof getTender>>): string[]
 records.post("/api/bids/:id/outcome", async (c) => {
   const { outcome } = await body(c, z.object({ outcome: z.enum(["won", "lost"]).nullable() }));
   await new Bids(env).setOutcome(c.req.param("id"), outcome, c.get("user")).catch((e: Error) => no(e.message));
-  return c.json({ ok: true });
+  return c.json({ ok: true, kept: await keepOwnPrice(c.req.param("id"), outcome, c.get("user")) });
 });
 
 // ------------------------------------------------------------------ products
@@ -373,7 +374,7 @@ records.delete("/api/notifications", async (c) => {
 
 // ------------------------------------------------------------------ delete, restore, delete forever
 
-const Kind = z.enum(["tender", "product", "document", "chat"]);
+const Kind = z.enum(["tender", "product", "document", "chat", "award"]);
 const Targets = z.object({ kind: Kind, ids: Ids });
 
 records.post("/api/delete", async (c) => {
@@ -397,6 +398,7 @@ records.post("/api/delete", async (c) => {
       await new TenderStore(env).addChange(id, (await new TenderStore(env).knownVersion(id)) ?? 1, `${by} deleted this tender`);
     } else if (kind === "product") await deleteProduct(env, getKb().product(id) ?? no("That product does not exist", 404), by);
     else if (kind === "document") found(await db.prepare("UPDATE company_docs SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run());
+    else if (kind === "award") found(await db.prepare("UPDATE awards SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run());
     else found(await db.prepare("UPDATE asks SET deleted_at = ?3 WHERE thread = ?1 AND by = ?2").bind(id, by, nowIso()).run());
   }
   if (kind === "product") await loadCompany(env);
@@ -414,6 +416,7 @@ records.post("/api/restore", async (c) => {
       await new TenderStore(env).addChange(id, (await new TenderStore(env).knownVersion(id)) ?? 1, `${c.get("user")} restored this tender`);
     } else if (kind === "product") found(await db.prepare("UPDATE products SET deleted_at = NULL WHERE id = ?1").bind(id).run());
     else if (kind === "document") found(await db.prepare("UPDATE company_docs SET deleted_at = NULL WHERE id = ?1").bind(id).run());
+    else if (kind === "award") found(await db.prepare("UPDATE awards SET deleted_at = NULL WHERE id = ?1").bind(id).run());
     else found(await db.prepare("UPDATE asks SET deleted_at = NULL WHERE thread = ?1 AND by = ?2").bind(id, c.get("user")).run());
   }
   if (kind === "product") await loadCompany(env);
@@ -454,6 +457,8 @@ records.get("/api/export/bids", async (c) => {
   const r = await (await getDb(env)).prepare("SELECT t.ref_no, t.title, t.bid_end_at, b.mode, b.status, b.amount, b.approved_by, b.approved_at, b.outcome FROM bids b JOIN tenders t ON t.tender_id = b.tender_id ORDER BY b.created_at DESC").all<Record<string, string | number | null>>();
   return csv(c, "bids", ["Bid number", "Title", "Closes (IST)", "Submitted by", "Status", "Amount (INR)", "Approved by", "Approved (IST)", "Result"], r.results.map((b) => [b.ref_no, b.title, fmtIst(b.bid_end_at as string, { year: true }), b.mode === "agent" ? "Agent" : "Us", b.status, b.amount, b.approved_by, fmtIst(b.approved_at as string, { year: true }), b.outcome]));
 });
+records.get("/api/export/prices", async (c) => csv(c, "past-prices", ["Item", "Quantity", "Winning amount (INR)", "Price of one (INR)", "Won by", "Decided on", "Buyer", "Bid number", "Our product", "Added by"],
+  (await awards()).map((a) => [a.item, a.quantity, a.amount, Math.round((a.amount / a.quantity) * 100) / 100, a.winner, a.awarded_on, a.buyer, a.ref_no, a.product, a.by])));
 records.get("/api/export/products", async (c) => {
   await loadCompany(env);
   return csv(c, "catalogue", ["Product", "What it is", "Segment", "Width (mm)", "Depth (mm)", "Height (mm)", "Lowest price (INR)", "Highest price (INR)", "Capacity a month", "Standards", "Materials", "Specifications", "Other names"],

@@ -5,7 +5,7 @@
 
 import { Database } from "./pg";
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 11;
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT COLLATE "C" PRIMARY KEY, value TEXT COLLATE "C" NOT NULL)`,
@@ -184,6 +184,22 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS readings (tender_id TEXT COLLATE "C" PRIMARY KEY, status TEXT COLLATE "C" NOT NULL, json TEXT COLLATE "C" NOT NULL)`,
   // v9: inbox items someone put away for later
   `CREATE TABLE IF NOT EXISTS snoozes (item TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL, until TEXT COLLATE "C" NOT NULL, PRIMARY KEY (item, by))`,
+  // v10: reminders people set themselves, shown in the calendar
+  `CREATE TABLE IF NOT EXISTS reminders (id TEXT COLLATE "C" PRIMARY KEY, title TEXT COLLATE "C" NOT NULL, at TEXT COLLATE "C" NOT NULL, tender_id TEXT COLLATE "C", by TEXT COLLATE "C" NOT NULL, created_at TEXT COLLATE "C" NOT NULL, sent_at TEXT COLLATE "C")`,
+  `CREATE INDEX IF NOT EXISTS reminders_at ON reminders (at)`,
+  // v11: working a bid: its owner, its costs, what others won with, and staff logins
+  `ALTER TABLE tenders ADD COLUMN IF NOT EXISTS assigned_to TEXT COLLATE "C"`,
+  `CREATE TABLE IF NOT EXISTS costs (tender_id TEXT COLLATE "C" PRIMARY KEY, json TEXT COLLATE "C" NOT NULL, updated_at TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS awards (
+     id TEXT COLLATE "C" PRIMARY KEY, item TEXT COLLATE "C" NOT NULL, product_id TEXT COLLATE "C", quantity DOUBLE PRECISION NOT NULL, amount DOUBLE PRECISION NOT NULL,
+     winner TEXT COLLATE "C", buyer TEXT COLLATE "C", ref_no TEXT COLLATE "C", awarded_on TEXT COLLATE "C", by TEXT COLLATE "C" NOT NULL, created_at TEXT COLLATE "C" NOT NULL, deleted_at TEXT COLLATE "C"
+   )`,
+  `CREATE INDEX IF NOT EXISTS awards_product ON awards (product_id)`,
+  `CREATE TABLE IF NOT EXISTS people (
+     id TEXT COLLATE "C" PRIMARY KEY, login TEXT COLLATE "C" NOT NULL UNIQUE, name TEXT COLLATE "C" NOT NULL, role TEXT COLLATE "C" NOT NULL CHECK (role IN ('admin', 'member', 'viewer')),
+     hash TEXT COLLATE "C" NOT NULL, must_change INTEGER NOT NULL DEFAULT 1, version INTEGER NOT NULL DEFAULT 1, created_at TEXT COLLATE "C" NOT NULL, created_by TEXT COLLATE "C" NOT NULL,
+     last_seen TEXT COLLATE "C", disabled_at TEXT COLLATE "C"
+   )`,
 ];
 
 let ready: Promise<Database> | null = null;

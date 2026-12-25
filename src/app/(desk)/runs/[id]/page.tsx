@@ -4,7 +4,9 @@ import { Behaviour } from "@/components/Behaviour";
 import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { RecordNav } from "@/components/RecordNav";
+import { RunLog } from "@/components/RunLog";
 import { RunStatus } from "@/components/RunStatus";
+import { Tabs } from "@/components/Tabs";
 import { duration, fmtIst, int, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@/lib/format";
 import type { RunsView, RunView } from "@/lib/views";
 import { load } from "@/web/backend";
@@ -16,7 +18,7 @@ const portalPill = (tone: string) => ({ ok: "ok", quiet: "", bad: "bad", severe:
 
 export default async function Route(props: PageProps<{ id: string }>) {
   const { id } = await props.params;
-  const [{ run, events }, { runs }] = await Promise.all([load<RunView>(`/runs/${encodeURIComponent(id)}`), load<RunsView>("/runs?size=100")]);
+  const [{ run, events, tenders }, { runs }] = await Promise.all([load<RunView>(`/runs/${encodeURIComponent(id)}`), load<RunsView>("/runs?size=100")]);
   const maxSeen = Math.max(1, ...run.portals.map((p) => p.seen));
   const tenderParam = (await query(props)).get("tender");
   const running = run.status === "running";
@@ -71,8 +73,10 @@ export default async function Route(props: PageProps<{ id: string }>) {
         <div className="stat"><div className="label">Model cost</div><div className="value" data-cost>{usd(run.costUsd)}</div><div className="sub">{costs.length ? `${int(calls)} call${calls === 1 ? "" : "s"} across ${costs.length} model${costs.length === 1 ? "" : "s"}` : "across all model calls"}</div></div>
       </div>
 
-      {run.portals.length > 0 && (
-        <section className="card table-card" style={css("margin-bottom:16px")}>
+      <Tabs label="About this run" tabs={[
+        { id: "log", label: "Log", count: events.length, body: <RunLog runId={run.runId} startedAt={run.startedAt} running={running} events={events} tenders={tenders} /> },
+        ...(run.portals.length ? [{ id: "portals", label: "Portals", count: run.portals.length, body: (
+        <section className="card table-card">
           <div className="card-head"><div><h2>Portals</h2><p>Seen on the portal, then new or changed, then documents saved</p></div></div>
           <div className="table-wrap">
             <table className="cards">
@@ -94,10 +98,9 @@ export default async function Route(props: PageProps<{ id: string }>) {
             </table>
           </div>
         </section>
-      )}
-
-      {costs.length > 0 && (
-      <section className="card table-card" style={css("margin-bottom:16px")}>
+        ) }] : []),
+        ...(costs.length ? [{ id: "cost", label: "Model cost", body: (
+      <section className="card table-card">
         <div className="card-head"><div><h2>Model cost</h2><p>What each model was paid for this run, most expensive first</p></div><b className="mono costtotal">{usd(run.costUsd)}</b></div>
         <div className="table-wrap">
             <table className="costtable cards">
@@ -118,22 +121,8 @@ export default async function Route(props: PageProps<{ id: string }>) {
             </table>
           </div>
       </section>
-      )}
-
-      <section className="card">
-        <div className="card-head"><div><h2>What the agent did</h2><p>{events.length} steps, newest at the bottom</p></div></div>
-        <ul className="log" data-log data-after={events.at(-1)?.n ?? 0} data-run={run.runId} data-running={running ? "1" : ""}>
-          {events.map((e, ki) => (
-            <li key={ki}>
-              <span className="time">{time(e.ts)}</span>
-              <span className={`lvl lvl-${e.level}`} />
-              <span className="stage">{e.stage}</span>
-              <span>{e.tenderId && <Link transitionTypes={FORWARD} href={`/tenders/${encodeURIComponent(e.tenderId)}`} className="mono" style={css("margin-right:6px")}>{e.tenderId}</Link>}{e.message}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
+        ) }] : []),
+      ]} />
         {running && <Behaviour name="runLog" />}
     </Page>
   );

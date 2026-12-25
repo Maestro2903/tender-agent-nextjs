@@ -3,14 +3,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "./toast";
 
-export type DeleteKind = "tender" | "product" | "document" | "chat";
+export type DeleteKind = "tender" | "product" | "document" | "chat" | "award";
 
 /** Sends one change, says what went wrong if it did, and shows the page again with the result. */
 export function useAct() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const act = useCallback(
-    async <T = { ok: true }>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T | null> => {
+    async <T = { ok: true }>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T | null> => {
       setBusy(true);
       try {
         const form = body instanceof FormData;

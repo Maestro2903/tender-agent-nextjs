@@ -168,10 +168,12 @@ td.rowmenu { width: 48px; padding-block: 0 !important; text-align: right; }
 .rowwrap { position: relative; }
 .rowwrap + .rowwrap a.trow::before { content: ""; position: absolute; top: 0; right: 0; left: 120px; height: 1px; background: var(--line); }
 .rowpick, .pickall { position: absolute; z-index: 2; top: 50%; left: 28px; width: 16px; height: 16px; margin: 0; transform: translateY(-50%); accent-color: var(--accent); opacity: 0; cursor: pointer; }
-.headwrap { position: sticky; top: 0; z-index: 11; }
+.headwrap { position: relative; flex: none; padding-right: 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); } /* outside the scroller, so no scroll or bounce can move it; 10px is the scrollbar */
+.headwrap + .scrollbody { scrollbar-gutter: stable; scroll-padding-top: 0; }
+.headwrap + .scrollbody::-webkit-scrollbar-track { margin-top: 0; }
 .headwrap .thead { position: static; }
-.headwrap:hover .rownum, .scrollbody:has(.rowpick:checked) .headwrap .rownum { visibility: hidden; }
-.headwrap:hover .pickall, .pickall:focus-visible, .scrollbody:has(.rowpick:checked) .pickall { opacity: 1; }
+.headwrap:hover .rownum, .scrollcard:has(.rowpick:checked) .headwrap .rownum { visibility: hidden; }
+.headwrap:hover .pickall, .pickall:focus-visible, .scrollcard:has(.rowpick:checked) .pickall { opacity: 1; }
 .rowwrap:hover .rowpick, .rowpick:is(:checked, :focus-visible), .scrollbody:has(.rowpick:checked) .rowpick { opacity: 1; }
 .rowwrap:hover .rownum, .scrollbody:has(.rowpick:checked) .rowpick + a .rownum, .rowpick:focus-visible + a .rownum { visibility: hidden; }
 .rowpick:checked + a.trow { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
@@ -536,5 +538,70 @@ tr[data-href] { cursor: pointer; }
 .csec, .card:has(> .ptenders) { overflow: clip; }
 /* the header's colour and line go on over the scrollbar, so the strip ends at the card's edge */
 @media (min-width: 901px) {
-  .scrollbody { background: linear-gradient(var(--surface-2) 0 35px, var(--line) 35px 36px, transparent 36px) no-repeat; }
+  .scrollbody:has(> table) { background: linear-gradient(var(--surface-2) 0 35px, var(--line) 35px 36px, transparent 36px) right top / 10px 36px no-repeat; }
+}
+
+/* ------------------------------------------------------------------ settings: rows that act */
+.srow-r.withbtn { display: flex; gap: 8px; }
+.srow-r.withbtn > input { flex: 1; min-width: 0; width: auto; }
+.feed { display: grid; gap: 8px; }
+.feed-url { display: flex; gap: 8px; }
+.feed-url input { flex: 1; min-width: 0; color: var(--ink-2); font-family: var(--mono); font-size: 12px !important; }
+.feed-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sset > .notice { margin-bottom: 12px; }
+@media (max-width: 600px) { .srow-r.withbtn { flex-wrap: wrap; } .srow-r.withbtn > input { flex: 1 0 100%; } }
+
+/* ------------------------------------------------------------------ a run's log */
+.runlog { overflow: clip; scroll-margin-top: 16px; }
+.runlog .pbar .inputicon { margin-left: auto; }
+.runlog .pbar select { width: auto; height: 32px; font-size: 13px; }
+:is(.pseg i, .lvtag i)[class], .lvtag i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--lv, var(--ink-3)); }
+.lv-warning { --lv: #d97706; }
+.lv-error { --lv: var(--bad); }
+.logwrap { border-top: 1px solid var(--line); overflow-x: auto; }
+.logtable { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.logtable .c-time { width: 104px; } .logtable .c-step { width: 128px; } .logtable .c-level { width: 96px; } .logtable .c-tender { width: 184px; } .logtable .c-open { width: 48px; }
+.logtable :is(th, td) { height: 36px; padding: 0 12px; border: 0; vertical-align: middle; line-height: 20px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.logtable :is(th, td):first-child { padding-left: 20px; }
+.logtable :is(th, td):last-child { padding: 0 8px 0 0; text-align: right; }
+.logtable th { background: var(--surface-2); color: var(--ink-3); font: 500 12px/18px var(--font); }
+.logtable th button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.logtable th button:hover { color: var(--ink); }
+.logtable tbody tr { border-top: 1px solid var(--line); cursor: pointer; transition: background-color var(--fast); }
+.logtable tbody tr:not(.logmore):hover, .logtable tr.on { background: var(--hover); }
+.logtable td.mono { font-size: 12px; }
+.logtable td:first-child { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.logtable tr:is(.lv-warning, .lv-error) td:first-child { box-shadow: inset 2px 0 0 var(--lv); }
+.logtable td a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.logtable mark { border-radius: 2px; background: #fde68a; color: #171717; }
+.logtable .iconbtn { width: 28px; height: 28px; color: var(--ink-3); }
+.logtable .iconbtn .icon { transition: transform var(--shift); }
+.logtable .iconbtn[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.lvtag { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); }
+.lvtag:is(.lv-warning, .lv-error) { color: var(--lv); font-weight: 500; }
+.logtable .logmore { border-top: 0; background: var(--hover); cursor: auto; }
+.logtable .logmore td { height: auto; padding: 4px 20px 16px; text-align: left; white-space: normal; box-shadow: none; color: var(--ink); }
+.logmore p { max-width: 100ch; margin: 0 0 10px; line-height: 20px; overflow-wrap: anywhere; }
+.logmore dl { display: grid; gap: 4px; margin: 0 0 12px; font-size: 12.5px; line-height: 18px; }
+.logmore dl > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+.logmore dt { color: var(--ink-3); }
+.logmore dd { margin: 0; }
+.runlog > .pager { padding: 10px 12px 10px 20px; border-top: 1px solid var(--line); }
+button.pbtn { background: none; cursor: pointer; }
+button.pbtn:not(:disabled, [aria-current]):hover { background: var(--hover); color: var(--ink); }
+button.pbtn:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 767px) {
+  .runlog .pbar .inputicon { flex: 1 0 100%; order: -1; margin: 0; }
+  .runlog .pbar .btn { margin-left: auto; }
+  .logwrap { overflow: visible; }
+  .logtable { display: block; min-width: 0; }
+  .logtable :is(thead, colgroup) { display: none; }
+  .logtable tbody { display: block; }
+  .logtable tbody tr { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 10px; padding: 10px 8px 10px 16px; }
+  .logtable tbody td { display: block; height: auto; padding: 0 !important; line-height: 20px; }
+  .logtable td:nth-child(4) { text-align: right; }
+  .logtable td:nth-child(4):has(.faint) { visibility: hidden; }
+  .logtable td.msg { grid-column: 1 / 4; grid-row: 2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .logtable td:nth-child(6) { grid-column: 4; grid-row: 1 / 3; align-self: center; }
+  .logtable tbody tr.logmore { display: block; padding: 0 16px 14px; }
 }

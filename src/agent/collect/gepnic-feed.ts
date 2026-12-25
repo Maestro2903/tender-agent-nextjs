@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { parseIstDatetime } from "../extract/parsers";
-import type { PortalConfig } from "../settings";
+import { PORTAL_STATE, type PortalConfig } from "../settings";
 import type { Listing, PortalStatus } from "../types";
 import { PacedClient, PortalAccessError } from "./http";
 
@@ -74,7 +74,8 @@ export function listingFromDetails(d: GepnicDetails, portal: string, portalHome:
   const cd = oi.tenderCriticalDates ?? {};
   const chain = clean(td.orgChain).split("||").map(clean).filter(Boolean);
   const place = [clean(wi.location), wi.pincode ? String(wi.pincode) : ""].filter((x) => x && x.toUpperCase() !== "NA").join(" ");
-  const location = portal === "tntenders" && place && !/tamil\s*nadu/i.test(place) ? `${place}, Tamil Nadu` : place || (portal === "tntenders" ? "Tamil Nadu" : "");
+  const state = PORTAL_STATE[portal] ?? "";
+  const location = [place, state && !place.toLowerCase().replace(/\s+/g, "").includes(state.toLowerCase().replace(/\s+/g, "")) ? state : ""].filter(Boolean).join(", ");
   const tenderId = td.tenderId;
   return {
     portal,

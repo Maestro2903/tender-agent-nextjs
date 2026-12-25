@@ -1,7 +1,7 @@
 import type { Role } from "../src/lib/auth";
 
 export const env = process.env as Env;
-export type App = { Variables: { user: string; role: Role } };
+export type App = { Variables: { user: string; role: Role; person: string | undefined } }; // person: the id of a staff login
 
 /** Where people open the dashboard (links in notifications, the cookie's Secure flag). */
 export const publicUrl = (env.PUBLIC_URL ?? "http://localhost:3100").split(",")[0].trim().replace(/\/$/, "");
@@ -18,3 +18,5 @@ export const formOf = (c: { req: { raw: Request } }): Promise<FormData> =>
   c.req.raw.formData().catch(() => {
     throw new Refused("Send this as a form");
   });
+
+export const COOKIE_FLAGS = `Path=/; HttpOnly; SameSite=Lax${publicUrl.startsWith("https:") ? "; Secure" : ""}`;

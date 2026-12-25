@@ -13,6 +13,8 @@
     "test": "vitest run",
     "bid": "node --env-file=.env helper/index.ts",
     "import": "node --env-file=.env --import tsx scripts/import-local.ts",
+    "backup": "node --env-file=.env --import tsx scripts/backup.ts",
+    "restore": "node --import tsx scripts/restore.ts",
     "ocr:bench": "node --env-file=.env --import tsx scripts/ocr-bench.mts"
   },
   "engines": {
@@ -26,6 +28,7 @@
     "@langchain/langgraph-checkpoint": "^1.2.3",
     "hono": "^5.0.5",
     "next": "^16.5.3",
+    "nodemailer": "^11.2.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.7.284",
     "pg": "^8.23.1",
@@ -40,6 +43,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -13,7 +13,7 @@ import { openBrowser, parseCommand, type BrowserSession } from "../browser";
 import type { ChatRouter } from "../models/router";
 import { systemPrompt } from "../prompts";
 import { parseIstDatetime } from "../extract/parsers";
-import type { PortalConfig } from "../settings";
+import { PORTAL_STATE, type PortalConfig } from "../settings";
 import type { Listing, PortalStatus } from "../types";
 import { detectBlock, PortalAccessError } from "./http";
 
@@ -105,7 +105,7 @@ export async function parseTenderRows(html: string, pageUrl: string, portal: str
       buyerOrg: org.slice(0, 300),
       buyerDept: "",
       buyerOffice: "",
-      location: portal === "tntenders" ? "Tamil Nadu" : "",
+      location: PORTAL_STATE[portal] ?? "",
       categoryIds: [],
       quantity: null,
       publishedAt: dates[0] ?? null,
