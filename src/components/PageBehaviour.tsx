@@ -49,6 +49,21 @@ export function PageBehaviour() {
       const to = e.key === "[" ? pager?.dataset.prev : pager?.dataset.next;
       if (to) router.push(to);
     });
+    // Remember the order of the list a record is opened from, for its back and forward buttons (RecordNav).
+    on("click", (e) => {
+      const el = e.target as HTMLElement;
+      const href = el.closest("a[href]")?.getAttribute("href") ?? el.closest<HTMLElement>("tr[data-href]")?.dataset.href ?? "";
+      const base = /^\/(tenders|products|runs)\/[^/?#]+(?=[?#]|$)/.exec(href)?.[1];
+      const list = base && el.closest(".scrollbody, table, ul, .products");
+      if (!list) return;
+      const ids = [...list.querySelectorAll(`a[href^="/${base}/"]`)].map((a) => /^\/\w+\/([^/?#]+)(?=[?#]|$)/.exec(a.getAttribute("href")!)?.[1]).filter((x) => !!x).map((x) => decodeURIComponent(x!));
+      try {
+        sessionStorage.setItem(`list:/${base}`, JSON.stringify([...new Set(ids)]));
+        if (!(e.metaKey || e.ctrlKey)) sessionStorage.setItem(`from:/${base}`, JSON.stringify({ list: location.pathname + location.search + location.hash, opened: new URL(href, location.href).pathname }));
+      } catch {
+        // private mode: the record falls back to its own order
+      }
+    });
     // A row that leads somewhere opens from anywhere on it; its link stays for the keyboard and screen readers.
     const openRow = (e: MouseEvent) => {
       const el = e.target as HTMLElement;

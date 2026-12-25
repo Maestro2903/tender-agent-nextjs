@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Page } from "@/components/Page";
 import { Behaviour } from "@/components/Behaviour";
+import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { FIELD_LABELS } from "@/agent/labels";
 import { isVerified } from "@/agent/types";
@@ -29,11 +30,14 @@ export default async function Route(props: PageProps<{ id: string; file: string 
     .slice(0, 80);
   return (
     <Page title={`${DOC_LABEL[doc.kind] ?? doc.kind} · ${t.listing.refNo || t.tenderId}`}>
+      <div className="crumbrow">
+        <BackLink href={`/tenders/${encodeURIComponent(id)}`} label="the tender" />
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link href="/">Tenders</Link><Icon name="chevronRight" size={13} />
         <Link href={`/tenders/${encodeURIComponent(id)}`} className="mono">{t.listing.refNo || t.tenderId}</Link><Icon name="chevronRight" size={13} />
         <span>{DOC_LABEL[doc.kind] ?? doc.kind}</span>
       </nav>
+      </div>
 
       <div className="head pdfhead">
         <div style={css("min-width:0")}>
@@ -67,7 +71,8 @@ export default async function Route(props: PageProps<{ id: string; file: string 
           <label htmlFor="pg">Page</label>
           <input id="pg" name="page" type="number" min="1" max={pages || undefined} defaultValue={page} inputMode="numeric" />
           {pages ? <span className="faint small">of {pages}</span> : null}
-          <button className="btn sm" type="submit">Go</button>
+          <button className="btn sm visually-hidden" type="submit">Go</button>
+          <span className="recnav"><span><button type="button" data-step="-1" aria-label="Previous page" title="Previous page"><Icon name="chevronLeft" size={15} /></button><button type="button" data-step="1" aria-label="Next page" title="Next page"><Icon name="chevronRight" size={15} /></button></span></span>
         </form>
       </div>
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Page } from "@/components/Page";
+import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { ScoreRing } from "@/components/ScoreRing";
 import type { Tender } from "@/agent/types";
@@ -30,7 +31,7 @@ export default async function Route(props: PageProps) {
   const gate = (t: Tender, id: string) => t.scorecard?.gates.find((g) => g.gateId === id);
   return (
     <Page title="Compare tenders">
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><span>Compare</span></nav>
+      <div className="crumbrow"><BackLink href={`/tenders/${encodeURIComponent(x.tenderId)}`} label="the tender" /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><span>Compare</span></nav></div>
       <div className="head">
         <div><h1>Compare two tenders</h1></div>
         <div className="actions">
@@ -39,7 +40,7 @@ export default async function Route(props: PageProps) {
       </div>
       <div className="card table-card">
         <div className="table-wrap" style={css("margin-top:0;border-top:0")}>
-          <table>
+          <table className="versus">
             <colgroup><col style={css("width:180px")} /><col /><col /></colgroup>
             <thead>
               <tr>

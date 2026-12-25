@@ -33,6 +33,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "three": "^0.188.0",
     "tsx": "^4.23.16",
     "unpdf": "^3.1.0",
     "zod": "^4.6.7"
@@ -42,6 +43,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { FileDrop } from "@/components/FileDrop";
+import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { Page } from "@/components/Page";
 import { query, type PageProps } from "@/web/page";
@@ -7,6 +9,7 @@ export default async function Route(props: PageProps) {
   const error = (await query(props)).get("error");
   return (
     <Page title="Add a tender">
+      <div className="crumbrow"><BackLink href="/" label="tenders" /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><span>Add a tender</span></nav></div>
       <div className="head narrow">
         <div>
           <h1>Add a tender</h1>

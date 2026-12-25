@@ -35,7 +35,7 @@ export default async function Route() {
       {rows.length ? (
         <div className="card table-card">
           <div className="table-wrap flush">
-            <table>
+            <table className="cards">
               <thead><tr><th>Tender</th><th>Status</th><th>Closes</th><th>Submitted by</th><th className="num">Amount</th>{!viewer && <th aria-label="Actions" />}</tr></thead>
               <tbody>
                 {rows.map((r) => {
@@ -43,10 +43,10 @@ export default async function Route() {
                   return (
                     <tr key={r.tender_id} data-href={`/tenders/${encodeURIComponent(r.tender_id)}#bid`}>
                       <td><Link className="link strong" href={`/tenders/${encodeURIComponent(r.tender_id)}#bid`}>{tidyTitle(r.title).slice(0, 90)}</Link><div className="tiny faint mono">{r.ref_no}</div></td>
-                      <td><span className={`pill ${r.pill}`}>{r.status}</span></td>
-                      <td>{d ? <>{d.text}<div className="tiny faint">{d.date}</div></> : <span className="faint">Not stated</span>}</td>
-                      <td>{r.who}</td>
-                      <td className="num mono">{r.amount ? rupees.format(r.amount) : "–"}</td>
+                      <td data-label="Status"><span className={`pill ${r.pill}`}>{r.status}</span></td>
+                      <td data-label="Closes">{d ? <span>{d.text}<span className="tiny faint cell-sub2">{d.date}</span></span> : <span className="faint">Not stated</span>}</td>
+                      <td data-label="Submitted by">{r.who}</td>
+                      <td className="num mono" data-label="Amount">{r.amount ? rupees.format(r.amount) : "–"}</td>
                       {!viewer && <td className="rowmenu"><BidMenu id={r.id} tenderId={r.tender_id} outcome={r.outcome} submitted={r.submitted} /></td>}
                     </tr>
                   );

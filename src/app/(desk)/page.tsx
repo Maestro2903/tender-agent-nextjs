@@ -189,7 +189,7 @@ export default async function Route(props: PageProps) {
                       <span className="faint small">Not stated</span>
                     )}
                   </div>
-                  <div className="c-money">
+                  <div className={`c-money${value || emd !== null ? "" : " none"}`}>
                     <span className="cell-label">Value</span>
                     <span className="money">{value ? inr(value) : <span className="faint small">–</span>}</span>
                     <span className="cell-sub">{emdGate?.status === "pass_exempt" ? "EMD exempt" : emd !== null ? `EMD ${emd === 0 ? "nil" : inr(emd)}` : ""}</span>

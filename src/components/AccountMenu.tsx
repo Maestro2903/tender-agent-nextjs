@@ -62,7 +62,7 @@ export function AccountMenu({ user, viewer, shortcuts }: { user: string; viewer:
   );
 }
 
-const KEYS: [string, string[]][] = [["Search or go to", ["⌘", "K"]], ["Search", ["/"]], ["Fold the sidebar", ["⌘", "B"]], ["Next page of a list", ["]"]], ["Previous page of a list", ["["]], ["Inbox: move up and down", ["K", "J"]], ["Inbox: select", ["X"]], ["Inbox: snooze until tomorrow", ["H"]], ["Close a panel", ["Esc"]]];
+const KEYS: [string, string[]][] = [["Search or go to", ["⌘", "K"]], ["Search", ["/"]], ["Previous and next record, or page of a list", ["[", "]"]], ["Fold the sidebar", ["⌘", "B"]], ["Inbox: move up and down", ["K", "J"]], ["Inbox: select", ["X"]], ["Inbox: snooze until tomorrow", ["H"]], ["Close a panel", ["Esc"]]];
 export function Shortcuts({ close }: { close: () => void }) {
   return (
     <dialog className="keys" aria-labelledby="keys-h" ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={close} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>

@@ -24,6 +24,11 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
     // the ids are the same for every tender
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // On a narrow screen the row scrolls; keep the open tab in sight.
+  useEffect(() => {
+    const row = list.current, tab = document.getElementById(`tab-${at}`);
+    if (row && tab && row.scrollWidth > row.clientWidth) row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2 });
+  }, [at]);
   const open = (id: string) => {
     setAt(id);
     history.replaceState(null, "", `#${id}`);

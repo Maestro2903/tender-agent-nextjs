@@ -62,6 +62,8 @@ So the agent does the boring part: search the portals every morning, read everyt
 - **Scores the fit (System 1).** A typed decision model (Perplexity's free decider via OpenRouter, with Claude Haiku as backup) answers the rubric: do we make it, how well do specs match, can we hit the quantity, value band, geography. Code turns those answers into a score and a lane.
 - **Explains the close calls (System 2).** Claude writes the "why" only for tenders that need it. Every sentence is checked against the PDF, and a write-up below the verification threshold is hidden.
 - **Lays out what the buyer wants built.** Every item with its quantity, sizes, materials and the buyer's own drawing, next to the closest product you make in 3D, and every term of the agreement by topic. Each line links to its page; what could not be confirmed is marked "Check". On GeM bids the quantities are added up in code and compared with the total the bid prints.
+- **Shows every product in 3D.** 32 models at their real size, in a viewport that works like Blender's: an axis ball, wireframe, solid and material looks, flat views, and the sizes drawn on the model.
+- **Works on a phone.** Tables become cards, the main pages sit in a bar at the bottom, and a tablet gets the sidebar as icons.
 - **Keeps an inbox.** Prices to approve, tenders closing within a week and licences to renew, with search, snooze and bulk decisions. News from the agent is separate, under Notifications.
 - **Submits GeM bids you approve.** Mark a tender Bid, choose whether the agent or you submit it, then pick a price worked out from your products or type your own. The agent submits that exact amount and nothing else ([how](#bidding)).
 - **Answers questions** about one tender, or across all of them. It looks things up with tools (search tenders, read one, search its PDFs, your products, your documents, price options, bids) and cites the page. The tools only read; none of them can decide, approve or submit.
@@ -78,9 +80,15 @@ So the agent does the boring part: search the portals every morning, read everyt
 | ![Inbox](docs/screenshots/inbox.webp) | ![Assistant](docs/screenshots/ask.webp) |
 | **Inbox.** What waits for you, soonest first. | **Assistant.** Answers from the tenders and your own record, with page citations. |
 | ![Products](docs/screenshots/products.webp) | ![3D viewer](docs/screenshots/viewer-3d.webp) |
-| **Products.** What you make, and how many open tenders ask for it. | **3D viewer.** Turn any product around before you bid on it. |
+| **Products.** What you make, and how many open tenders ask for it. | **3D view.** Works like Blender's viewport: axis ball, wireframe, flat views, and the sizes drawn on the model. |
 | ![Activity](docs/screenshots/runs.webp) | ![A run](docs/screenshots/run-costs.webp) |
 | **Activity.** Every run, what it found and what it cost. | **A run.** What each step did, and what each model cost. |
+
+<p align="center">
+  <img src="docs/screenshots/phone.webp" alt="On a phone: tenders, a tender, activity and the 3D view" width="100%" />
+</p>
+
+<p align="center"><b>On a phone.</b> Tenders, one tender, activity and the 3D view.</p>
 
 More in [`docs/screenshots`](docs/screenshots): company profile, settings, sign-in and the compact list.
 
@@ -204,6 +212,7 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | Data | [PostgreSQL](https://www.postgresql.org): tenders, runs, checkpoints, settings and the PDFs |
 | Models | Claude Sonnet 5.5 (extraction, items and terms, write-ups, Assistant), Perplexity decider (System 1), Claude Haiku 5.5 (backup). Each job's model is a setting |
 | PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
+| 3D | [three.js](https://threejs.org), with models built in Blender by `scripts/models` ([licence](public/kb/models/LICENSE.txt)) |
 | Retrieval | BM25 over page-tagged chunks, for tender and company documents |
 | Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push |
 
@@ -216,9 +225,9 @@ src/app/         the Next.js pages
 src/components/  the interface
 src/lib/         formatting, queries, and the browser code of the PDF and 3D viewers
 helper/          the bidding helper that runs on your computer
-scripts/         one-off tools, such as the scan reader comparison
+scripts/         one-off tools: the scan reader comparison, and models/, which builds the 3D products in Blender
 fixtures/        saved portal pages the tests run on
-test/            vitest
+test/            vitest, and postman/, a collection that calls every endpoint
 ```
 
 ## Quickstart
@@ -268,6 +277,7 @@ Both deploy again on every push to `main`.
 - **Inbox:** what waits for a person. `J` and `K` move, `X` selects, `H` snoozes until tomorrow.
 - **Tenders:** every open tender, by lane, each with a score. "To read" holds the ones scored from their listing that wait for the full read. Search, filter by portal, sort, select several, and switch between comfortable and compact rows.
 - **A tender:** Overview (why, and each eligibility check), Design (what to build), Terms (what the agreement asks), Details, Checklist, Notes, Scoring and Products. Read documents and Score again show their progress on the page. Decide Bid, No bid or Hold, with a reason.
+  The arrow at the top goes back to your list as you left it; `[` and `]` step through it.
 - **Bids:** every tender you decided to bid on, who submits it, the approved amount and what happened.
 - **Assistant:** a chat about any tender, or one to three you choose. It knows your company record and documents too, so "can we qualify?" gets a straight answer.
 - **Activity and Notifications:** every run with its log and cost, and the news from it.

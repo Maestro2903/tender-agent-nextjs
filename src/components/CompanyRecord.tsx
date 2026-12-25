@@ -169,13 +169,13 @@ export function CompanyRecord({ company, docs, viewer }: { company: ClientProfil
 
                 {s.records && (rows.length ? (
                   <div className="crows">
-                    <table>
+                    <table className="cards">
                       <thead><tr>{s.records.fields.map((f) => <th key={f.k} className={f.type === "number" || f.type === "rupees" ? "num" : undefined}>{f.label}</th>)}{!viewer && <th aria-label="Actions" />}</tr></thead>
                       <tbody>
                         {rows.map((r, i) => (
                           <tr key={i} onDoubleClick={() => !viewer && setRow({ section: s, index: i })}>
                             {s.records!.fields.map((f, x) => (
-                              <td key={f.k} className={f.type === "number" || f.type === "rupees" ? "num" : x === 0 ? "strong" : undefined}>
+                              <td key={f.k} data-label={x ? f.label : undefined} className={f.type === "number" || f.type === "rupees" ? "num" : x === 0 ? "strong" : undefined}>
                                 {f.type === "date" && r[f.k] ? <span className="cdate">{dmy(String(r[f.k]))}<Validity iso={String(r[f.k])} /></span> : f.k === "status" && r[f.k] ? <span className={`pill ${r[f.k] === "Completed" ? "ok" : "info"}`}>{String(r[f.k])}</span> : r[f.k] ? show(f, r[f.k]) : <span className="faint">–</span>}
                               </td>
                             ))}
@@ -189,7 +189,7 @@ export function CompanyRecord({ company, docs, viewer }: { company: ClientProfil
                           </tr>
                         ))}
                       </tbody>
-                      {s.id === "finance" && <tfoot><tr><td>Average, latest three</td><td className="num">{inr(company.avg_turnover_inr)}</td><td colSpan={2} /></tr></tfoot>}
+                      {s.id === "finance" && <tfoot><tr><td>Average, latest three</td><td className="num" data-label="Turnover">{inr(company.avg_turnover_inr)}</td><td colSpan={2} /></tr></tfoot>}
                     </table>
                   </div>
                 ) : <p className="cnone">{s.records.empty}</p>)}
@@ -338,12 +338,12 @@ function Documents({ docs, viewer, edit, remove }: { docs: CompanyDoc[]; viewer:
         </form>
       )}
       {docs.length > 0 && (
-        <div className="crows"><table>
+        <div className="crows"><table className="cards">
           <thead><tr><th>Document</th><th>Kind</th><th className="num">Pages</th><th>Added</th>{!viewer && <th aria-label="Actions" />}</tr></thead>
           <tbody>{docs.map((d) => (
             <tr key={d.id}>
               <td><a className="docname" href={`/company/docs/${d.id}`} target="_blank" rel="noopener"><span className="fileglyph">{d.mime === "application/pdf" ? "PDF" : "TXT"}</span><span><b>{d.name}</b><span className="tiny faint">{fileSize(d.bytes)}{d.scanned ? `, ${d.scanned} scanned page${d.scanned === 1 ? "" : "s"} without text` : ""}</span></span></a></td>
-              <td>{DOC_KINDS[d.kind] ?? d.kind}</td><td className="num">{d.pages}</td><td suppressHydrationWarning>{since(d.created_at)}{d.created_by ? `, ${d.created_by}` : ""}</td>
+              <td data-label="Kind">{DOC_KINDS[d.kind] ?? d.kind}</td><td className="num" data-label="Pages">{d.pages}</td><td data-label="Added" suppressHydrationWarning>{since(d.created_at)}{d.created_by ? `, ${d.created_by}` : ""}</td>
               {!viewer && <td className="rowmenu"><Menu label={`Actions for ${d.name}`} items={[{ label: "Open", icon: "external", href: `/company/docs/${d.id}` }, { label: "Edit name and kind", icon: "pencil", run: () => edit(d) }, { label: "Delete", icon: "trash", danger: true, run: () => remove(d) }]} /></td>}
             </tr>
           ))}</tbody>

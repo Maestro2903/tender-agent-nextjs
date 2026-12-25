@@ -176,7 +176,7 @@ td.rowmenu { width: 48px; padding-block: 0 !important; text-align: right; }
 .rowwrap:hover .rownum, .scrollbody:has(.rowpick:checked) .rowpick + a .rownum, .rowpick:focus-visible + a .rownum { visibility: hidden; }
 .rowpick:checked + a.trow { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
 .bulkbar { position: fixed; z-index: 45; bottom: 28px; left: 50%; display: flex; align-items: center; gap: 2px; max-width: calc(100vw - 24px); height: 44px; padding: 0 6px 0 16px; overflow-x: auto; border-radius: 12px; background: #1c1c1c; color: #fafafa; box-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.1); font-size: 13px; transform: translateX(-50%); animation: bulk 180ms var(--ease); scrollbar-width: none; }
-@media (min-width: 901px) { .bulkbar { left: calc(50% + var(--side) / 2); } .main.fill .bulkbar { bottom: 76px; } }
+@media (min-width: 768px) { .bulkbar { left: calc(50% + var(--side) / 2); } .main.fill .bulkbar { bottom: 76px; } }
 @keyframes bulk { from { opacity: 0; transform: translate(-50%, 12px); } }
 .bulkbar > span { margin-right: 6px; color: #c4c4c4; white-space: nowrap; }
 .bulkbar b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -229,7 +229,7 @@ button.t-act { cursor: pointer; }
 
 @media (max-width: 900px) {
   .crec { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .crec .setnav { position: sticky; top: 52px; z-index: 12; margin: 0 -16px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .crec .setnav { position: sticky; top: var(--bar); z-index: 12; margin: 0 -16px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
   .cprog { display: none; }
   .csec { scroll-margin-top: 112px; }
   .cvals { grid-template-columns: 1fr 1fr; }
@@ -281,8 +281,7 @@ button.t-act { cursor: pointer; }
 .drawing figcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; color: var(--ink-2); font-size: 12.5px; }
 .drawing figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawing figcaption .cite { flex: none; }
-.ourmatch .stage { position: relative; height: 258px; aspect-ratio: auto; border-radius: 10px; overflow: hidden; background: #17181b; }
-.ourmatch .stage :is(.poster, model-viewer) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ourmatch .stage { height: 258px; border: 1px solid var(--line); border-radius: 10px; }
 .ourmatch p { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 12.5px; line-height: 18px; }
 .ourmatch p b { font-weight: 500; }
 .ourmatch p span { color: var(--ink-3); text-align: right; }
@@ -367,26 +366,20 @@ dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.6); }
 .pname b, .pname small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .pname b { font: 500 13.5px/18px var(--font); }
 .pname small { color: var(--ink-3); font-size: 12px; line-height: 16px; }
-.thumb { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #1b1c20; color: #8a8b90; overflow: hidden; }
+.thumb { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--studio); color: var(--ink-3); overflow: hidden; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .wanted { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 20px 16px; margin: 0; padding: 16px; list-style: none; }
 .pgrid li { position: relative; min-width: 0; }
 .pgrid a { display: block; color: var(--ink); }
-.pshot { display: grid; place-items: center; aspect-ratio: 4 / 3; margin-bottom: 10px; border-radius: 10px; background: #1b1c20; color: #8a8b90; overflow: hidden; }
-.pshot img { width: 100%; height: 100%; object-fit: cover; transition: transform 240ms var(--ease); }
+.pshot { display: grid; place-items: center; aspect-ratio: 4 / 3; margin-bottom: 10px; border-radius: 10px; background: var(--studio); color: var(--ink-3); overflow: hidden; }
+.pshot img { width: 100%; height: 100%; object-fit: contain; padding: 6%; transition: transform 240ms var(--ease); }
 .pgrid a:hover .pshot img { transform: scale(1.03); }
 .pgrid b { display: block; overflow: hidden; padding-right: 28px; font: 500 13.5px/20px var(--font); text-overflow: ellipsis; white-space: nowrap; }
 .pgrid small { color: var(--ink-3); font-size: 12.5px; }
 .pgrid .iconbtn { position: absolute; right: -4px; bottom: 16px; width: 28px; height: 28px; }
 .pdetail { display: grid; align-content: start; gap: 16px; }
 .pdetail .card-head + .ptenders { margin-top: 12px; }
-.pmedia { overflow: hidden; }
-.pmedia .stage { position: relative; height: 380px; background: #17181b; }
-.pmedia .stage :is(.poster, model-viewer) { display: block; width: 100%; height: 100%; object-fit: contain; }
-:is(.pmedia, .ourmatch) .stage .view3d { position: absolute; left: 12px; bottom: 12px; }
-:is(.pmedia, .ourmatch) .stage .full3d { position: absolute; right: 12px; bottom: 12px; background: rgb(255 255 255 / 0.92); color: #171717; }
-.pmedia .nophoto { display: grid; place-items: center; height: 100%; color: #8a8b90; }
 .pspecs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 0; padding: 14px 20px 18px; list-style: none; font-size: 13px; line-height: 20px; }
 .pspecs li { display: flex; gap: 8px; }
 .pspecs .icon { flex: none; margin-top: 3px; color: var(--ink-3); }
@@ -398,12 +391,6 @@ dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.6); }
 .ptenders span b, .ptenders span small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ptenders span b { font: 500 13px/18px var(--font); }
 .ptenders small { color: var(--ink-3); font-size: 12px; }
-.pfacts { padding: 14px 20px 16px; }
-.pfacts h2 { margin-bottom: 8px; font: 600 13.5px/20px var(--font); }
-.pfacts dl, .pfacts ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
-.pfacts :is(dl > div, li) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
-.pfacts dt { color: var(--ink-3); }
-.pfacts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .ptags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 
 /* ------------------------------------------------------------------ reading and scoring, in place */
@@ -438,7 +425,6 @@ dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.6); }
   .ptable :is(th, td) { padding: 0 8px; }
   .pgrid { grid-template-columns: 1fr 1fr; }
   .pspecs { grid-template-columns: 1fr; }
-  .pmedia .stage { height: 260px; }
 }
 
 /* ------------------------------------------------------------------ inbox and notifications */
@@ -543,4 +529,12 @@ tr[data-href] { cursor: pointer; }
 }
 @media (max-width: 900px) {
   .rowwrap:has(.rowpick) .title { padding-right: 32px; } /* the checkbox sits in this corner */
+}
+/* a row's hover colour stays inside the card's rounded corners */
+.news ul { overflow: clip; }
+.news li > a:focus-visible { outline-offset: -2px; }
+.csec, .card:has(> .ptenders) { overflow: clip; }
+/* the header's colour and line go on over the scrollbar, so the strip ends at the card's edge */
+@media (min-width: 901px) {
+  .scrollbody { background: linear-gradient(var(--surface-2) 0 35px, var(--line) 35px 36px, transparent 36px) no-repeat; }
 }

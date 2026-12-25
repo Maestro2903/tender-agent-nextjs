@@ -26,6 +26,10 @@ export function initPdfViewer(): () => void {
   const task = pdfjs.getDocument({ url: src, disableRange: true, disableStream: true });
   const ac = new AbortController();
   const { signal } = ac;
+  const path = location.pathname;
+  const quiet = (e: unknown) => {
+    if (!signal.aborted) throw e; // leaving while a page is being drawn stops PDF.js mid-way; nobody is waiting for it
+  };
   let stopObservers = () => {};
   const start = async () => {
   let pdf: pdfjs.PDFDocumentProxy;
@@ -109,7 +113,7 @@ export function initPdfViewer(): () => void {
     (entries) => {
       for (const e of entries) {
         const s = slots[Number((e.target as HTMLElement).dataset.page) - 1];
-        if (e.isIntersecting) void draw(s);
+        if (e.isIntersecting) void draw(s).catch(quiet);
         else if (Math.abs(s.n - current) > 6) undraw(s);
       }
     },
@@ -124,7 +128,8 @@ export function initPdfViewer(): () => void {
     if (newTab) newTab.href = `${src}#page=${n}`;
     const url = new URL(location.href);
     url.searchParams.set("page", String(n));
-    window.history.replaceState(window.history.state, "", url);
+    // the next page may already own the address while this one is still closing
+    if (!signal.aborted && location.pathname === path) window.history.replaceState(window.history.state, "", url);
   };
   const onScroll = () => {
     const mid = scroller.scrollTop + scroller.clientHeight * 0.35;
@@ -177,7 +182,7 @@ export function initPdfViewer(): () => void {
       if (s.drawn) s.drawn = -1; // stale: redraw when seen
     });
     go(keep);
-    slots.filter((s) => s.drawn === -1).forEach((s) => void draw(s));
+    slots.filter((s) => s.drawn === -1).forEach((s) => void draw(s).catch(quiet));
   };
   const step = (dir: 1 | -1) => {
     const now = scale / CSS_UNITS;
@@ -206,6 +211,14 @@ export function initPdfViewer(): () => void {
     e.preventDefault();
     go(Number(input?.value), true);
   }, { signal });
+  document.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const to = (Number(input?.value) || current) + Number(b.dataset.step);
+      if (to < 1 || to > (Number(input?.max) || Infinity)) return;
+      if (input) input.value = String(to);
+      go(to, true);
+    }, { signal }),
+  );
   document.querySelectorAll<HTMLButtonElement>("[data-goto]").forEach((b) =>
     b.addEventListener("click", () => {
       document.querySelectorAll(".fact.on").forEach((x) => x.classList.remove("on"));
@@ -222,7 +235,7 @@ export function initPdfViewer(): () => void {
     resize.disconnect();
   };
   };
-  void start();
+  void start().catch(quiet);
   return () => {
     ac.abort();
     stopObservers();

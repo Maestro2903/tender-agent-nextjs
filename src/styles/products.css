@@ -1,0 +1,176 @@
+/** Products: the light studio every picture sits on, cards, the product page and the 3D view. */
+:root { --studio: radial-gradient(95% 80% at 50% 36%, #fff 0%, #f3f4f5 58%, #e8e9ec 100%); --studio-line: rgb(0 0 0 / 0.08); --glass: rgb(255 255 255 / 0.86); }
+:root[data-theme="dark"] { --studio: radial-gradient(95% 80% at 50% 36%, #35363b 0%, #232428 58%, #18191b 100%); --studio-line: rgb(255 255 255 / 0.09); --glass: rgb(32 33 36 / 0.86); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --studio: radial-gradient(95% 80% at 50% 36%, #35363b 0%, #232428 58%, #18191b 100%); --studio-line: rgb(255 255 255 / 0.09); --glass: rgb(32 33 36 / 0.86); } }
+
+/* ------------------------------------------------------------------ back and forward */
+.crumbrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.crumbrow .crumbs { min-width: 0; margin: 0; white-space: nowrap; }
+.crumbrow .crumbs > :last-child { overflow: hidden; text-overflow: ellipsis; }
+.recnav { display: flex; flex: none; align-items: center; gap: 10px; }
+.recnav small { color: var(--ink-3); font: 400 12.5px/20px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recnav > :is(div, span) { display: flex; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); }
+.recnav > :is(div, span) > * { position: relative; display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.recnav > :is(div, span) > * + * { border-left: 1px solid var(--line-2); }
+.recnav :is(a, button):hover { background: var(--hover); color: var(--ink); }
+.recnav :is(a, button):first-child { border-radius: 7px 0 0 7px; }
+.recnav :is(a, button):last-child { border-radius: 0 7px 7px 0; }
+.recnav > div > span { color: var(--ink-3); opacity: 0.45; cursor: default; }
+
+/* ------------------------------------------------------------------ the picture */
+.stage { position: relative; overflow: hidden; background: var(--studio); }
+.stage .poster { display: block; width: 100%; height: 100%; object-fit: contain; }
+.stage canvas { position: absolute; inset: 0; display: block; outline: 0; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage .nophoto { display: grid; place-items: center; height: 100%; color: var(--ink-3); }
+/* the whole picture opens the 3D view; the label only says so */
+.stage .full3d { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.stage .full3d > span, .stage .view3d { position: absolute; bottom: 10px; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--studio-line); border-radius: 8px; background: var(--glass); box-shadow: none; color: var(--ink); font: 500 12.5px var(--font); }
+.stage .full3d > span { right: 10px; }
+.stage .view3d { left: 10px; z-index: 2; }
+.stage .full3d:focus-visible { outline-offset: -3px; }
+.stage.is-3d .full3d { inset: auto 0 0 auto; width: 110px; height: 48px; }
+
+/* ------------------------------------------------------------------ cards on a tender */
+.products { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.product { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); transition: border-color var(--fast); }
+.product .stage { height: 200px; border-bottom: 1px solid var(--line); }
+.product .poster { padding: 8px; transition: transform 0.3s var(--ease); }
+.product .body { display: flex; flex: 1; flex-direction: column; padding: 14px 16px 12px; }
+.product h3 { overflow: hidden; font: 600 14px/20px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.product h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.product .body > p { overflow: hidden; margin: 0 0 12px; color: var(--ink-3); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.product dl { margin: auto 0 0; }
+:is(.product, .pinfo, .v3d-side) dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; }
+:is(.product, .pinfo, .v3d-side) dt { color: var(--ink-3); white-space: nowrap; }
+:is(.product, .pinfo, .v3d-side) dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .product:hover { border-color: var(--line-2); } .product:hover .poster { transform: scale(1.03); } }
+
+/* ------------------------------------------------------------------ the product page */
+.phero { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); overflow: hidden; }
+.phero .stage { min-height: 440px; border-right: 1px solid var(--line); }
+.phero .poster { position: absolute; inset: 0; padding: 24px; }
+.pinfo { padding: 22px 24px 24px; }
+.pprice small { color: var(--ink-3); font-size: 13px; line-height: 20px; }
+.pprice b { display: block; margin-bottom: 16px; font: 600 22px/30px var(--font); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.pinfo dl { margin: 0; border-bottom: 1px solid var(--line); }
+.pinfo dl > div { min-height: 40px; }
+:is(.pinfo h2, .v3d-side h3) { margin: 18px 0 8px; color: var(--ink-3); font: 400 13px/20px var(--font); }
+.pbelow { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); align-items: start; gap: 16px; margin-top: 16px; }
+.pbelow > .card { overflow: clip; }
+.pside { display: grid; gap: 16px; }
+.pbelow .card-head + .ptenders { margin-top: 12px; }
+.pbelow .pspecs { grid-template-columns: minmax(0, 1fr); }
+.pbelow .pspecs li::first-letter { text-transform: uppercase; }
+.pnames { padding: 10px 20px 18px; }
+.pmore { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.pmore summary { padding: 11px 20px; color: var(--ink-2); font: 500 13px/20px var(--font); text-align: center; list-style: none; cursor: pointer; }
+.pmore summary::-webkit-details-marker { display: none; }
+.pmore summary:hover { background: var(--hover); color: var(--ink); }
+.pmore[open] summary span:first-child, .pmore:not([open]) summary span:last-child { display: none; }
+
+/* ------------------------------------------------------------------ the 3D view */
+html.v3d-open { overflow: hidden; }
+.viewer3d { width: min(1240px, calc(100vw - 48px)); height: min(860px, calc(100dvh - 48px)); max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); overflow: hidden; }
+.viewer3d[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; animation: arrive 0.2s var(--ease); }
+.viewer3d::backdrop { background: rgb(0 0 0 / 0.45); }
+.viewer3d:fullscreen { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+.v3d-top { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.v3d-nav { display: flex; margin-right: 10px; border: 1px solid var(--line-2); border-radius: 8px; }
+.v3d-nav button { position: relative; display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--ink-2); cursor: pointer; }
+.v3d-nav button + button { border-left: 1px solid var(--line-2); border-radius: 0 7px 7px 0; }
+.v3d-nav button:disabled { color: var(--ink-3); opacity: 0.45; cursor: default; }
+.v3d-title { flex: 1; min-width: 0; padding-left: 4px; }
+.v3d-title :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3d-title b { font: 600 14px/20px var(--font); }
+.v3d-title span { color: var(--ink-3); font-size: 12.5px; line-height: 17px; }
+.v3d-count { margin-right: 8px; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v3d-body { display: grid; grid-template-columns: minmax(0, 1fr) 288px; min-height: 0; }
+.v3d-stage { position: relative; min-height: 0; overflow: hidden; background: var(--studio); }
+.v3d-stage:focus { outline: 0; }
+.v3d-canvas { position: absolute; inset: 0; }
+.v3d-canvas canvas { position: absolute; inset: 0; display: block; outline: 0; cursor: grab; transition: opacity 160ms; }
+.v3d-canvas canvas:active { cursor: grabbing; }
+.v3d-canvas.wait canvas { opacity: 0; }
+.v3d-canvas img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 12%; object-fit: contain; animation: skel 1.4s ease-in-out infinite; }
+.v3d-canvas p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-2); font-size: 13px; }
+.v3d-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.v3d-lines[hidden] { display: none; }
+.v3d-lines line { stroke: var(--accent); stroke-width: 1.25; }
+.v3d-lines circle { fill: var(--accent); }
+.v3d-size { position: absolute; top: 0; left: 0; padding: 0 7px; border: 1px solid var(--studio-line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 500 12px/22px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.v3d-size[hidden] { display: none; }
+/* what you are looking at, top left, as Blender writes it */
+.v3d-info { position: absolute; top: 14px; left: 16px; pointer-events: none; }
+.v3d-info :is(b, span) { display: block; color: var(--ink-2); font: 500 12px/18px var(--font); font-variant-numeric: tabular-nums; }
+.v3d-info span { color: var(--ink-3); font-weight: 400; }
+:is(.v3d-bar, .v3d-shade, .v3d-tools) { z-index: 2; display: flex; border: 1px solid var(--studio-line); border-radius: 10px; background: var(--glass); backdrop-filter: blur(10px); }
+.v3d-bar { position: absolute; bottom: 16px; left: 50%; align-items: center; gap: 2px; max-width: calc(100% - 24px); padding: 3px; transform: translateX(-50%); overflow-x: auto; scrollbar-width: none; }
+.v3d-shade { position: absolute; top: 14px; right: 14px; gap: 2px; padding: 3px; }
+.v3d-side-tools { position: absolute; top: 62px; right: 14px; display: grid; justify-items: end; gap: 10px; }
+.v3d-tools { flex-direction: column; gap: 2px; padding: 3px; }
+:is(.v3d-bar, .v3d-shade, .v3d-tools) button { position: relative; display: flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); font: 500 12.5px var(--font); white-space: nowrap; cursor: pointer; }
+.v3d-bar button[hidden] { display: none; }
+:is(.v3d-shade, .v3d-tools) button { width: 30px; padding: 0; }
+:is(.v3d-bar, .v3d-shade, .v3d-tools, .v3d-nav) button:not(:disabled):hover { background: var(--tint); color: var(--ink); }
+:is(.v3d-bar, .v3d-shade, .v3d-tools) button[aria-pressed="true"] { background: var(--tint-2); color: var(--accent); }
+.v3d-views button[aria-pressed="true"] { color: var(--ink); }
+.v3d-views { display: flex; gap: 2px; margin-right: 3px; padding-right: 5px; border-right: 1px solid var(--studio-line); }
+/* the axis ball */
+.v3d-axes { width: 92px; height: 92px; margin-right: -4px; overflow: visible; }
+.v3d-axes .hub { fill: transparent; }
+.v3d-axes:hover .hub { fill: var(--tint); }
+.v3d-axes g { cursor: pointer; outline: 0; }
+.v3d-axes line { stroke: var(--ax); stroke-width: 2; }
+.v3d-axes g circle { fill: var(--ax); }
+.v3d-axes .neg circle { fill: color-mix(in srgb, var(--ax) 22%, var(--surface)); stroke: var(--ax); stroke-width: 1.5; }
+.v3d-axes text { fill: #fff; font: 600 10px var(--font); text-anchor: middle; pointer-events: none; }
+.v3d-axes g:is(:hover, :focus-visible) circle { stroke: var(--ink); stroke-width: 2; }
+.ax-x { --ax: #e5484d; }
+.ax-y { --ax: #3f9c51; }
+.ax-z { --ax: #3b7de0; }
+.viewer3d.no-side .v3d-body { grid-template-columns: minmax(0, 1fr); }
+.viewer3d.no-side .v3d-side { display: none; }
+.v3d-body > model-viewer { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.v3d-side { padding: 12px 20px 20px; border-left: 1px solid var(--line); overflow: auto; }
+.v3d-side dl { margin: 0; border-bottom: 1px solid var(--line); }
+.v3d-side dl > div { min-height: 38px; }
+.v3d-side dl > div:first-child { border-top: 0; }
+.v3d-side .btn { width: 100%; margin-top: 20px; }
+.v3d-help { margin: 16px 0 0; color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+.v3d-strip { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.v3d-strip button { flex: none; width: 68px; height: 52px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--studio); cursor: pointer; }
+.v3d-strip button:first-child { margin-left: auto; }
+.v3d-strip button:last-child { margin-right: auto; }
+.v3d-strip button[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.v3d-strip img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+@media (max-width: 1100px) {
+  .products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phero, .pbelow { grid-template-columns: minmax(0, 1fr); }
+  .phero .stage { min-height: 380px; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 767px) {
+  .phero .stage { min-height: 280px; }
+  .pinfo { padding: 16px 16px 18px; }
+  .viewer3d { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .v3d-top { padding-top: env(safe-area-inset-top, 0px); }
+  .v3d-top .v3d-count { display: none; }
+  .v3d-axes { width: 78px; height: 78px; }
+  .v3d-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .v3d-side { max-height: 30dvh; border-top: 1px solid var(--line); border-left: 0; }
+  .v3d-top [data-v3d="fullscreen"], .v3d-bar [data-v3d] span, .v3d-tools [data-v3d="grid"], .v3d-strip { display: none; }
+  .v3d-bar { bottom: 10px; }
+  .viewer3d.no-side .v3d-body { grid-template-rows: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .products { grid-template-columns: minmax(0, 1fr); }
+  .recnav small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .viewer3d[open], .v3d-canvas img { animation: none; } }
+
+/* ------------------------------------------------------------------ back to the list */
+.crumbrow { justify-content: flex-start; gap: 10px; }
+.crumbrow .recnav { margin-left: auto; }
+.backlink { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink-2); }
+.backlink:hover { background: var(--hover); color: var(--ink); }

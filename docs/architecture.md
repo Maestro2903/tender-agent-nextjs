@@ -160,6 +160,14 @@ The rules inside each task prompt are enforced by code, not trusted. Quotes are 
 
 Each job's model is a setting. By default Claude Sonnet 5.5 extracts, writes and answers, Perplexity's free decider scores (System 1), and Claude Haiku 5.5 steps in when the decider is down or a key is missing.
 
+## 3D products
+
+`scripts/models/build.py` makes the models in Blender from the sizes in `catalogue.json` and writes them to `public/kb/models`, in metres, standing on the floor. Seven start from an MIT-licensed collection. Pages show a picture first; `src/lib/scene3d.ts` (three.js) loads only when someone opens a model, and `src/lib/viewer.ts` is the window around it. The sizes drawn on a model are the product's own numbers, not measured from the mesh.
+
+## Screens
+
+One set of pages for every width. `src/styles/touch.css` holds what changes: up to 767 px a bar at the bottom and tables as cards, from 768 to 1100 px the sidebar as icons, and on any touch screen 44 px to tap and 16 px in fields. Opening a record from a list stores that list's address and order for the tab, which is what the back arrow and the `‹ ›` buttons use.
+
 ## Sign-in
 
 A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at everything and ask 20 questions a day, but change nothing.

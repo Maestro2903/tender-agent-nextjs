@@ -4,8 +4,10 @@ import { Page } from "@/components/Page";
 import { Behaviour } from "@/components/Behaviour";
 import { Flash } from "@/components/Flash";
 import { GateBar } from "@/components/GateBar";
+import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
-import { ProductStage } from "@/components/ProductStage";
+import { ProductCard } from "@/components/ProductCard";
+import { RecordNav } from "@/components/RecordNav";
 import { Checklist, Notes, RemoveFile, TenderMenu } from "@/components/TenderTools";
 import { Design, Terms } from "@/components/TenderBrief";
 import { ActivityWatch, ScoreAgain } from "@/components/TenderActivity";
@@ -92,9 +94,13 @@ export default async function Route(props: PageProps<{ id: string }>) {
   return (
     <Page title={title}>
       <ActivityWatch id={t.tenderId} first={activity} />
+      <div className="crumbrow">
+        <BackLink href="/" label="the list" list="/tenders" />
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><Link href={`/?lane=${lane}`}>{laneLabel}</Link><Icon name="chevronRight" size={13} /><span className="mono">{l.refNo || t.tenderId}</span>
       </nav>
+        <RecordNav base="/tenders" id={t.tenderId} ids={[{ tender_id: t.tenderId, score: s?.score ?? null }, ...others].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map((x) => x.tender_id)} noun="tender" />
+      </div>
 
       <header className="rec-head">
         <div className="rec-title">
@@ -319,7 +325,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
             {
               s?.answers.length ? (
                 <div className="table-wrap">
-                  <table>
+                  <table className="scoretable">
                     <thead><tr><th>Question</th><th>Answer</th><th>Probability we act on</th><th className="num">Weight</th></tr></thead>
                     <tbody>
                       {s.answers.map((a, ki) => {
@@ -359,17 +365,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
               {
                 products.length ? (
                   <div className="products">
-                    {products.map((p) => (
-                      <div key={p.id} className="card product">
-                        <ProductStage product={p} />
-                        <div className="body">
-                          <b>{p.name}</b>
-                          <span className="faint">{p.category}</span>
-                          <div className="tiny muted" style={css("margin-top:8px")}>{p.dimensions_mm.width} × {p.dimensions_mm.depth} × {p.dimensions_mm.height} mm</div>
-                          <div className="tiny muted">{inr(p.unit_price_inr[0])}–{inr(p.unit_price_inr[1])} a unit, {int(p.monthly_capacity)} a month</div>
-                        </div>
-                      </div>
-                    ))}
+                    {products.map((p) => <ProductCard key={p.id} product={p} />)}
                   </div>
                 ) : (
                   <p className="muted">None of our products matches the items in this tender.</p>

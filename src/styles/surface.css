@@ -234,7 +234,7 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 .suggest { gap: 8px; }
 
 @media (max-width: 900px) {
-  .main.fill:has(.chatpage) { height: calc(100dvh - 52px); }
+  .main.fill:has(.chatpage) { height: calc(100dvh - 2 * var(--gutter) - 2px); }
 }
 @container ask (max-width: 1160px) {
   .chatabout { display: none; }

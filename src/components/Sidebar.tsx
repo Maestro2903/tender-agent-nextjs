@@ -21,6 +21,7 @@ function fold() {
   const folded = root.dataset.side !== "collapsed";
   if (folded) root.dataset.side = "collapsed";
   else delete root.dataset.side;
+  if (matchMedia("(max-width: 1100px)").matches) return; // on a tablet it is only for now
   document.cookie = `td_side=${folded ? "collapsed" : ""}; path=/; max-age=${folded ? 31_536_000 : 0}; samesite=lax`;
 }
 
@@ -111,10 +112,22 @@ export function Sidebar({ initial }: { initial: Shell }) {
   return (
     <>
       <header className="phonebar">
-        <button className="iconbtn" type="button" aria-label="Open the menu" aria-expanded={drawer} onClick={() => setDrawer(true)}><Icon name="menu" size={18} /></button>
         <Link className="side-brand" href="/"><Logo size={22} /><b>Tender desk</b></Link>
-        <span className="phonebar-end"><button className="iconbtn" type="button" aria-label="Search" onClick={() => setSearch(true)}><Icon name="search" size={17} /></button></span>
+        <span className="phonebar-end">{!viewer && <Link className="iconbtn" href="/add" aria-label="Add a tender"><Icon name="plus" size={18} /></Link>}<button className="iconbtn" type="button" aria-label="Search" onClick={() => setSearch(true)}><Icon name="search" size={17} /></button></span>
       </header>
+      <nav className="tabbar" aria-label="Main, short">
+        {NAV[0].items.map((l) => {
+          const n = l.count?.(shell) ?? 0;
+          return (
+            <Link key={l.href} href={l.href} prefetch={warm ? true : null} aria-current={isActive(l, path) ? "page" : undefined}>
+              <span><Icon name={l.icon} size={20} />{n > 0 && l.fresh && <b>{n > 99 ? "99+" : n}</b>}</span>{l.label}
+            </Link>
+          );
+        })}
+        <button type="button" aria-expanded={drawer} aria-current={NAV.slice(1).some((g) => g.items.some((l) => isActive(l, path))) ? "page" : undefined} onClick={() => setDrawer(true)}>
+          <span><Icon name="menu" size={20} />{shell.unread > 0 && <i aria-label="Unread notifications" />}</span>More
+        </button>
+      </nav>
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className={`side${drawer ? " open" : ""}`}>
         <div className="side-top">

@@ -98,7 +98,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 .keys kbd { min-width: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-2); font: 500 11.5px/20px var(--font); text-align: center; }
 :is(.nav-item, .side-search, .side-add, .side-fold, .agent :is(a, button), .account, .side-brand):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-@media (min-width: 901px) {
+@media (min-width: 768px) {
   html[data-side="collapsed"] :is(.nav-label, .side-search kbd, .nav-title, .account-chev) { display: none; }
   html[data-side="collapsed"] .side-top { flex-direction: column; height: auto; gap: 6px; padding-top: 10px; }
   html[data-side="collapsed"] .side-fold { margin: 0; }
@@ -117,17 +117,17 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 }
 
 /* ------------------------------------------------------------------ phones */
-.phonebar { display: none; }
-@media (max-width: 900px) {
+.phonebar, .tabbar { display: none; }
+@media (max-width: 767px) {
   .shell { display: block; }
-  .phonebar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--sidebar); }
+  .phonebar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; height: calc(var(--bar) + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0 16px; border-bottom: 1px solid var(--line); background: var(--sidebar); }
   .phonebar .iconbtn { width: 40px; height: 40px; }
   .side { position: fixed; inset: 0 auto 0 0; width: min(280px, 84vw); background: var(--sidebar); border-right: 1px solid var(--line); visibility: hidden; transform: translateX(-100%); transition: transform 0.22s var(--ease), visibility 0s 0.22s; }
   .side.open { visibility: visible; transform: none; transition: transform 0.22s var(--ease); }
   .side-fold { display: none; }
   .nav-item { height: 40px; }
   .scrim { position: fixed; inset: 0; z-index: 35; background: rgb(12 10 8 / 0.35); }
-  .panel { min-height: calc(100dvh - 52px); margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .panel { min-height: calc(100dvh - var(--bar)); margin: 0; border: 0; border-radius: 0; box-shadow: none; }
   .main, .main.fill { height: auto; padding: 16px 16px 40px; }
 }
 
@@ -206,7 +206,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 .agent-problem { display: block; margin-top: 8px; color: var(--bad); font-size: 12px; line-height: 18px; }
 .agent-problem:hover { text-decoration: underline; text-underline-offset: 2px; }
 .agent .btn { width: 100%; height: 30px; margin-top: 12px; }
-@media (min-width: 901px) {
+@media (min-width: 768px) {
   html[data-side="collapsed"] .agent { display: grid; justify-items: center; gap: 8px; padding: 10px var(--gutter); }
   html[data-side="collapsed"] .agent :is(dl, .meter, .agent-problem, .agent-head > :not(.livedot), .btn .txt) { display: none; }
   html[data-side="collapsed"] .agent-head { display: grid; place-items: center; width: 40px; height: 24px; }

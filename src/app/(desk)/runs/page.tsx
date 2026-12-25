@@ -96,7 +96,7 @@ export default async function Route(props: PageProps) {
                       <td className="num rowcell"><span className="rownum">{(page - 1) * size + i + 1}</span></td>
                       <td>
                         <Link className="link nowrap" href={`/runs/${r.runId}`} style={css("font-weight:500")}>{fmtIst(r.startedAt)}</Link>
-                        <div className="tiny faint">{r.trigger === "schedule" ? "Scheduled" : "By hand"}</div>
+                        <div className="tiny faint">{r.trigger === "schedule" ? "Scheduled" : "By hand"}<span className="phone-only">{r.processed ? `, ${r.processed} processed` : ""}</span></div>
                       </td>
                       <td>
                         <RunStatus status={r.status} />

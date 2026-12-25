@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Page } from "@/components/Page";
 import { Behaviour } from "@/components/Behaviour";
+import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
+import { RecordNav } from "@/components/RecordNav";
 import { RunStatus } from "@/components/RunStatus";
 import { duration, fmtIst, int, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@/lib/format";
-import type { RunView } from "@/lib/views";
+import type { RunsView, RunView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
 
@@ -13,7 +15,7 @@ const portalPill = (tone: string) => ({ ok: "ok", quiet: "", bad: "bad", severe:
 
 export default async function Route(props: PageProps<{ id: string }>) {
   const { id } = await props.params;
-  const { run, events } = await load<RunView>(`/runs/${encodeURIComponent(id)}`);
+  const [{ run, events }, { runs }] = await Promise.all([load<RunView>(`/runs/${encodeURIComponent(id)}`), load<RunsView>("/runs?size=100")]);
   const maxSeen = Math.max(1, ...run.portals.map((p) => p.seen));
   const tenderParam = (await query(props)).get("tender");
   const running = run.status === "running";
@@ -23,7 +25,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const maxCost = Math.max(...costs.map((m) => m.usd), 0.0001);
   return (
     <Page title={`Run ${fmtIst(run.startedAt)}`}>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav>
+      <div className="crumbrow"><BackLink href="/runs" label="the list" list="/runs" /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav><RecordNav base="/runs" id={run.runId} ids={runs.map((r) => r.runId)} noun="run" /></div>
       <div className="head">
         <div>
           <h1>Run of {fmtIst(run.startedAt, { time: false })}</h1>
@@ -72,19 +74,19 @@ export default async function Route(props: PageProps<{ id: string }>) {
         <section className="card table-card" style={css("margin-bottom:16px")}>
           <div className="card-head"><div><h2>Portals</h2><p>Seen on the portal, then new or changed, then documents saved</p></div></div>
           <div className="table-wrap">
-            <table>
+            <table className="cards">
               <thead><tr><th>Portal</th><th>Status</th><th>Seen</th><th className="num">New or changed</th><th className="num">Documents saved</th></tr></thead>
               <tbody>
                 {run.portals.map((p, ki) => (
                   <tr key={ki}>
                     <td style={css("font-weight:500")}>{PORTAL_NAME[p.portal] ?? p.portal}</td>
-                    <td>
+                    <td data-label="Status" className="wide">
                       <span className={`pill ${portalPill(PORTAL_STATUS[p.status].tone)}`}>{PORTAL_STATUS[p.status].text}</span>
                       {p.message && <div className="tiny faint" style={css("max-width:360px;margin-top:4px")}>{p.message}</div>}
                     </td>
-                    <td><div className="fbar"><span style={css(`width:${Math.max(2, Math.round((p.seen / maxSeen) * 100))}%`)} /><b>{p.seen}</b></div></td>
-                    <td className="num mono">{p.candidates}</td>
-                    <td className="num mono">{p.downloaded}</td>
+                    <td data-label="Seen"><div className="fbar"><span style={css(`width:${Math.max(2, Math.round((p.seen / maxSeen) * 100))}%`)} /><b>{p.seen}</b></div></td>
+                    <td className="num mono" data-label="New or changed">{p.candidates}</td>
+                    <td className="num mono" data-label="Documents saved">{p.downloaded}</td>
                   </tr>
                 ))}
               </tbody>
@@ -97,18 +99,18 @@ export default async function Route(props: PageProps<{ id: string }>) {
       <section className="card table-card" style={css("margin-bottom:16px")}>
         <div className="card-head"><div><h2>Model cost</h2><p>What each model was paid for this run, most expensive first</p></div><b className="mono costtotal">{usd(run.costUsd)}</b></div>
         <div className="table-wrap">
-            <table className="costtable">
+            <table className="costtable cards">
               <thead><tr><th>Model</th><th className="num">Calls</th><th className="num">Tokens in</th><th className="num" title="Input tokens served from the prompt cache, billed at a tenth">From cache</th><th className="num">Tokens out</th><th>Share</th><th className="num">Cost</th></tr></thead>
               <tbody>
                 {costs.map((m, ki) => (
                   <tr key={ki}>
                     <td><b style={css("font-weight:500")}>{modelLabel(m.model)}</b><div className="tiny faint mono">{m.model}</div></td>
-                    <td className="num mono">{int(m.calls)}</td>
-                    <td className="num mono">{int(m.inputTokens)}</td>
-                    <td className="num mono">{m.cachedTokens ? `${int(m.cachedTokens)} (${Math.round((m.cachedTokens / Math.max(1, m.inputTokens)) * 100)}%)` : "–"}</td>
-                    <td className="num mono">{int(m.outputTokens)}</td>
-                    <td><div className="fbar"><span style={css(`width:${Math.max(2, Math.round((m.usd / maxCost) * 100))}%`)} /><b>{run.costUsd > 0 ? `${Math.round((m.usd / run.costUsd) * 100)}%` : "–"}</b></div></td>
-                    <td className="num mono">{m.usd === 0 ? <span className="pill ok">free</span> : usd(m.usd)}</td>
+                    <td className="num mono" data-label="Calls">{int(m.calls)}</td>
+                    <td className="num mono" data-label="Tokens in">{int(m.inputTokens)}</td>
+                    <td className="num mono" data-label="From cache">{m.cachedTokens ? `${int(m.cachedTokens)} (${Math.round((m.cachedTokens / Math.max(1, m.inputTokens)) * 100)}%)` : "–"}</td>
+                    <td className="num mono" data-label="Tokens out">{int(m.outputTokens)}</td>
+                    <td data-label="Share"><div className="fbar"><span style={css(`width:${Math.max(2, Math.round((m.usd / maxCost) * 100))}%`)} /><b>{run.costUsd > 0 ? `${Math.round((m.usd / run.costUsd) * 100)}%` : "–"}</b></div></td>
+                    <td className="num mono" data-label="Cost">{m.usd === 0 ? <span className="pill ok">free</span> : usd(m.usd)}</td>
                   </tr>
                 ))}
               </tbody>

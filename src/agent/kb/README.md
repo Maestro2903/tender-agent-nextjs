@@ -9,8 +9,9 @@ certification. `UDYAM-XX-00-0000000` is intentionally a dummy identifier.
   Company page and saved in Postgres; the gates, System 1 and Ask read the saved one.
 - `catalogue.json`: products for schools, hospitals, offices, hostels and labs.
   System 1 scores every tender against the products that match it here.
-- `public/kb/models/<id>.glb` and `public/kb/images/<id>.png`: a low-poly 3D
-  model and a thumbnail per product, shown next to matching tenders.
+- `public/kb/models/<id>.glb` and `public/kb/images/<id>.png`: a 3D
+  model at the product's real size and a thumbnail, shown next to matching tenders. Built by
+  `scripts/models/build.py`; seven come from an MIT-licensed collection (`public/kb/models/LICENSE.txt`).
 
 Standards are listed only where a product-type reference was verified from an
 authoritative BIS source. A listed standard is not evidence that any real

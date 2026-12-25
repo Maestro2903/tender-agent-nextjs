@@ -2,6 +2,8 @@ import "@/styles/global.css";
 import "@/styles/frame.css";
 import "@/styles/surface.css";
 import "@/styles/records.css";
+import "@/styles/products.css";
+import "@/styles/touch.css";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Mukta } from "next/font/google";
 import { cookies } from "next/headers";
@@ -19,6 +21,8 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 export const viewport: Viewport = {
+  viewportFit: "cover", // reach under the notch and the home bar; touch.css keeps the controls clear of them
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fafafa" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
@@ -30,13 +34,16 @@ const THEME = `try{const t=localStorage.getItem("theme");if(t==="dark"||t==="lig
 // Focus rings only for people who move with the keyboard (see :focus-visible in global.css).
 const KEYS = `addEventListener("keydown",e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^(Tab|Arrow|Home$|End$|[jk]$)/.test(e.key))document.documentElement.dataset.keys=""},true);addEventListener("pointerdown",()=>{delete document.documentElement.dataset.keys},true)`;
 
+// A tablet starts with the sidebar as icons, whatever was chosen on a wider screen.
+const TABLET = `{const m=matchMedia("(min-width:768px) and (max-width:1100px)"),d=document.documentElement,o=d.dataset.side;const f=()=>{if(m.matches)d.dataset.side="collapsed";else if(o)d.dataset.side=o;else delete d.dataset.side};f();m.addEventListener("change",f)}`;
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The sidebar can fold to icons; the choice is a cookie so the server draws it right on the first paint.
   const folded = (await cookies()).get("td_side")?.value === "collapsed";
   return (
     <html lang="en-IN" className={`${sans.variable} ${mono.variable} ${hindi.variable}`} data-side={folded ? "collapsed" : undefined} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${THEME};${KEYS}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME};${KEYS};${TABLET}` }} />
       </head>
       <body>{children}</body>
     </html>
