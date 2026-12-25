@@ -14,6 +14,7 @@ import { BM25, tokenize } from "./bm25";
 import { DOC_KINDS } from "../labels";
 import clientJson from "./client.json";
 import { getKb, type ClientProfile } from "./index";
+import { readProducts } from "./products";
 
 export const DEFAULT_COMPANY = clientJson as ClientProfile;
 
@@ -22,6 +23,7 @@ export async function loadCompany(env: Env): Promise<ClientProfile> {
   const row = await db.prepare("SELECT json FROM company WHERE id = 1").first<{ json: string }>();
   const merged: ClientProfile = row ? { ...DEFAULT_COMPANY, ...(JSON.parse(row.json) as Partial<ClientProfile>) } : DEFAULT_COMPANY;
   getKb().client = merged;
+  getKb().setProducts(await readProducts(env));
   return merged;
 }
 
@@ -133,7 +135,7 @@ export async function addCompanyDoc(env: Env, file: { name: string; type: string
 export async function listCompanyDocs(env: Env): Promise<CompanyDoc[]> {
   const db = await getDb(env);
   const r = await db
-    .prepare("SELECT id, name, kind, mime, bytes, pages, scanned, created_at, created_by, json_array_length(passages::json) AS \"passageCount\" FROM company_docs ORDER BY created_at DESC")
+    .prepare("SELECT id, name, kind, mime, bytes, pages, scanned, created_at, created_by, json_array_length(passages::json) AS \"passageCount\" FROM company_docs WHERE deleted_at IS NULL ORDER BY created_at DESC")
     .all<CompanyDoc>();
   return r.results;
 }
@@ -152,7 +154,7 @@ export async function deleteCompanyDoc(env: Env, id: string): Promise<void> {
 /** The company-document passages that best match a question, as a block for the Ask agent. */
 export async function companyDocContext(env: Env, question: string, maxChars = 9000): Promise<string> {
   const db = await getDb(env);
-  const rows = (await db.prepare("SELECT name, kind, passages FROM company_docs").all<{ name: string; kind: string; passages: string }>()).results;
+  const rows = (await db.prepare("SELECT name, kind, passages FROM company_docs WHERE deleted_at IS NULL").all<{ name: string; kind: string; passages: string }>()).results;
   const all = rows.flatMap((r) => (JSON.parse(r.passages) as Passage[]).map((p) => ({ ...p, name: r.name, kind: r.kind })));
   if (!all.length) return "";
   const bm = new BM25(all.map((p) => tokenize(p.text)));

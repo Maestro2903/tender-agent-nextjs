@@ -5,7 +5,7 @@
 
 import { Database } from "./pg";
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 9;
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT COLLATE "C" PRIMARY KEY, value TEXT COLLATE "C" NOT NULL)`,
@@ -140,6 +140,50 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS agent_state (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)`,
   // tender PDFs, their read text and company documents (a free Render service has no disk that lasts)
   `CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, bytes BYTEA NOT NULL, updated_at TEXT NOT NULL)`,
+  // v5: bids, and what was done on each
+  `CREATE TABLE IF NOT EXISTS bids (
+     id TEXT COLLATE "C" PRIMARY KEY,
+     tender_id TEXT COLLATE "C" NOT NULL,
+     tender_version INTEGER NOT NULL,
+     mode TEXT COLLATE "C" NOT NULL CHECK (mode IN ('agent', 'self')),
+     status TEXT COLLATE "C" NOT NULL,
+     amount NUMERIC(14, 2) CHECK (amount > 0),
+     approved_by TEXT COLLATE "C",
+     approved_at TEXT COLLATE "C",
+     note TEXT COLLATE "C" NOT NULL DEFAULT '',
+     created_by TEXT COLLATE "C" NOT NULL,
+     created_at TEXT COLLATE "C" NOT NULL,
+     updated_at TEXT COLLATE "C" NOT NULL
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS bids_one_per_tender ON bids (tender_id) WHERE status != 'withdrawn'`,
+  `CREATE TABLE IF NOT EXISTS bid_events (
+     id BIGSERIAL PRIMARY KEY,
+     bid_id TEXT COLLATE "C" NOT NULL,
+     at TEXT COLLATE "C" NOT NULL,
+     by TEXT COLLATE "C" NOT NULL,
+     message TEXT COLLATE "C" NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS bid_events_bid ON bid_events (bid_id, id)`,
+  // v6: a question belongs to a chat; the older ones become one chat per set of tenders and person
+  `ALTER TABLE asks ADD COLUMN IF NOT EXISTS thread TEXT COLLATE "C"`,
+  `UPDATE asks SET thread = md5(tender_ids || '|' || by) WHERE thread IS NULL`,
+  `CREATE INDEX IF NOT EXISTS asks_thread ON asks (by, thread, created_at)`,
+  // v7: things people add, change and delete; a deleted row stays until someone empties it from Deleted items
+  `ALTER TABLE tenders ADD COLUMN IF NOT EXISTS deleted_at TEXT COLLATE "C"`,
+  `ALTER TABLE tenders ADD COLUMN IF NOT EXISTS edits TEXT COLLATE "C"`,
+  `ALTER TABLE asks ADD COLUMN IF NOT EXISTS deleted_at TEXT COLLATE "C"`,
+  `ALTER TABLE company_docs ADD COLUMN IF NOT EXISTS deleted_at TEXT COLLATE "C"`,
+  `ALTER TABLE bids ADD COLUMN IF NOT EXISTS outcome TEXT COLLATE "C" CHECK (outcome IN ('won', 'lost'))`,
+  `CREATE TABLE IF NOT EXISTS products (id TEXT COLLATE "C" PRIMARY KEY, json TEXT COLLATE "C" NOT NULL, deleted_at TEXT COLLATE "C", updated_at TEXT COLLATE "C" NOT NULL, updated_by TEXT COLLATE "C" NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS chat_names (thread TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL, title TEXT COLLATE "C" NOT NULL, PRIMARY KEY (thread, by))`,
+  `CREATE TABLE IF NOT EXISTS notes (id TEXT COLLATE "C" PRIMARY KEY, tender_id TEXT COLLATE "C" NOT NULL, body TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL, at TEXT COLLATE "C" NOT NULL, edited_at TEXT COLLATE "C")`,
+  `CREATE INDEX IF NOT EXISTS notes_tender ON notes (tender_id, at)`,
+  `CREATE TABLE IF NOT EXISTS tasks (id TEXT COLLATE "C" PRIMARY KEY, tender_id TEXT COLLATE "C" NOT NULL, title TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL, at TEXT COLLATE "C" NOT NULL, done_at TEXT COLLATE "C", done_by TEXT COLLATE "C")`,
+  `CREATE INDEX IF NOT EXISTS tasks_tender ON tasks (tender_id, at)`,
+  // v8: "Read the documents", one row per tender (reading.ts)
+  `CREATE TABLE IF NOT EXISTS readings (tender_id TEXT COLLATE "C" PRIMARY KEY, status TEXT COLLATE "C" NOT NULL, json TEXT COLLATE "C" NOT NULL)`,
+  // v9: inbox items someone put away for later
+  `CREATE TABLE IF NOT EXISTS snoozes (item TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL, until TEXT COLLATE "C" NOT NULL, PRIMARY KEY (item, by))`,
 ];
 
 let ready: Promise<Database> | null = null;

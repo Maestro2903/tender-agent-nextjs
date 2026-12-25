@@ -1,38 +1,44 @@
 /*
  * Tender desk. Plain CSS, one file.
- * Light: warm paper canvas, white cards, near-black ink, one electric-blue accent with a tactile button.
- * Dark: zinc. Type: Instrument Sans for titles, Geist for the interface, Geist Mono for ids and figures.
+ * Neutral greys in both themes, with one electric-blue accent; colour otherwise means a status.
+ * Type: Instrument Sans for titles, Geist for the interface, Geist Mono for ids and figures.
  */
 
 :root {
   color-scheme: light;
-  --font: "Geist", "Mukta", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display: "Instrument Sans", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font: var(--f-sans), var(--f-hindi), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: var(--font);
+  --mono: var(--f-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
-  --canvas: #f4f2ee;
-  --sidebar: #efede8;
+  --panel: #ffffff;
+
+  --tint: rgb(0 0 0 / 0.04);
+
+  --tint-2: rgb(0 0 0 / 0.065);
+
+  --canvas: #fafafa;
+  --sidebar: #fafafa;
   --surface: #ffffff;
-  --surface-2: #faf9f7;
-  --hover: #f5f3ef;
-  --press: #ebe8e2;
-  --line: #e7e4de;
-  --line-2: #d9d5ce;
-  --ink: #0c0a08;
-  --ink-2: #5d5a55;
-  --ink-3: #8b8780;
+  --surface-2: #fafafa;
+  --hover: #f7f7f7;
+  --press: #f0f0f0;
+  --line: #e8e8e8;
+  --line-2: #d9d9d9;
+  --ink: #171717;
+  --ink-2: #525252;
+  --ink-3: #737373;
   --accent: #2b46ff;
   --accent-ink: #1d34d8;
-  --accent-soft: #eef0ff;
+  --accent-soft: #eef1ff;
   --accent-line: #c9d0ff;
-  --ok: #157347;
-  --ok-soft: #e7f4ec;
-  --warn: #8e5d00;
-  --warn-soft: #fbf0d8;
-  --hot: #b7480c;
-  --hot-soft: #fcebe0;
-  --bad: #c0322b;
-  --bad-soft: #fcebe9;
+  --ok: #15803d;
+  --ok-soft: #e6f8ec;
+  --warn: #a16207;
+  --warn-soft: #fdf6d3;
+  --hot: #c2410c;
+  --hot-soft: #ffeedd;
+  --bad: #c81e1e;
+  --bad-soft: #fee8e8;
   --shadow-card: 0 1px 2px rgb(24 20 16 / 0.04), 0 0 0 1px rgb(24 20 16 / 0.02);
   --shadow-pop: 0 12px 32px -8px rgb(24 20 16 / 0.18), 0 2px 6px rgb(24 20 16 / 0.06);
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
@@ -42,34 +48,37 @@
   --r: 8px;
   --r-lg: 12px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --side: 248px;
+  --side: 240px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #09090b;
-  --sidebar: #0c0c0e;
-  --surface: #111113;
-  --surface-2: #161618;
-  --hover: #18181b;
-  --press: #1f1f23;
-  --line: #232327;
-  --line-2: #2f2f35;
+  --panel: #101010;
+  --tint: rgb(255 255 255 / 0.05);
+  --tint-2: rgb(255 255 255 / 0.09);
+  --canvas: #0a0a0a;
+  --sidebar: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #181818;
+  --hover: #1b1b1b;
+  --press: #242424;
+  --line: #262626;
+  --line-2: #363636;
   --ink: #fafafa;
-  --ink-2: #a1a1aa;
-  --ink-3: #71717a;
-  --accent: #6b7bff;
-  --accent-ink: #8f9bff;
-  --accent-soft: #181c3a;
-  --accent-line: #2e3570;
-  --ok: #4ccb8a;
-  --ok-soft: #10241a;
-  --warn: #e2b34a;
-  --warn-soft: #2a2110;
-  --hot: #f2925a;
-  --hot-soft: #2c1a10;
-  --bad: #f2736c;
-  --bad-soft: #2c1414;
+  --ink-2: #a8a8a8;
+  --ink-3: #8a8a8a;
+  --accent: #5b70ff;
+  --accent-ink: #a3b0ff;
+  --accent-soft: #171d42;
+  --accent-line: #2e3a80;
+  --ok: #86efac;
+  --ok-soft: #0a2e18;
+  --warn: #fde047;
+  --warn-soft: #332407;
+  --hot: #fdba74;
+  --hot-soft: #3b180a;
+  --bad: #fca5a5;
+  --bad-soft: #3d1111;
   --shadow-card: none;
   --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 0 0 1px var(--line);
   --dots: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1.2px);
@@ -78,29 +87,32 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #09090b;
-    --sidebar: #0c0c0e;
-    --surface: #111113;
-    --surface-2: #161618;
-    --hover: #18181b;
-    --press: #1f1f23;
-    --line: #232327;
-    --line-2: #2f2f35;
+    --panel: #101010;
+    --tint: rgb(255 255 255 / 0.05);
+    --tint-2: rgb(255 255 255 / 0.09);
+    --canvas: #0a0a0a;
+    --sidebar: #0a0a0a;
+    --surface: #141414;
+    --surface-2: #181818;
+    --hover: #1b1b1b;
+    --press: #242424;
+    --line: #262626;
+    --line-2: #363636;
     --ink: #fafafa;
-    --ink-2: #a1a1aa;
-    --ink-3: #71717a;
-    --accent: #6b7bff;
-    --accent-ink: #8f9bff;
-    --accent-soft: #181c3a;
-    --accent-line: #2e3570;
-    --ok: #4ccb8a;
-    --ok-soft: #10241a;
-    --warn: #e2b34a;
-    --warn-soft: #2a2110;
-    --hot: #f2925a;
-    --hot-soft: #2c1a10;
-    --bad: #f2736c;
-    --bad-soft: #2c1414;
+    --ink-2: #a8a8a8;
+    --ink-3: #8a8a8a;
+    --accent: #5b70ff;
+    --accent-ink: #a3b0ff;
+    --accent-soft: #171d42;
+    --accent-line: #2e3a80;
+    --ok: #86efac;
+    --ok-soft: #0a2e18;
+    --warn: #fde047;
+    --warn-soft: #332407;
+    --hot: #fdba74;
+    --hot-soft: #3b180a;
+    --bad: #fca5a5;
+    --bad-soft: #3d1111;
     --shadow-card: none;
     --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 0 0 1px var(--line);
     --dots: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1.2px);
@@ -172,10 +184,16 @@ a.link {
   }
 }
 
+/* one ring; a component that needs another place for it only moves the outline */
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-  border-radius: var(--r-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Chrome also shows the ring after a click once any key is pressed, a screenshot shortcut included. It is for
+   people who move with the keyboard, so it waits for Tab or an arrow key (script in app/layout.tsx). */
+html:not([data-keys]) :focus-visible:not(input, textarea, select) {
+  outline-color: transparent !important;
 }
 
 ::selection {
@@ -227,79 +245,6 @@ a.link {
   white-space: nowrap;
 }
 
-/* ================================================================== shell */
-
-.shell {
-  display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr);
-  min-height: 100vh;
-}
-
-.sidebar {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 12px 12px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 8px 12px;
-  min-width: 0;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--canvas);
-  flex: none;
-}
-
-.brand b {
-  display: block;
-  font: 600 14.5px/1.2 var(--display);
-  letter-spacing: -0.01em;
-}
-
-.brand small {
-  display: block;
-  font-size: 12px;
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.searchbtn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  margin: 0 0 12px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--ink-3);
-  font: 400 13px var(--font);
-}
-
-.searchbtn:hover {
-  border-color: var(--line-2);
-}
-
 kbd {
   margin-left: auto;
   padding: 1px 5px;
@@ -308,44 +253,6 @@ kbd {
   background: var(--surface-2);
   font: 500 11px var(--mono);
   color: var(--ink-3);
-}
-
-.navgroup {
-  display: grid;
-  gap: 1px;
-  margin-bottom: 12px;
-}
-
-.navgroup > span {
-  padding: 6px 10px 4px;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-.navlink {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  color: var(--ink-2);
-  font-weight: 500;
-}
-
-.navlink:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.navlink[aria-current="page"] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgb(24 20 16 / 0.05), 0 0 0 1px var(--line);
-}
-
-.navlink .badge {
-  margin-left: auto;
 }
 
 .badge {
@@ -363,51 +270,6 @@ kbd {
 .badge.hot {
   background: var(--bad);
   color: #fff;
-}
-
-.sidebar-foot {
-  margin-top: auto;
-  display: grid;
-  gap: 10px;
-}
-
-.runcard {
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  display: grid;
-  gap: 10px;
-}
-
-.runcard .row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.runcard .row .faint {
-  margin-left: auto;
-  font-size: 12px;
-}
-
-.me {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 2px 0 4px;
-}
-
-.me .name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .avatar {
@@ -501,7 +363,6 @@ kbd {
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-top: 44px; /* keyboard focus never lands under the sticky header */
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: rgb(12 10 8 / 0.16) transparent;
 }
@@ -560,10 +421,6 @@ kbd {
   .scrollbody {
     overflow: visible;
   }
-}
-
-.mobilebar {
-  display: none;
 }
 
 /* ================================================================== page head */
@@ -2116,7 +1973,7 @@ details.pop > .pop-body {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: calc(100dvh - 2 * var(--gutter) - 2px);
 }
 
 .chatbar {
@@ -2332,8 +2189,8 @@ details.pop > .pop-body {
 }
 
 .suggest-card:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .pickgrid {
@@ -2614,8 +2471,8 @@ details.pop > .pop-body {
 }
 
 .act:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .act-meta {
@@ -2686,7 +2543,6 @@ details.pop > .pop-body {
 .composer2 {
   flex: none;
   padding: 0 16px 14px;
-  background: linear-gradient(to bottom, transparent, var(--canvas) 16px);
 }
 
 .composer-box,
@@ -2784,8 +2640,8 @@ details.pop > .pop-body {
 }
 
 .sendbtn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .sendbtn .i-stop,
@@ -3331,8 +3187,8 @@ details.pop > .pop-body {
 }
 
 .pw-toggle:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .pw-toggle .pw-hide,
@@ -3364,54 +3220,6 @@ details.pop > .pop-body {
 }
 
 @media (max-width: 900px) {
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sidebar {
-    display: none;
-  }
-  .mobilebar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    display: grid;
-    background: var(--sidebar);
-    border-bottom: 1px solid var(--line);
-  }
-  .mobilebar .top {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 10px 12px 6px 16px;
-  }
-  .mobilebar .top .brand {
-    padding: 0;
-    margin-right: auto;
-  }
-  .mobilebar nav {
-    display: flex;
-    gap: 2px;
-    overflow-x: auto;
-    padding: 0 12px 8px;
-    scrollbar-width: none;
-  }
-  .mobilebar nav a {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 10px;
-    border-radius: var(--r-sm);
-    color: var(--ink-2);
-    font-weight: 500;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-  .mobilebar nav a[aria-current="page"] {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 0 0 1px var(--line);
-  }
   .main {
     padding: 18px 16px 64px;
   }
@@ -3531,14 +3339,10 @@ details.pop > .pop-body {
 }
 
 @media print {
-  .sidebar,
-  .mobilebar,
+
   .actionbar,
   .savebar {
     display: none !important;
-  }
-  .shell {
-    display: block;
   }
   body {
     background: #fff;
@@ -3573,35 +3377,8 @@ details.pop > .pop-body {
   pointer-events: none;
 }
 
-/* ================================================================== navigation and toast */
-
-.navbar-progress {
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: 2px;
-  z-index: 1000;
-  pointer-events: none;
-  background: var(--accent);
-  transform-origin: 0 50%;
-  transform: scaleX(0);
-  opacity: 0;
-}
-
-.navbar-progress.on {
-  opacity: 1;
-  transform: scaleX(0.82);
-  transition: transform 2.4s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 0.1s linear;
-}
-
-.navbar-progress.done {
-  opacity: 0;
-  transform: scaleX(1);
-  transition: transform 0.18s var(--ease), opacity 0.25s linear 0.1s;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .navbar-progress.on,
-  .navbar-progress.done,
+
   .toast2 {
     transition: none;
   }
@@ -3650,8 +3427,8 @@ details.pop > .pop-body {
 }
 
 .pagejump input:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .pdfgrid {
@@ -3662,9 +3439,9 @@ details.pop > .pop-body {
 }
 
 .pdfframe {
-  --pdf-well: #e4e1da;
+  --pdf-well: #ededed;
   position: relative;
-  height: calc(100dvh - 210px);
+  height: calc(100dvh - 228px);
   min-height: 520px;
   overflow: hidden;
   background: var(--pdf-well);
@@ -3889,7 +3666,7 @@ details.pop > .pop-body {
 .pdfrail {
   position: sticky;
   top: 16px;
-  max-height: calc(100dvh - 210px);
+  max-height: calc(100dvh - 228px);
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -3923,8 +3700,8 @@ details.pop > .pop-body {
 }
 
 .fact:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .fact .f-top {
@@ -4569,8 +4346,8 @@ html.v3d-open {
 }
 
 .sbar:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
   border-radius: 4px;
 }
 
@@ -4705,8 +4482,8 @@ a.pbtn:hover {
 }
 
 a.pbtn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .pgap {
@@ -4753,9 +4530,6 @@ a.pbtn:focus-visible {
   background: var(--surface-2);
 }
 
-.scrollbody tbody tr:hover td.rowcell {
-  background: var(--hover);
-}
 
 /* Firefox takes the thin standard scrollbar; WebKit and Chromium get one whose track starts under the
    sticky header, so the bar never runs over the column names (Plane, Baserow) */
@@ -4886,17 +4660,8 @@ a.pbtn:focus-visible {
   vertical-align: middle;
 }
 
-.scrollcard tbody tr:hover td {
-  background: color-mix(in srgb, var(--press) 70%, transparent);
-}
 
-.scrollcard tbody tr:hover td:first-child {
-  border-radius: 10px 0 0 10px;
-}
 
-.scrollcard tbody tr:hover td:last-child {
-  border-radius: 0 10px 10px 0;
-}
 
 .scrollcard .scrollbody td.rowcell,
 .scrollcard .scrollbody th.rownum-h {
@@ -4907,9 +4672,6 @@ a.pbtn:focus-visible {
   background: var(--surface);
 }
 
-.scrollcard tbody tr:hover td.rowcell {
-  background: color-mix(in srgb, var(--press) 70%, var(--surface));
-}
 
 .scrollcard .scrollbody th.rownum-h {
   background: var(--surface-2);
@@ -5165,13 +4927,7 @@ a.pbtn:active {
   background: var(--hover);
 }
 
-.ctable tbody tr:hover td:first-child {
-  border-radius: 8px 0 0 8px;
-}
 
-.ctable tbody tr:hover td:last-child {
-  border-radius: 0 8px 8px 0;
-}
 
 .ctable .strong {
   font-weight: 500;
@@ -5228,160 +4984,6 @@ a.pbtn:active {
 @media (max-width: 900px) {
   .cogrid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-
-
-/* ================================================================== collapsible sidebar */
-
-.brandrow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-bottom: 12px;
-}
-
-.brandrow .brand {
-  flex: 1;
-  padding-bottom: 0;
-}
-
-.brand-text {
-  min-width: 0;
-}
-
-.side-toggle {
-  flex: none;
-}
-
-.shell {
-  transition: grid-template-columns 0.2s var(--ease);
-}
-
-.sidebar .nl {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Folded: 64px of icons. Labels hide, badges become dots, and each icon names itself on hover. */
-html[data-side="collapsed"] {
-  --side: 64px;
-}
-
-html[data-side="collapsed"] .sidebar {
-  padding: 14px 10px 12px;
-  overflow: visible;
-  align-items: center;
-  z-index: 40; /* above the page's cards, so the hover labels are never cut off */
-}
-
-html[data-side="collapsed"] .brandrow {
-  flex-direction: column;
-  gap: 10px;
-}
-
-html[data-side="collapsed"] .brand {
-  padding: 0;
-  justify-content: center;
-}
-
-html[data-side="collapsed"] .brand-text,
-html[data-side="collapsed"] .sidebar .nl,
-html[data-side="collapsed"] .navtitle,
-html[data-side="collapsed"] .searchbtn kbd,
-html[data-side="collapsed"] .me .name,
-html[data-side="collapsed"] .runcard .row b,
-html[data-side="collapsed"] .runcard .row .faint,
-html[data-side="collapsed"] .runcard .progress {
-  display: none;
-}
-
-html[data-side="collapsed"] .side-toggle .icon {
-  transform: scaleX(-1);
-}
-
-html[data-side="collapsed"] .searchbtn,
-html[data-side="collapsed"] .navlink {
-  justify-content: center;
-  width: 40px;
-  padding: 0;
-  position: relative;
-}
-
-html[data-side="collapsed"] .navgroup {
-  justify-items: center;
-  gap: 2px;
-}
-
-html[data-side="collapsed"] .navlink .badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 0;
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  font-size: 0;
-  border: 2px solid var(--sidebar);
-  box-sizing: content-box;
-}
-
-html[data-side="collapsed"] .navlink .badge:not(.hot) {
-  background: var(--accent);
-}
-
-html[data-side="collapsed"] .sidebar-foot {
-  justify-items: center;
-}
-
-html[data-side="collapsed"] .runcard {
-  padding: 8px;
-  gap: 8px;
-  justify-items: center;
-}
-
-html[data-side="collapsed"] .runcard .row {
-  justify-content: center;
-}
-
-html[data-side="collapsed"] .runbtn {
-  width: 36px;
-  padding: 0;
-}
-
-html[data-side="collapsed"] .me {
-  flex-direction: column;
-  padding: 4px 0 0;
-}
-
-/* names on hover while folded */
-html[data-side="collapsed"] [data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: calc(100% + 12px);
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 50;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--canvas);
-  font: 500 12px var(--font);
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: var(--shadow-pop);
-}
-
-html[data-side="collapsed"] .runbtn {
-  position: relative;
-}
-
-@media (max-width: 900px) {
-  .side-toggle {
-    display: none;
   }
 }
 
@@ -5570,7 +5172,6 @@ html[data-side="collapsed"] .runbtn {
 
 .card,
 .scard,
-.runcard,
 .stat,
 .pickcard,
 .pickcard:hover,
@@ -5618,7 +5219,7 @@ select {
 }
 
 /* selected pills and tabs: a hairline ring (a border drawn inside), no blur */
-.navlink[aria-current="page"],
+
 .segmented [aria-current="page"],
 .segmented [aria-selected="true"],
 .days label:has(input:checked),
@@ -5667,11 +5268,3 @@ select {
   outline: 0;
 }
 
-/* the read-only demo login says so under its name */
-.me .name .role {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 400;
-  color: var(--ink-3);
-  line-height: 1.2;
-}

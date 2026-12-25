@@ -11,12 +11,14 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "incremental": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
     "allowJs": false,
+    "paths": { "@/*": ["./src/*"] },
     "plugins": [
       {
         "name": "next"
@@ -32,7 +34,6 @@
   ],
   "exclude": [
     "node_modules",
-    ".cloudflare",
-    ".astro"
+    ".cloudflare"
   ]
 }

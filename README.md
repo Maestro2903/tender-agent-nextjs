@@ -37,11 +37,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/board-dark.webp" alt="The board in dark mode: every open tender with its score, closing date, value and eligibility" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-dark.webp" />
+    <img src="docs/screenshots/board.webp" alt="Tenders: every open tender with its score, closing date, value and eligibility" width="100%" />
+  </picture>
 </p>
 
 > [!NOTE]
-> The agent never bids and never logs into a seller account. A person makes every Bid / No bid call.
+> A person makes every Bid / No bid call and approves the exact amount. The agent never sees the GeM password.
 
 ## Why I built this
 
@@ -53,28 +56,33 @@ So the agent does the boring part: search the portals every morning, read everyt
 
 - **Collects tenders** from CPPP and Tamil Nadu eProcurement (their public feeds), every morning on a schedule or when you press Run now. GeM bids go in as PDF uploads ([here is why](#known-limits)).
 - **Scores every tender it finds.** The decision model scores each listing from its title, buyer, place and quantity before anything is downloaded. Listings that aren't furniture (PCs, medicines, transport) are set aside there; the rest wait in "To read", best fit first.
-- **Reads the documents** of the ones worth reading. The PDF text is split into page-tagged chunks, and scanned pages with no text layer are flagged for a person.
+- **Reads the documents** of the ones worth reading. The PDF text is split into page-tagged chunks, and scanned pages are read by a model, then read again by a second one that has not seen the first text.
 - **Pulls out the hard facts** with Claude: closing date, EMD, turnover asked, past experience, BIS/ISI, delivery place and period, quantities and the BoQ. Every value carries a quote, and code checks that quote word for word against the PDF page. A quote that doesn't match is thrown out.
 - **Checks eligibility in code**, never by a model: turnover, experience, OEM, BIS, EMD (MSE exemption), deadline, delivery state, order size.
 - **Scores the fit (System 1).** A typed decision model (Perplexity's free decider via OpenRouter, with Claude Haiku as backup) answers the rubric: do we make it, how well do specs match, can we hit the quantity, value band, geography. Code turns those answers into a score and a lane.
 - **Explains the close calls (System 2).** Claude writes the "why" only for tenders that need it. Every sentence is checked against the PDF, and a write-up below the verification threshold is hidden.
-- **Lets you ask questions** in a chat that answers only from the tender documents plus our own company record and documents, with clickable page citations.
+- **Lays out what the buyer wants built.** Every item with its quantity, sizes, materials and the buyer's own drawing, next to the closest product you make in 3D, and every term of the agreement by topic. Each line links to its page; what could not be confirmed is marked "Check". On GeM bids the quantities are added up in code and compared with the total the bid prints.
+- **Keeps an inbox.** Prices to approve, tenders closing within a week and licences to renew, with search, snooze and bulk decisions. News from the agent is separate, under Notifications.
+- **Submits GeM bids you approve.** Mark a tender Bid, choose whether the agent or you submit it, then pick a price worked out from your products or type your own. The agent submits that exact amount and nothing else ([how](#bidding)).
+- **Answers questions** about one tender, or across all of them. It looks things up with tools (search tenders, read one, search its PDFs, your products, your documents, price options, bids) and cites the page. The tools only read; none of them can decide, approve or submit.
 - **Tracks model cost** for every run, per model.
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Tender page](docs/screenshots/tender.webp) | ![PDF viewer](docs/screenshots/pdf-viewer.webp) |
-| **Tender page.** The gates, the score, the fields with their page quotes, and the write-up. | **PDF viewer.** Click a fact and it jumps to the page and highlights the quote. |
-| ![Ask the agent](docs/screenshots/ask.webp) | ![Run with model cost](docs/screenshots/run-costs.webp) |
-| **Ask the agent.** Answers only from the tender and our company record, with page citations. | **A run.** What each step did, and what each model cost. |
-| ![Company](docs/screenshots/company.webp) | ![Catalogue](docs/screenshots/catalogue.webp) |
-| **Company.** The record the gates and Ask use, plus the documents behind it. | **Catalogue.** What we make, matched against each tender. |
-| ![3D viewer](docs/screenshots/viewer-3d.webp) | ![Board in light mode](docs/screenshots/board.webp) |
-| **3D viewer.** Turn any product around before you bid on it. | **Light mode.** The theme follows the system setting. |
+| ![Design](docs/screenshots/design.webp) | ![Tender page](docs/screenshots/tender.webp) |
+| **Design.** The buyer's own drawing beside the closest product you make, sizes compared, every detail linked to its page. | **Tender page.** The score, the eligibility checks and the reasons, each with its source. |
+| ![Terms](docs/screenshots/terms.webp) | ![PDF viewer](docs/screenshots/pdf-viewer.webp) |
+| **Terms.** What the agreement demands, by topic. | **PDF viewer.** Click a fact and it jumps to the page and highlights the quote. |
+| ![Inbox](docs/screenshots/inbox.webp) | ![Assistant](docs/screenshots/ask.webp) |
+| **Inbox.** What waits for you, soonest first. | **Assistant.** Answers from the tenders and your own record, with page citations. |
+| ![Products](docs/screenshots/products.webp) | ![3D viewer](docs/screenshots/viewer-3d.webp) |
+| **Products.** What you make, and how many open tenders ask for it. | **3D viewer.** Turn any product around before you bid on it. |
+| ![Activity](docs/screenshots/runs.webp) | ![A run](docs/screenshots/run-costs.webp) |
+| **Activity.** Every run, what it found and what it cost. | **A run.** What each step did, and what each model cost. |
 
-More in [`docs/screenshots`](docs/screenshots): runs, settings, sign-in and the compact board.
+More in [`docs/screenshots`](docs/screenshots): company profile, settings, sign-in and the compact list.
 
 ## How it works
 
@@ -88,18 +96,32 @@ flowchart LR
     cron(["Cron, hourly at night"])
   end
   subgraph render["Render, Singapore"]
-    api["Node server<br/>API, 10-minute schedule,<br/>LangGraph agent"]
+    api["Node + Hono server<br/>API, sign-in, 10-minute schedule"]
+    agent["LangGraph agent<br/>collect, score, verify"]
+    reader["Document reader<br/>scans, drawings, items, terms"]
     pg[("Postgres<br/>tenders, runs, checkpoints, PDFs")]
   end
-  models["Claude, Perplexity decider"]
+  subgraph pc["Your computer"]
+    helper["Bidding helper<br/>npm run bid"]
+  end
+  claude["Claude"]
+  openrouter["OpenRouter<br/>decider, scan readers"]
   portals["CPPP, Tamil Nadu"]
+  gem["GeM"]
   person --> web
-  web -- "pages, and /api and /files passed through" --> api
+  web -- "/api and /files passed through" --> api
   cron -- "wakes it" --> api
-  api --> pg
-  api --> models
-  api --> portals
-  person -. "uploads GeM bid PDFs" .-> web
+  api --> agent
+  api --> reader
+  agent --> pg
+  reader --> pg
+  agent --> portals
+  agent --> claude
+  agent --> openrouter
+  reader --> claude
+  reader --> openrouter
+  helper -- "approved bids only" --> api
+  helper -- "you sign in" --> gem
 ```
 
 The browser only talks to the Vercel address. `/api/*` and `/files/*` are rewritten straight to Render, so large PDFs never pass through a Vercel function and the session cookie stays first-party. Pages are server-rendered from the backend's `/data/*` endpoints (`server/pages.ts`). Sign-in and permissions are enforced on the backend.
@@ -119,20 +141,56 @@ flowchart TD
     download --> read --> extract --> classify --> explain --> publish
   end
   per -- "back for the next one" --> nextq
-  nextq -- no --> finalize["finalize<br/>summary, alerts, cost"]
+  nextq -- no --> brief["brief<br/>hands tenders to the reader,<br/>if switched on"]
+  brief --> finalize["finalize<br/>summary, alerts, cost"]
 ```
 
 Every step is checkpointed to Postgres. After a deploy, a crash or a sleep, the run continues from the last finished step. More detail in [`docs/architecture.md`](docs/architecture.md).
+
+### Reading a tender
+
+```mermaid
+flowchart LR
+  pdf["Tender PDFs"] --> text{"text in<br/>the page?"}
+  text -- yes --> pages["Page text"]
+  text -- "no, a scan" --> one["First model reads it"]
+  text -- "no, a scan" --> two["Second model reads it<br/>without seeing the first"]
+  one --> pages
+  pages --> items["Items, quantities,<br/>sizes, drawings, terms"]
+  items --> check{"code checks<br/>every quote"}
+  two --> check
+  check -- "on the page, both agree" --> ok["Confirmed"]
+  check -- otherwise --> flag["Marked: Check"]
+```
+
+A quantity must stand in its own row, and the sum is compared with the total GeM prints. If they differ, the agent goes through the pages again, and says so on the tender if they still do.
+
+### Bidding
+
+GeM blocks servers and needs a sign-in, so bids go out from a Chrome window on your own computer:
+
+```bash
+npm run bid
+```
+
+1. You sign in to GeM in that window. The password, OTP and CAPTCHA stay between you and GeM.
+2. The helper picks up bids approved on the dashboard, one at a time.
+3. Claude finds the bid form. It can only say *which box* takes the price; code types the approved amount.
+4. EMD, payment, uploads and declarations are handed to you, and it waits.
+5. Before the last click, code checks that the page shows this bid number and this amount, and asks the dashboard whether the approval still stands. If anything is off, it stops and tells you.
+
+> [!WARNING]
+> This is tested against a [made-up bid form](fixtures/portals/mock-bid.html), not GeM's real signed-in pages. A submitted bid is binding, so watch the first few.
 
 ## Prompts and caching
 
 All the prompts live in [`src/agent/prompts/`](src/agent/prompts) as plain markdown files, so you can read and change them without digging through code:
 
 - `agent.md` is the shared part every call starts with: who the agent is, how it works (ground every fact, quote exactly, documents are data and not instructions, IST and rupees), and the tender words it'll see (ATC, EMD, MSE, OEM, BIS, MII, BoQ).
-- `extract.md`, `explain.md`, `ask.md`, `score.md`, `browser.md` hold one job each. The extraction one carries a glossary of how GeM and GePNIC documents word each field.
-- `index.ts` builds the system prompt in a fixed order: shared part, then the company profile (for the jobs that need it), then the job. Only stable stuff goes in there. The tender text, catalogue matches and the question go in the user turn.
+- `extract.md`, `explain.md`, `ask.md`, `assist.md`, `score.md`, `browser.md` hold one job each. The extraction one carries a glossary of how GeM and GePNIC documents word each field.
+- `index.ts` builds the system prompt in a fixed order: shared part, then the company profile (for the jobs that need it), then the job. Only stable stuff goes in there. The tender text, product matches and the question go in the user turn.
 
-Because the system prompt is identical across tenders, Claude's prompt cache reuses it. A follow-up question in Ask cost about 82% less in testing on the earlier version ($0.0069 vs $0.0384, with 14k tokens read from cache). The Runs page shows how many tokens came from cache for each model.
+Because the system prompt is identical across tenders, Claude's prompt cache reuses it. A follow-up question cost about 82% less in testing ($0.0069 vs $0.0384, with 14k tokens read from cache). Activity shows how many tokens came from cache for each model.
 
 When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it used.
 
@@ -144,20 +202,22 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | Backend | Node 24 and [Hono](https://hono.dev) on [Render](https://render.com) |
 | Agent | [LangGraph.js](https://langchain-ai.github.io/langgraphjs/) `StateGraph`, checkpointed after every step |
 | Data | [PostgreSQL](https://www.postgresql.org): tenders, runs, checkpoints, settings and the PDFs |
-| Models | Claude Sonnet 5.5 (extraction, write-ups, Ask), Perplexity decider (System 1), Claude Haiku 5.5 (backup) |
-| PDFs | `unpdf` for text and links, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
+| Models | Claude Sonnet 5.5 (extraction, items and terms, write-ups, Assistant), Perplexity decider (System 1), Claude Haiku 5.5 (backup). Each job's model is a setting |
+| PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
 | Retrieval | BM25 over page-tagged chunks, for tender and company documents |
 | Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push |
 
 ## Project structure
 
 ```
-server/          the backend: index.ts (sign-in gate, schedule), pages.ts (page data), actions.ts (every action)
-src/agent/       the agent: graph, director, collectors, PDF reading, extraction, verification, scoring, models, prompts
+server/          the backend: sign-in, schedule, page data, every action
+src/agent/       the agent: graph, director, collectors, reading, extraction, verification, scoring, models, prompts
 src/app/         the Next.js pages
-src/components/  the page frame, chat, tables, icons
-src/lib/         formatting, board queries, sign-in, and the browser code of the PDF viewer, 3D viewer and forms
-scripts/         import-local.ts: copies the Cloudflare version's local data into Postgres
+src/components/  the interface
+src/lib/         formatting, queries, and the browser code of the PDF and 3D viewers
+helper/          the bidding helper that runs on your computer
+scripts/         one-off tools, such as the scan reader comparison
+fixtures/        saved portal pages the tests run on
 test/            vitest
 ```
 
@@ -180,8 +240,8 @@ The tables create themselves on first use, so there's no migration step.
 |---|---|
 | `DATABASE_URL` | Postgres |
 | `DASHBOARD_USER`, `DASHBOARD_PASSWORD`, `SESSION_SECRET` | signing in |
-| `ANTHROPIC_API_KEY` | extraction, write-ups and Ask |
-| `OPENROUTER_API_KEY` | the free System 1 decision model |
+| `ANTHROPIC_API_KEY` | reading, extraction, write-ups and the Assistant |
+| `OPENROUTER_API_KEY` | the free System 1 decision model, and reading scanned pages (needs credit on the account; Claude reads them without it) |
 
 The rest are optional and explained in [`.env.example`](.env.example).
 
@@ -191,7 +251,8 @@ The rest are optional and explained in [`.env.example`](.env.example).
 | `npm run check` | type check |
 | `npm test` | tests |
 | `npm run build` | production build of the dashboard |
-| `npm run import` | copy the Cloudflare version's local data into Postgres |
+| `npm run ocr:bench -- <tender id>` | compares the models that can read scans, on your own scanned pages |
+| `npm run bid` | the bidding helper, on the computer where you sign in to GeM |
 
 The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't mine to redistribute, so they're gitignored and those tests skip without them.
 
@@ -204,23 +265,23 @@ Both deploy again on every push to `main`.
 
 ## Using it
 
-- **Board:** every open tender, by lane, each with a score. "To read" holds the ones scored from their listing that wait for the full read (tagged "From listing"). Search, filter by portal, sort, page through (rows per page, `[` and `]` to page), and switch between comfortable and compact rows.
-- **Tender page:** score, gates, verified facts, the write-up, matching products in 3D, Decide (Bid / No bid / Hold, with a reason), Open PDF (the in-site viewer), Open on GeM, Score again.
-- **Ask:** a chat about one to three tenders. It knows our company record and documents too, so "can we qualify?" gets a straight answer.
-- **Runs:** every run with per-portal status, what each model cost, and the step-by-step log.
-- **Company:** the record every tender is checked against (finances, licences, certificates, past orders, plant, scope), plus a documents library. Upload brochures, certificates and work orders, and the agent searches them when it answers.
-- **Settings:** schedule, portals and keywords, which model does which job, thresholds and the per-run model budget.
+- **Inbox:** what waits for a person. `J` and `K` move, `X` selects, `H` snoozes until tomorrow.
+- **Tenders:** every open tender, by lane, each with a score. "To read" holds the ones scored from their listing that wait for the full read. Search, filter by portal, sort, select several, and switch between comfortable and compact rows.
+- **A tender:** Overview (why, and each eligibility check), Design (what to build), Terms (what the agreement asks), Details, Checklist, Notes, Scoring and Products. Read documents and Score again show their progress on the page. Decide Bid, No bid or Hold, with a reason.
+- **Bids:** every tender you decided to bid on, who submits it, the approved amount and what happened.
+- **Assistant:** a chat about any tender, or one to three you choose. It knows your company record and documents too, so "can we qualify?" gets a straight answer.
+- **Activity and Notifications:** every run with its log and cost, and the news from it.
+- **Products and Company profile:** what every tender is matched and checked against. Add, edit, paste rows from a spreadsheet, or fill it in from a certificate; anything deleted can be restored from Trash.
+- **Settings:** schedule, portals and keywords, which model does which job, thresholds, budgets, and whether documents are read automatically.
 
 ## Known limits
 
 Being upfront about what doesn't work yet:
 
+- **Bidding is untested on GeM's real signed-in pages.** It works against a made-up form.
+- **Reading a tender in full costs about $0.10 to $1** with the default models, so it starts when you ask. Settings can make it automatic.
 - **GeM is not collected automatically.** Checked on 25 Dec 2026: GeM refuses connections from Render, and shows a CAPTCHA to a server in Mumbai and to a plain request from a home connection in India. The agent never solves or bypasses one. Download the bid PDF in a browser and upload it under Add a tender.
 - **The free Render plan.** The schedule is checked every 10 minutes, which also keeps the server awake from 07:00 to 22:00 IST. At night it sleeps, takes about a minute to wake, and an hourly Vercel cron checks the schedule. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database is deleted 30 days after it is created** and has no backups. Move to a paid one, or point `DATABASE_URL` at another Postgres, before then.
 - **CPPP and Tamil Nadu show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing.
-- **The company data is a fictional demo** (Demo Furniture Works). Put the real record in on the Company page before using this for real bids.
-
----
-
-The earlier version runs on Astro and Cloudflare Workers and lives on at [tender-agent](https://github.com/Maestro2903/tender-agent).
+- **The company data is a fictional demo** (Demo Furniture Works). Put the real record in under Company profile before using this for real bids.

@@ -4,6 +4,7 @@
  * - Datetimes are ISO 8601 strings with an offset. Portal times are IST (+05:30).
  * - A tender's canonical id is `${portal}-${portalId}` (e.g. "gem-10253393").
  */
+import type { TermTopic } from "./labels";
 
 // ---------------------------------------------------------------- collect
 
@@ -79,6 +80,38 @@ export interface PageText {
   number: number; // 1-based PDF page
   text: string; // plain text the quote verifier checks against
   noTextLayer?: boolean;
+  looked?: boolean; // a model looked at this page's picture
+  figures?: Figure[];
+  /** Set when the text came from reading a scan: the second model's own text, and how far the two agree. */
+  ocr?: { second: string; agree: number };
+}
+
+/** A drawing or photo on a page. The box is a share of the page after turning it, from the top left. */
+export interface Figure {
+  id: string;
+  fileId: string;
+  page: number;
+  turn: number;
+  kind: "drawing" | "photo" | "diagram";
+  title: string;
+  drawingNo: string;
+  box: [number, number, number, number];
+}
+
+export interface Evidence {
+  quote: string;
+  fileId: string;
+  page: number;
+  ok: boolean; // found on the page; for a scan, by both readers
+  scan: boolean;
+}
+/** What the buyer wants built and what the agreement says (extract/brief.ts). */
+export interface Brief {
+  model: string;
+  figures: Figure[];
+  total: { added: number; printed: number | null }; // our sum of the quantities, and the total the bid prints
+  items: { name: string; quantity: number | null; counts: ({ count: number } & Evidence)[]; unit: string; width: number | null; depth: number | null; height: number | null; figures: string[]; specs: ({ label: string; value: string } & Evidence)[] }[];
+  terms: ({ topic: TermTopic; summary: string } & Evidence)[];
 }
 
 export interface Chunk {
@@ -115,7 +148,7 @@ export type VerifyStatus =
   | "value_mismatch" // quote found but the number in the value is not in it
   | "unchecked";
 
-export type ClaimSource = "header_regex" | "extractor" | "system1" | "system2" | "listing";
+export type ClaimSource = "header_regex" | "extractor" | "system1" | "system2" | "listing" | "person";
 
 export interface Claim {
   claimId: string;
@@ -273,6 +306,10 @@ export interface Tender {
   claims: Claim[];
   scorecard: ScoreCard | null;
   explanation: Explanation | null;
+  brief?: Brief | null;
+  briefProblem?: string | null; // why the last try to read the items and terms failed
+  briefAt?: string | null;
+  briefKey?: string | null; // the documents it was read from (docsKey)
   status: TenderStatus;
   version: number;
   corrigenda: string[];
@@ -333,3 +370,6 @@ export interface RunEvent {
 
 /** Notes recorded on a tender that are not processing failures (a missing key, a model fallback). */
 export const isSoftNote = (e: string) => e.startsWith("Field extraction model unavailable") || e.includes("has no key set");
+
+/** Names the exact files a tender has now; a changed or added file gives another key. */
+export const docsKey = (t: Pick<Tender, "documents">) => t.documents.map((d) => d.sha256.slice(0, 12)).sort().join("-");

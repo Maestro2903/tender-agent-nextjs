@@ -10,10 +10,11 @@ export interface BoardQuery {
   portal: string;
   sort: "score" | "deadline" | "newest";
   page?: number; // 1-based
+  within?: number; // closes within this many days
   size?: number; // rows per page, one of PAGE_SIZES
 }
 
-const OPEN = "duplicate_of IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)";
+const OPEN = "duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)";
 
 export async function laneCounts(env: Env): Promise<Record<string, number>> {
   const db = await getDb(env);
@@ -51,6 +52,10 @@ export async function boardItems(env: Env, q: BoardQuery): Promise<{ items: Boar
     args.push(`%${q.q.trim().toLowerCase()}%`);
     const i = args.length;
     where.push(`(lower(title) LIKE ?${i} OR lower(buyer_org) LIKE ?${i} OR lower(ref_no) LIKE ?${i} OR lower(location) LIKE ?${i})`);
+  }
+  if (q.within !== undefined) {
+    args.push(new Date(Date.now() + q.within * 86_400_000).toISOString());
+    where.push(`bid_end_at <= ?${args.length}`);
   }
   const order =
     q.sort === "deadline" ? "bid_end_at IS NULL, bid_end_at ASC" : q.sort === "newest" ? "created_at DESC" : "score IS NULL, score DESC, bid_end_at ASC";

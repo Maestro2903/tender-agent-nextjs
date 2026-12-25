@@ -86,11 +86,3 @@ export function loginName(env: Env, role: Role, typed: string): string {
 }
 
 export const passwordConfigured = (env: Env) => !!secret(env, "DASHBOARD_PASSWORD");
-
-export const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("") || "?";

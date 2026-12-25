@@ -157,3 +157,13 @@ describe("GePNIC public feed", () => {
     }
   }, 20_000);
 });
+
+describe("GeM item category", () => {
+  const items = (text: string) => gemHeaderFields([{ page: 1, text } as never]).item_category;
+  it("stops at the next row, whatever that row is", () => {
+    expect(items("वस्तु श्रेणी /Item Category Steel Almirah / Cabinets (V4) (Q2)\nएमएसई को छूट /MSE Relaxation for Years of Experience and Turnover No\n")).toBe("Steel Almirah / Cabinets (V4) (Q2)");
+  });
+  it("keeps a list that wraps over lines", () => {
+    expect(items("वस्तु श्रेणी /Item Category Metal Beds (V3) (Q2) , Steel\nAlmirah (V4) (Q2)\nकुल मात्रा /Total Quantity 12\n")).toBe("Metal Beds (V3) (Q2) , Steel Almirah (V4) (Q2)");
+  });
+});

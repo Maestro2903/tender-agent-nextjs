@@ -1,5 +1,5 @@
 "use client";
-import { css } from "../web/page";
+import { css } from "@/web/page";
 
 export default function ErrorPage() {
   return (

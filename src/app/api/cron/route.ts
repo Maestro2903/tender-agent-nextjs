@@ -1,5 +1,5 @@
 /** Vercel calls this on a schedule (vercel.json). It wakes the backend and asks it to check the run time and reminders. */
-import { BACKEND_URL } from "../../../web/backend";
+import { BACKEND_URL } from "@/web/backend";
 
 export const maxDuration = 120;
 

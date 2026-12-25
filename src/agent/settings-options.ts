@@ -27,6 +27,9 @@ export interface ModelChoice {
   jevVia: "openrouter" | "typesafe";
   scorerLlm: string; // calibrated-LLM System 1 fallback
   fallback: string; // used for any job whose provider has no key set 
+  brief: string; // lists the items and terms
+  ocr: string; // reads scanned pages
+  ocrCheck: string; // reads them again on its own; from another company, so the two do not share mistakes
 }
 
 export interface Thresholds {
@@ -61,6 +64,8 @@ export interface Settings {
   read: ReadConfig;
   rubricVersion: string;
   budgetUsdPerRun: number;
+  autoRead: boolean; // read items and terms without being asked: after a run, and when a tender is opened
+  budgetUsdPerRead: number; // for "Read the documents" on one tender
   maxTendersPerRun: number;
   notifyWebhook: string; // optional: Slack-style incoming webhook for alerts and reminders
 }
@@ -108,6 +113,9 @@ export const DEFAULT_SETTINGS: Settings = {
     jevVia: "openrouter",
     scorerLlm: "anthropic/claude-haiku-5-5",
     fallback: "anthropic/claude-haiku-5-5",
+    brief: "anthropic/claude-sonnet-5-5",
+    ocr: "openrouter/google/gemini-3.8-flash",
+    ocrCheck: "openrouter/openai/gpt-5.6-luna",
   },
   thresholds: {
     version: "t-2026-12-19",
@@ -123,6 +131,8 @@ export const DEFAULT_SETTINGS: Settings = {
   read: { chunkChars: 20_000, chunkCharsDevanagari: 10_000, wholeDocBudgetChars: 120_000 },
   rubricVersion: "r-2026-12-04",
   budgetUsdPerRun: 5,
+  autoRead: false,
+  budgetUsdPerRead: 2,
   maxTendersPerRun: 60,
   notifyWebhook: "",
 };
@@ -135,12 +145,18 @@ export const DECISION_MODELS: { id: string; label: string }[] = [
 
 /** Models offered in Settings, with list prices in USD per million tokens (input / output). */
 export const MODEL_OPTIONS: { id: string; label: string; roles: string[]; inPerM: number; outPerM: number }[] = [
-  { id: "anthropic/claude-opus-5-5", label: "Claude Opus 5.5", roles: ["extract", "system2", "chat"], inPerM: 4, outPerM: 20 },
-  { id: "anthropic/claude-sonnet-5-5", label: "Claude Sonnet 5.5", roles: ["extract", "system2", "chat", "browser", "scorer"], inPerM: 2, outPerM: 10 },
-  { id: "anthropic/claude-haiku-5-5", label: "Claude Haiku 5.5", roles: ["extract", "system2", "chat", "browser", "scorer", "fallback"], inPerM: 0.1, outPerM: 0.5 },
+  { id: "anthropic/claude-opus-5-5", label: "Claude Opus 5.5", roles: ["brief", "extract", "system2", "chat"], inPerM: 4, outPerM: 20 },
+  { id: "anthropic/claude-sonnet-5-5", label: "Claude Sonnet 5.5", roles: ["brief", "ocr", "extract", "system2", "chat", "browser", "scorer"], inPerM: 2, outPerM: 10 },
+  { id: "anthropic/claude-haiku-5-5", label: "Claude Haiku 5.5", roles: ["brief", "ocr", "extract", "system2", "chat", "browser", "scorer", "fallback"], inPerM: 0.1, outPerM: 0.5 },
   { id: "gemini/gemini-3.8-flash", label: "Gemini 3.8 Flash", roles: ["browser", "extract", "chat", "scorer", "fallback"], inPerM: 0.75, outPerM: 3.75 },
   { id: "gemini/gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", roles: ["browser", "scorer"], inPerM: 0.1, outPerM: 0.4 },
   { id: "openrouter/moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro (OpenRouter)", roles: ["browser", "system2", "chat"], inPerM: 3, outPerM: 15 },
+  { id: "openrouter/google/gemini-3.8-flash", label: "Gemini 3.8 Flash (OpenRouter)", roles: ["brief", "ocr"], inPerM: 0.825, outPerM: 4.125 },
+  { id: "openrouter/google/gemini-4-hydrogen", label: "Gemini 4 Hydrogen (OpenRouter)", roles: ["brief", "ocr"], inPerM: 1.5, outPerM: 7.5 },
+  { id: "openrouter/google/gemini-4-neon", label: "Gemini 4 Neon (OpenRouter)", roles: ["brief", "ocr"], inPerM: 3, outPerM: 15 },
+  { id: "openrouter/openai/gpt-5.6-luna", label: "GPT-5.6 Luna (OpenRouter)", roles: ["brief", "ocr"], inPerM: 0.2, outPerM: 1.2 },
+  { id: "openrouter/anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6 (OpenRouter)", roles: ["ocr"], inPerM: 2, outPerM: 10 },
+  { id: "openrouter/anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5 (OpenRouter)", roles: ["ocr"], inPerM: 0.1, outPerM: 0.5 },
 ];
 
 export function priceFor(model: string): { inPerM: number; outPerM: number } {

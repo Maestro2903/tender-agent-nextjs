@@ -75,7 +75,8 @@ export class TenderAgent {
   /** Continue a run that a restart interrupted. */
   async resume(): Promise<void> {
     const cur = await this.current();
-    if (!cur || this.working) return;
+    if (!cur) return this.startWaiting();
+    if (this.working) return;
     await new Ledger(this.env).event(cur.runId, "run", "The server restarted; the run continues from its last finished step", { level: "warning" });
     this.wake(100);
   }
@@ -96,7 +97,10 @@ export class TenderAgent {
 
   private async begin(trigger: RunTrigger, slot: string | null, baseUrl: string, only?: string[]): Promise<{ runId: string; started: boolean }> {
     const cur = await this.current();
-    if (cur) return { runId: cur.runId, started: false };
+    if (cur) {
+      if (only?.length && !only.every((id) => cur.only?.includes(id))) await this.setWaiting([...(await this.waiting()), ...only]);
+      return { runId: cur.runId, started: false };
+    }
     const ledger = new Ledger(this.env);
     if (slot && (await ledger.slotTaken(slot))) {
       return { runId: "", started: false };
@@ -108,6 +112,28 @@ export class TenderAgent {
     await this.setCurrent({ runId, startedAt: Date.now(), failures: 0, baseUrl, only });
     this.wake(100);
     return { runId, started: true };
+  }
+
+  /** Tenders someone asked to score while a run was going; they get their own run right after it. */
+  async waiting(): Promise<string[]> {
+    const row = await (await getDb(this.env)).prepare("SELECT value FROM meta WHERE key = 'waiting_tenders'").first<{ value: string }>();
+    return row ? (JSON.parse(row.value) as string[]) : [];
+  }
+  private async setWaiting(ids: string[]): Promise<void> {
+    await (await getDb(this.env)).prepare("INSERT INTO meta (key, value) VALUES ('waiting_tenders', ?1) ON CONFLICT (key) DO UPDATE SET value = ?1").bind(JSON.stringify([...new Set(ids)])).run();
+  }
+  private async startWaiting(baseUrl = ""): Promise<void> {
+    const ids = await this.waiting();
+    if (!ids.length) return;
+    await this.setWaiting([]);
+    await this.startRun("manual", null, baseUrl, ids);
+  }
+
+  /** Is this tender being scored by a run that was started for it, or waiting for one? */
+  async scoring(tenderId: string): Promise<{ state: "running" | "queued"; runId: string } | null> {
+    const cur = await this.current();
+    if (cur?.only?.includes(tenderId)) return { state: "running", runId: cur.runId };
+    return cur && (await this.waiting()).includes(tenderId) ? { state: "queued", runId: cur.runId } : null;
   }
 
   async status(): Promise<{ runId: string | null; run: RunSummary | null }> {
@@ -138,13 +164,13 @@ export class TenderAgent {
         r.stage = "cancelled";
       });
       await ledger.event(cur.runId, "run", "Run stopped by a person", { level: "warning" });
-      await this.finish(cur.runId);
+      await this.finish(cur.runId, cur.baseUrl);
       return;
     }
     try {
       const finished = await this.advance(cur);
       if (finished) {
-        await this.finish(cur.runId);
+        await this.finish(cur.runId, cur.baseUrl);
         return;
       }
       const latest = (await this.current()) ?? cur; // a cancel may have arrived while steps ran
@@ -163,7 +189,7 @@ export class TenderAgent {
           r.alerts.push(`Run failed: ${msg.slice(0, 200)}`);
         });
         await notify(this.env, settings, { key: `failed:${cur.runId}`, kind: "alert", title: "The tender run failed", body: msg.slice(0, 300) }, cur.baseUrl);
-        await this.finish(cur.runId);
+        await this.finish(cur.runId, cur.baseUrl);
         return;
       }
       const latest = (await this.current()) ?? cur;
@@ -235,7 +261,7 @@ export class TenderAgent {
     }
   }
 
-  private async finish(runId: string): Promise<void> {
+  private async finish(runId: string, baseUrl?: string): Promise<void> {
     await (await getDb(this.env)).prepare("DELETE FROM agent_state WHERE id = 1").run();
     if (this.awake) clearInterval(this.awake);
     this.awake = null;
@@ -244,5 +270,6 @@ export class TenderAgent {
     } catch {
       // keeping extra checkpoints is harmless
     }
+    await this.startWaiting(baseUrl);
   }
 }

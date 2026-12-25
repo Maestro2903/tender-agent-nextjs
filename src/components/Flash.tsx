@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { toast, type Tone } from "../lib/toast";
+import { toast, type Tone } from "@/lib/toast";
 
 /** A toast after a form posts back (?saved=1, say). The flag leaves the address, so a reload does not repeat it. */
 export function Flash({ title, text, tone = "ok" }: { title: string; text?: string; tone?: Tone }) {

@@ -9,6 +9,7 @@
  */
 import { TRIAGE_RULES } from "./score/triage";
 import { getDb } from "./db";
+import { applyEdits, type Edits } from "./edits";
 import { files, type StoredFile } from "./files";
 import type { DocumentFile, Listing, ReadResult, Tender } from "./types";
 import { emptyFields } from "./types";
@@ -61,6 +62,8 @@ export interface TenderRow {
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
+  edits: string | null;
   data: string;
 }
 
@@ -93,8 +96,24 @@ export class TenderStore {
     return db.prepare("SELECT * FROM tenders WHERE tender_id = ?1").bind(tenderId).first<TenderRow>();
   }
 
+  async edits(tenderId: string): Promise<Edits | null> {
+    const row = await (await this.db()).prepare("SELECT edits FROM tenders WHERE tender_id = ?1").bind(tenderId).first<{ edits: string | null }>();
+    return row?.edits ? (JSON.parse(row.edits) as Edits) : null;
+  }
+
+  async saveEdits(tenderId: string, edits: Edits): Promise<void> {
+    await (await this.db()).prepare("UPDATE tenders SET edits = ?2 WHERE tender_id = ?1").bind(tenderId, Object.keys(edits).length ? JSON.stringify(edits) : null).run();
+  }
+
   async save(t: Tender): Promise<void> {
     const db = await this.db();
+    applyEdits(t, await this.edits(t.tenderId)); // what a person corrected wins over what was just read
+    // A run may hold a copy from before the documents were read: the newer reading stays.
+    const kept = await db.prepare("SELECT data::json->>'briefAt' AS at FROM tenders WHERE tender_id = ?1").bind(t.tenderId).first<{ at: string | null }>();
+    if (kept?.at && kept.at > (t.briefAt ?? "")) {
+      const newer = await this.get(t.tenderId);
+      if (newer) Object.assign(t, { brief: newer.brief, briefAt: newer.briefAt, briefKey: newer.briefKey, briefProblem: null });
+    }
     const now = nowIso();
     const s = t.scorecard;
     const bidEnd = t.fields.bidEndAt ?? t.listing.bidEndAt;
@@ -136,7 +155,7 @@ export class TenderStore {
     if (!l.bidEndAt || !l.buyerOrg) return null;
     const end = new Date(l.bidEndAt).getTime();
     const rows = await db
-      .prepare("SELECT tender_id, title, bid_end_at FROM tenders WHERE buyer_org = ?1 AND portal != ?2 AND duplicate_of IS NULL")
+      .prepare("SELECT tender_id, title, bid_end_at FROM tenders WHERE buyer_org = ?1 AND portal != ?2 AND duplicate_of IS NULL AND deleted_at IS NULL")
       .bind(l.buyerOrg, l.portal)
       .all<{ tender_id: string; title: string; bid_end_at: string | null }>();
     const words = titleWords(l.title);
@@ -230,7 +249,7 @@ export class TenderStore {
     const now = new Date().toISOString();
     const rows = await db
       .prepare(
-        `SELECT tender_id, data FROM tenders WHERE duplicate_of IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)
+        `SELECT tender_id, data FROM tenders WHERE duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)
          AND (decision IS NULL OR escalate = 1 OR status IN ('new', 'updated') OR data LIKE '%"stage":"listing"%')
          ORDER BY bid_end_at LIMIT 400`,
       )

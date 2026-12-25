@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { css } from "../web/page";
+import { css } from "@/web/page";
 
 /** Shown while a page loads; it explains itself only when the free server has to wake up first. */
 export function Waking() {

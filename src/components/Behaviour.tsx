@@ -3,7 +3,6 @@ import { useEffect } from "react";
 
 // Loaded in the browser only, and only by the page that needs it (PDF.js cannot even load on the server).
 const BEHAVIOURS = {
-  company: () => import("../lib/company-form").then((m) => m.initCompanyForm),
   settings: () => import("../lib/settings-form").then((m) => m.initSettingsForm),
   pdf: () => import("../lib/pdf-viewer").then((m) => m.initPdfViewer),
   runLog: () => import("../lib/run-log").then((m) => m.initRunLog),

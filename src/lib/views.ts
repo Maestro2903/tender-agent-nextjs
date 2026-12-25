@@ -1,5 +1,9 @@
 /** The JSON each page gets from the backend (server/pages.ts). Types only. */
-import type { ClientProfile } from "../agent/kb";
+import type { Reading } from "@/agent/reading";
+import type { Pricing } from "../agent/bids/pricing";
+import type { Bid, BidEvent } from "../agent/bids/store";
+import type { Edits } from "../agent/edits";
+import type { ClientProfile, Product } from "../agent/kb";
 import type { CompanyDoc } from "../agent/kb/company";
 import type { Settings } from "../agent/settings-options";
 import type { SpaceResult } from "../agent/space";
@@ -8,17 +12,32 @@ import type { RunEvent, RunSummary, Tender } from "../agent/types";
 import type { Role } from "./auth";
 import type { LaneId } from "./lanes";
 
+/** What the agent is doing for one tender right now. */
+export interface Activity {
+  read: Reading | null;
+  score: { state: "running" | "queued"; runId: string } | null;
+  auto: boolean; // reading starts by itself when the tender is opened
+}
 export interface Shell {
   user: string;
   role: Role;
   run: RunSummary | null;
   lastRun: RunSummary | null;
+  nextRun: string | null;
   waiting: number;
   unread: number;
+  inbox: number; // things waiting for a person
+  bids: number; // waiting for a person
   lastNote: number;
 }
-export interface ShellView {
-  shell: Shell;
+/** A tender in a picker. */
+export interface TenderOption {
+  tender_id: string;
+  title: string;
+  ref_no: string;
+  buyer_org: string;
+  score: number | null;
+  bid_end_at: string | null;
 }
 export interface BoardItem {
   tender: Tender;
@@ -26,7 +45,8 @@ export interface BoardItem {
   humanBy: string | null;
   reviewedAt: string | null;
 }
-export interface BoardView extends ShellView {
+export interface BoardView {
+  viewer: boolean;
   lane: LaneId;
   counts: Record<string, number>;
   portals: string[];
@@ -40,42 +60,105 @@ export interface BoardView extends ShellView {
   decidedBid: number;
   urgent: number;
 }
-export interface RunsView extends ShellView {
+export interface RunsView {
   runs: RunSummary[];
   totals: { n: number; usd: number };
 }
-export interface RunView extends ShellView {
+export interface RunView {
   run: RunSummary;
   events: RunEvent[];
 }
-export interface TenderView extends ShellView {
+export interface TenderView {
   row: Omit<TenderRow, "data">;
   tender: Tender;
   changes: { version: number; at: string; summary: string }[];
   decisions: { decision: string; reason: string; by: string; at: string }[];
-  others: { tender_id: string; title: string; score: number | null }[];
+  others: TenderOption[];
+  me: string;
+  edits: Edits;
+  notes: { id: string; body: string; by: string; at: string; edited_at: string | null }[];
+  tasks: { id: string; title: string; by: string; at: string; done_at: string | null; done_by: string | null }[];
+  products: Product[]; // ours that fit, or the closest by wording when nothing is scored
+  matched: boolean;
+  activity: Activity;
+  fits: (Product | null)[]; // our closest product for each item of the brief
+  bid: { bid: Bid; events: BidEvent[] } | null;
+  viewer: boolean;
+  pricing: Pricing | null; // only once the tender is marked Bid
 }
-export interface DocView extends ShellView {
+export interface DocView {
   tender: Tender;
 }
-export interface CompareView extends ShellView {
+export interface CompareView {
   a: Tender | null;
   b: Tender | null;
 }
-export interface AskView extends ShellView {
+export interface AskView {
   tenders: Tender[];
+  thread: string;
+  fresh: string; // an unused id for the next new chat
+  chats: { thread: string; title: string; at: string }[]; // this person's, newest first
+  about: { tender_id: string; title: string; ref_no: string; score: number | null; bid_end_at: string | null; human_decision: string | null }[]; // tenders the chat names
   history: { id: string; question: string; answer: SpaceResult; by: string; created_at: string }[];
-  pick: { tender_id: string; title: string; score: number | null; bid_end_at: string | null; portal: string }[];
+  pick: TenderOption[];
 }
-export interface NotificationsView extends ShellView {
+export interface ProductTender {
+  tender_id: string;
+  title: string;
+  ref_no: string;
+  score: number | null;
+  decision: string | null;
+  bid_end_at: string | null;
+}
+export interface ProductsView {
+  products: Product[];
+  tenders: Record<string, number>; // open tenders matched to each
+  viewer: boolean;
+}
+export interface ProductView {
+  product: Product;
+  standards: { name: string; held: boolean; validTill: string | null }[];
+  tenders: ProductTender[];
+  viewer: boolean;
+}
+export interface TrashView {
+  items: { kind: "tender" | "product" | "document" | "chat"; id: string; title: string; note: string; at: string }[];
+  viewer: boolean;
+}
+export interface InboxItem {
+  kind: "fix" | "bid" | "decide" | "renew";
+  id: string;
+  title: string;
+  note: string;
+  due: string | null;
+  href: string;
+  ref?: string;
+  score?: number | null;
+  buyer?: string;
+  ref_id?: string; // the tender, when it can be decided from here
+  snoozed?: string; // when it comes back
+}
+export interface InboxView {
+  viewer: boolean;
+  items: InboxItem[];
+}
+export interface NotificationsView {
+  viewer: boolean;
   notes: { id: number; kind: string; title: string; body: string; tender_id: string | null; created_at: string; read_at: string | null }[];
 }
-export interface SettingsView extends ShellView {
+export interface SettingsView {
   settings: Settings;
   keys: Record<string, boolean>;
 }
-export interface CompanyView extends ShellView {
+export interface CompanyView {
+  viewer: boolean;
   company: ClientProfile;
   updated: { at: string; by: string } | null;
   docs: CompanyDoc[];
+}
+export interface BidsView {
+  viewer: boolean;
+  bids: (Bid & { title: string; ref_no: string; portal: string; bid_end_at: string | null; version: number })[];
+  /** Marked Bid, but nobody has chosen who submits it. */
+  undecided: { tender_id: string; title: string; ref_no: string; bid_end_at: string | null }[];
 }

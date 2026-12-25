@@ -86,8 +86,9 @@ const PATTERNS: Record<string, RegExp> = {
   estimated_value: /Estimated\s+Bid\s+Value\s+([0-9][0-9,]*)/i,
 };
 
+// Item names are English and every row label starts in Hindi, so the first Hindi letter is the next row.
 const ITEM_CATEGORY_RE =
-  /Item\s+Category\s*\n?([\s\S]*?)(?=\n[^\n]*(?:GeMARPTS|Minimum\s+Average\s+Annual|Total\s+Quantity|EMD\s+Detail|BOQ\s+Title|पछले|ववरण\/Bid))/i;
+  /Item\s+Category\s*\n?([^\u0900-\u097F]*?)(?=\s*[\u0900-\u097F]|\n[^\n]*(?:GeMARPTS|Minimum\s+Average\s+Annual|Total\s+Quantity|EMD\s+Detail|BOQ\s+Title))/i;
 
 /**
  * Deterministic English header fields of a GeM bid PDF. Each field `name` comes with `name__page`

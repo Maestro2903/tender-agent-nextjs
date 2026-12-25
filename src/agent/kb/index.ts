@@ -105,14 +105,23 @@ function forms(t: string): string[] {
 }
 
 export class KnowledgeBase {
-  readonly products: Product[];
+  products: Product[] = [];
   client: ClientProfile; // replaced by loadCompany() with the record people edit in the app
-  private bm25: BM25;
-  private docForms: Set<string>[];
+  private bm25!: BM25;
+  private docForms!: Set<string>[];
+  private stamp = "";
 
   constructor(products: Product[], client: ClientProfile) {
-    this.products = products;
     this.client = client;
+    this.setProducts(products);
+  }
+
+  /** Replaces the catalogue, and rebuilds the search index only when something changed. */
+  setProducts(products: Product[]) {
+    const stamp = JSON.stringify(products);
+    if (stamp === this.stamp) return;
+    this.stamp = stamp;
+    this.products = products;
     const docs = products.map((p) => tokens([p.name, p.category, ...p.keywords, ...p.specs, ...p.materials, p.segment].join(" ")));
     this.bm25 = new BM25(docs);
     this.docForms = docs.map((d) => new Set(d.flatMap(forms)));

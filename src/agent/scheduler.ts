@@ -5,6 +5,7 @@
  */
 import { TenderAgent } from "./director";
 import { getDb } from "./db";
+import { loadCompany } from "./kb/company";
 import { Ledger } from "./ledger";
 import { notify } from "./notify";
 import { loadSettings } from "./settings";
@@ -16,6 +17,17 @@ const REMINDER_WINDOW_MIN = 120; // the waking cron fires once an hour, at any m
 let agent: TenderAgent | null = null;
 /** One director for the whole app: one run at a time. */
 export const director = (env: Env): TenderAgent => (agent ??= new TenderAgent(env));
+
+/** When the schedule starts the next run, or null when no day is chosen. */
+export function nextRunAt(s: { runTime: string; runDays: number[] }, now = new Date()): string | null {
+  const at = hmToMinutes(s.runTime);
+  if (at === null || !s.runDays.length) return null;
+  const p = istParts(now);
+  for (let day = p.h * 60 + p.mi < at ? 0 : 1; day <= 7; day++) {
+    if (s.runDays.includes((p.dow + day) % 7)) return `${istDate(new Date(now.getTime() + day * 86_400_000))}T${s.runTime}:00+05:30`;
+  }
+  return null;
+}
 
 export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<string[]> {
   const log: string[] = [];
@@ -39,7 +51,7 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
     if (at === null || minutes < at || minutes - at >= REMINDER_WINDOW_MIN) continue;
     const r = await db
       .prepare(
-        `SELECT COUNT(*) AS n FROM tenders WHERE duplicate_of IS NULL AND human_decision IS NULL AND reviewed_at IS NULL
+        `SELECT COUNT(*) AS n FROM tenders WHERE duplicate_of IS NULL AND deleted_at IS NULL AND human_decision IS NULL AND reviewed_at IS NULL
          AND decision IN ('shortlist', 'review', 'expiring') AND (bid_end_at IS NULL OR bid_end_at > ?1)`,
       )
       .bind(now.toISOString())
@@ -56,10 +68,27 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
     }
   }
 
+  // Licences and certificates: 60, 30 and 7 days before they run out, and once when they have. Once each.
+  const company = await loadCompany(env);
+  const held = [...(company.bis ?? []).map((b) => ({ name: `${b.standard} licence for ${b.product}`, till: b.valid_till })), ...(company.certifications ?? []).map((c) => ({ name: c.name, till: c.valid_till }))];
+  for (const h of held) {
+    const days = Math.round((Date.parse(h.till) - Date.parse(istDate(now))) / 86_400_000); // whole days on the calendar
+    if (!Number.isFinite(days)) continue;
+    const mark = [0, 7, 30, 60].find((d) => (d ? days <= d : days < 0));
+    if (mark === undefined) continue;
+    const sent = await notify(env, settings, {
+      key: `expiry:${h.name}:${h.till}:${mark}`,
+      kind: "reminder",
+      title: days < 0 ? `${h.name} has expired` : days === 0 ? `${h.name} expires today` : `${h.name} expires in ${days} day${days === 1 ? "" : "s"}`,
+      body: "Renew it, then change its date in the company profile. Tenders that need it are held back once it runs out.",
+    }, baseUrl);
+    if (sent) log.push(`expiry reminder: ${h.name}`);
+  }
+
   // Bid deadlines: tenders a person marked Bid, closing within N days. One reminder per tender per day.
   const horizon = new Date(now.getTime() + settings.deadlineReminderDays * 86_400_000).toISOString();
   const due = await db
-    .prepare("SELECT tender_id, title, bid_end_at FROM tenders WHERE human_decision = 'bid' AND bid_end_at > ?1 AND bid_end_at <= ?2")
+    .prepare("SELECT tender_id, title, bid_end_at FROM tenders WHERE human_decision = 'bid' AND deleted_at IS NULL AND bid_end_at > ?1 AND bid_end_at <= ?2")
     .bind(now.toISOString(), horizon)
     .all<{ tender_id: string; title: string; bid_end_at: string }>();
   for (const t of due.results) {

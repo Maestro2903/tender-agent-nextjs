@@ -1,3 +1,5 @@
+import { confirmDialog } from "./confirm";
+
 /** Asks before leaving a page with unsaved changes: a full unload, or a link to another page of the app. */
 export function guardLeaving(dirty: () => boolean, question: string): () => void {
   const ac = new AbortController();
@@ -8,9 +10,13 @@ export function guardLeaving(dirty: () => boolean, question: string): () => void
     (e) => {
       const a = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || !dirty() || a.target || a.getAttribute("href")!.startsWith("#") || e.metaKey || e.ctrlKey) return;
-      if (window.confirm(question)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
+      void confirmDialog({ title: question, action: "Leave", danger: true }).then((yes) => {
+        if (!yes) return;
+        ac.abort();
+        a.click();
+      });
     },
     { capture: true, signal: ac.signal },
   );

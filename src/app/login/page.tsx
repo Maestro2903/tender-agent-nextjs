@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Logo } from "../../components/Logo";
-import { PasswordField } from "../../components/PasswordField";
-import { css, query, type PageProps } from "../../web/page";
+import { Logo } from "@/components/Logo";
+import { PasswordField } from "@/components/PasswordField";
+import { css, query, type PageProps } from "@/web/page";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign in · Tender desk" };
 
 const ERRORS: Record<string, string> = {
   wrong: "That login ID or password is not right.",

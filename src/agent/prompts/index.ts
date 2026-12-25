@@ -17,9 +17,9 @@ import { readText } from "../text";
 const load = (name: string) => readText(`prompts/${name}.md`);
 const agent = load("agent");
 
-export const PROMPT_VERSION = "p-2026-12-19";
+export const PROMPT_VERSION = "p-2026-12-25";
 
-const TASKS = { extract: load("extract"), explain: load("explain"), ask: load("ask"), score: load("score"), browser: load("browser") } as const;
+const TASKS = { extract: load("extract"), explain: load("explain"), ask: load("ask"), score: load("score"), browser: load("browser"), assist: load("assist") } as const;
 export type PromptTask = keyof typeof TASKS;
 
 /** The full system prompt for a task. `company` is the company profile text, for tasks that need it. */

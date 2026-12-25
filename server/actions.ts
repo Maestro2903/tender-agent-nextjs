@@ -1,13 +1,16 @@
 /** Every action of the dashboard: sign-in, runs, decisions, uploads, settings, the company record, files. */
+import { reader } from "../src/agent/reading";
+import { activity } from "./activity";
 import { Hono, type Context } from "hono";
-import { z } from "zod";
+import { assist } from "../src/agent/assistant";
+import { BidError, Bids } from "../src/agent/bids/store";
 import { getDb } from "../src/agent/db";
 import { parseIstDatetime } from "../src/agent/extract/parsers";
 import { files } from "../src/agent/files";
-import type { ClientProfile } from "../src/agent/kb";
-import { addCompanyDoc, DEFAULT_COMPANY, deleteCompanyDoc, getCompanyDoc, loadCompany, saveCompany } from "../src/agent/kb/company";
+import { addCompanyDoc, getCompanyDoc } from "../src/agent/kb/company";
 import { Ledger } from "../src/agent/ledger";
 import type { ChatTurn } from "../src/agent/models/router";
+import { notify } from "../src/agent/notify";
 import { isPdf, readPdf, sha256Hex } from "../src/agent/read/pdf";
 import { director, tick } from "../src/agent/scheduler";
 import { DECISION_MODELS, loadSettings, MODEL_OPTIONS, saveSettings, type Settings } from "../src/agent/settings";
@@ -19,6 +22,7 @@ import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/li
 import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
 import { env, publicUrl, type App } from "./context";
+import { shell } from "./pages";
 
 export const actions = new Hono<App>();
 
@@ -62,6 +66,7 @@ actions.post("/api/run", async (c) => {
 
 actions.post("/api/run/cancel", async (c) => {
   await director(env).cancel();
+  if (c.req.header("accept")?.includes("application/json")) return c.json({ ok: true });
   return c.redirect("/runs", 303);
 });
 
@@ -142,9 +147,8 @@ actions.post("/api/tenders/add", async (c) => {
   t.steps.download = t.version;
   await store.save(t);
   await store.addChange(t.tenderId, 1, `Added by hand with ${n} PDF${n === 1 ? "" : "s"}`);
-  const r = await director(env).startRun("manual", null, publicUrl, [t.tenderId]);
-  if (r.started) return c.redirect(`/runs/${r.runId}?tender=${encodeURIComponent(t.tenderId)}`, 303);
-  return c.redirect(`/tenders/${encodeURIComponent(t.tenderId)}?queued=1`, 303);
+  await director(env).startRun("manual", null, publicUrl, [t.tenderId]);
+  return c.redirect(`/tenders/${encodeURIComponent(t.tenderId)}`, 303);
 });
 
 const ALLOWED = new Set(["bid", "no_bid", "hold"]);
@@ -170,7 +174,26 @@ actions.post("/api/tenders/:id/decide", async (c) => {
     t.status = "scored";
     await store.save(t);
   }
-  return c.redirect(`/tenders/${encodeURIComponent(id)}?saved=1`, 303);
+  // No bid or Hold also takes back a bid that was not submitted yet
+  const bids = new Bids(env);
+  const open = decision !== "bid" ? await bids.forTender(id) : null;
+  if (open && open.status !== "submitted") await bids.withdraw(open.id, c.get("user")).catch(() => undefined);
+  return c.redirect(`/tenders/${encodeURIComponent(id)}?saved=1${decision === "bid" ? "#bid" : ""}`, 303);
+});
+
+actions.get("/api/tenders/:id/activity", async (c) => c.json(await activity(c.req.param("id"))));
+
+/** Read the pages, items and terms. Nothing here waits for a run, and nobody leaves the page. */
+actions.post("/api/tenders/:id/read", async (c) => {
+  const t = await new TenderStore(env).get(c.req.param("id"));
+  if (!t) return c.json({ error: "Tender not found" }, 404);
+  if (!t.documents.length) return c.json({ error: "This tender has no documents to read" }, 409);
+  await reader(env).start(t.tenderId, c.get("user"));
+  return c.json(await activity(t.tenderId));
+});
+actions.delete("/api/tenders/:id/read", async (c) => {
+  await reader(env).stop(c.req.param("id"));
+  return c.json(await activity(c.req.param("id")));
 });
 
 /** Read and score one tender again (new settings, new models, or after adding a key). */
@@ -183,9 +206,62 @@ actions.post("/api/tenders/:id/rerun", async (c) => {
   t.steps = t.steps.download === t.version ? { download: t.version } : {};
   t.errors = [];
   await store.save(t);
-  const r = await director(env).startRun("manual", null, publicUrl, [id]);
-  if (r.started) return c.redirect(`/runs/${r.runId}?tender=${encodeURIComponent(id)}`, 303);
-  return c.redirect(`/tenders/${encodeURIComponent(id)}?queued=1`, 303);
+  await director(env).startRun("manual", null, publicUrl, [id]);
+  if (c.req.header("accept")?.includes("application/json")) return c.json(await activity(id));
+  return c.redirect(`/tenders/${encodeURIComponent(id)}`, 303);
+});
+
+// ------------------------------------------------------------------ bids
+
+const bidding = async (c: Context<App>, work: (bids: Bids) => Promise<unknown>) => {
+  try {
+    await work(new Bids(env));
+    return c.json({ ok: true });
+  } catch (e) {
+    if (e instanceof BidError) return c.json({ error: e.message }, 409);
+    throw e;
+  }
+};
+
+/** Who submits it: the agent, or the person. */
+actions.post("/api/tenders/:id/bid", async (c) => {
+  const t = await new TenderStore(env).get(c.req.param("id"));
+  const { mode } = (await c.req.json().catch(() => ({}))) as { mode?: string };
+  if (!t || (mode !== "agent" && mode !== "self")) return c.json({ error: "Choose who submits the bid" }, 400);
+  return bidding(c, (b) => b.start(t, mode, c.get("user")));
+});
+
+/** The approval: this amount, for the tender as it is now. */
+actions.post("/api/bids/:id/approve", async (c) => {
+  const { amount } = (await c.req.json().catch(() => ({}))) as { amount?: unknown };
+  return bidding(c, async (b) => {
+    const bid = await b.get(c.req.param("id"));
+    const t = bid && (await new TenderStore(env).get(bid.tender_id));
+    if (!bid || !t) throw new BidError("That bid does not exist");
+    await b.approve(bid.id, typeof amount === "number" ? amount : NaN, t, c.get("user"));
+  });
+});
+actions.post("/api/bids/:id/withdraw", (c) => bidding(c, (b) => b.withdraw(c.req.param("id"), c.get("user"))));
+actions.post("/api/bids/:id/submitted", (c) => bidding(c, (b) => b.submittedByPerson(c.req.param("id"), c.get("user"))));
+
+/** The bidding helper on a person's computer (npm run bid) signs in with HELPER_TOKEN, checked in index.ts. */
+actions.post("/api/helper/claim", async (c) => {
+  const got = await new Bids(env).claim();
+  return c.json(got ? { bid: got.bid, tender: { id: got.tender.tenderId, number: got.tender.listing.refNo, title: got.tender.listing.title, portal: got.tender.listing.portal } } : { bid: null });
+});
+actions.post("/api/helper/bids/:id/check", async (c) => {
+  const { amount } = (await c.req.json().catch(() => ({}))) as { amount?: unknown };
+  return c.json({ ok: typeof amount === "number" && (await new Bids(env).stillApproved(c.req.param("id"), amount)) });
+});
+actions.post("/api/helper/bids/:id", async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { status?: string; message?: string };
+  if (b.status !== "working" && b.status !== "needs_person" && b.status !== "submitted") return c.json({ error: "Unknown status" }, 400);
+  const ok = await new Bids(env).report(c.req.param("id"), b.status, String(b.message ?? ""));
+  if (ok && b.status !== "working") {
+    const bid = await new Bids(env).get(c.req.param("id"));
+    await notify(env, await loadSettings(env), { kind: b.status === "submitted" ? "run" : "alert", title: b.status === "submitted" ? "Bid submitted" : "A bid needs you", body: String(b.message ?? "").slice(0, 300), tenderId: bid?.tender_id }, publicUrl);
+  }
+  return ok ? c.json({ ok }) : c.json({ error: "The agent is not working on this bid" }, 409);
 });
 
 // ------------------------------------------------------------------ ask
@@ -195,10 +271,10 @@ const DEMO_ASKS_PER_DAY = 20;
 
 /** Agent space: answer a question about one to three tenders, with verified citations. */
 actions.post("/api/ask", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { tenderIds?: string[]; question?: string; history?: ChatTurn[] } | null;
+  const body = (await c.req.json().catch(() => null)) as { thread?: string; tenderIds?: string[]; question?: string; history?: ChatTurn[] } | null;
   const ids = (body?.tenderIds ?? []).filter((x) => typeof x === "string").slice(0, 3);
   const question = String(body?.question ?? "").trim().slice(0, 2000);
-  if (!ids.length || !question) return c.json({ error: "Pick a tender and ask a question" }, 400);
+  if (!question) return c.json({ error: "Ask a question" }, 400);
   if (c.get("role") === "viewer") {
     const db = await getDb(env);
     const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
@@ -209,23 +285,44 @@ actions.post("/api/ask", async (c) => {
   }
   try {
     const settings = await loadSettings(env);
-    const res = await ask(env, settings, ids, question, (body?.history ?? []).slice(-8));
+    const history = (body?.history ?? []).slice(-8);
+    const res = ids.length ? await ask(env, settings, ids, question, history) : await assist(env, settings, question, history);
     const db = await getDb(env);
     const id = crypto.randomUUID();
-    await db.prepare("INSERT INTO asks (id, tender_ids, question, answer, by, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-      .bind(id, ids.slice().sort().join(","), question, JSON.stringify(res), c.get("user"), new Date().toISOString())
+    await db.prepare("INSERT INTO asks (id, tender_ids, question, answer, by, created_at, thread) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
+      .bind(id, ids.slice().sort().join(","), question, JSON.stringify(res), c.get("user"), new Date().toISOString(), /^[\w-]{8,64}$/.test(body?.thread ?? "") ? body!.thread! : id)
       .run();
     const sources = answerSources(res.answer, res.claims).map((s) => ({ ...s, href: docViewUrl(s.tenderId, s.fileId, s.page) }));
     return c.json({
       id,
       ...res,
-      html: renderAnswer(res.answer, res.claims, ids.length > 1),
+      html: renderAnswer(res.answer, res.claims, ids.length !== 1),
       sources,
-      meta: `${modelLabel(res.model)} · read ${res.chunksRead.length} part${res.chunksRead.length === 1 ? "" : "s"}${res.costUsd ? ` · ${usd(res.costUsd)}` : ""}`,
+      meta: `${modelLabel(res.model)} · ${ids.length ? `read ${res.chunksRead.length} part${res.chunksRead.length === 1 ? "" : "s"}` : `${res.chunksRead.length} lookup${res.chunksRead.length === 1 ? "" : "s"}`}${res.costUsd ? ` · ${usd(res.costUsd)}` : ""}`,
     });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 502);
   }
+});
+
+// ------------------------------------------------------------------ sidebar and search
+
+actions.get("/api/shell", async (c) => c.json(await shell(c)));
+
+/** The command palette: open tenders whose title, buyer, place or number matches. */
+actions.get("/api/search", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().toLowerCase().slice(0, 100);
+  if (q.length < 2) return c.json({ tenders: [] });
+  const db = await getDb(env);
+  const r = await db
+    .prepare(
+      `SELECT tender_id, title, ref_no, score FROM tenders WHERE duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)
+       AND (lower(title) LIKE ?2 OR lower(buyer_org) LIKE ?2 OR lower(ref_no) LIKE ?2 OR lower(location) LIKE ?2)
+       ORDER BY score IS NULL, score DESC LIMIT 8`,
+    )
+    .bind(new Date().toISOString(), `%${q.replace(/[\\%_]/g, "\\$&")}%`)
+    .all();
+  return c.json({ tenders: r.results });
 });
 
 // ------------------------------------------------------------------ notifications
@@ -305,12 +402,17 @@ actions.post("/api/settings", async (c) => {
       chat: model(f.get("model.chat"), cur.models.chat),
       scorerLlm: model(f.get("model.scorerLlm"), cur.models.scorerLlm),
       fallback: model(f.get("model.fallback"), cur.models.fallback),
+      brief: model(f.get("model.brief"), cur.models.brief),
+      ocr: model(f.get("model.ocr"), cur.models.ocr),
+      ocrCheck: model(f.get("model.ocrCheck"), cur.models.ocrCheck),
       scorerBackend: f.get("scorerBackend") === "llm" ? "llm" : "jev",
       jevVia: f.get("jevVia") === "typesafe" ? "typesafe" : "openrouter",
       jevModel: DECISION_MODELS.some((m) => m.id === f.get("jevModel")) ? String(f.get("jevModel")) : cur.models.jevModel,
     },
     thresholds,
     budgetUsdPerRun: within(f.get("budgetUsdPerRun"), 0, 500, cur.budgetUsdPerRun),
+    autoRead: f.get("autoRead") === "on",
+    budgetUsdPerRead: within(f.get("budgetUsdPerRead"), 0.1, 100, cur.budgetUsdPerRead),
     maxTendersPerRun: within(f.get("maxTendersPerRun"), 1, 500, cur.maxTendersPerRun),
     notifyWebhook: /^https:\/\//.test(String(f.get("notifyWebhook") ?? "")) ? String(f.get("notifyWebhook")) : "",
   };
@@ -319,64 +421,7 @@ actions.post("/api/settings", async (c) => {
   return c.redirect(`/settings?saved=1${changed ? "&rescore=1" : ""}`, 303);
 });
 
-// ------------------------------------------------------------------ company
-
-const num = z.coerce.number().finite().nonnegative();
-const str = z.string().trim().max(2000);
-const list = z.array(z.string().trim().min(1).max(200)).max(200);
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Dates look like 2027-03-31");
-
-/** What a person can save for the company. Unknown fields are kept, so nothing is lost by an older form. */
-const Company = z
-  .object({
-    name: str.min(1),
-    years_in_business: num,
-    is_manufacturer: z.boolean(),
-    mse_udyam: z.boolean(),
-    udyam_no: str,
-    startup_dpiit: z.boolean(),
-    blacklisted: z.boolean(),
-    iso: list,
-    states_served: list.min(1, "Add at least one state served"),
-    min_order_inr: num,
-    max_order_inr: num,
-    typical_delivery_days: num,
-    segments: list,
-    does_not_make: list,
-    avg_turnover_inr: num,
-    profile: z.object({ legal_name: str, constitution: str, incorporated: num, headquarters: str, ids: z.record(z.string(), str) }).partial().passthrough(),
-    financials: z.array(z.object({ fy: str.min(1), turnover_inr: num, net_profit_inr: num })).max(10),
-    net_worth_inr: num,
-    bank_solvency_inr: num,
-    mse_category: str,
-    make_in_india: z.object({ class: str, local_content_pct: num.max(100) }),
-    gem: z.object({ seller_rating: num.max(5), vendor_assessment: str, orders_completed: num }),
-    certifications: z.array(z.object({ name: str.min(1), scope: str, valid_till: date })).max(50),
-    bis: z.array(z.object({ standard: str.min(1), product: str, licence: str, valid_till: date })).max(80),
-    past_orders: z.array(z.object({ fy: str.min(1), buyer: str.min(1), items: str, segment: str, quantity: num, value_inr: num, portal: str, status: str })).max(200),
-    plant: z.object({ location: str, area_sqft: num, workforce: num, shifts: num, monthly_capacity_units: num, max_concurrent_orders: num, equipment: list }).partial(),
-    delivery: z.object({ typical_days: num, fastest_days: num, installation_cities: list, warranty_years: num }).partial(),
-    commercial: z.object({ quote_validity_days: num, payment_terms: str, price_basis: str }).partial(),
-  })
-  .partial()
-  .passthrough();
-
-actions.post("/api/company", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = Company.safeParse(body);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    return c.json({ error: `${first.path.join(".") || "Profile"}: ${first.message}` }, 400);
-  }
-  const current = await loadCompany(env);
-  const next = { ...DEFAULT_COMPANY, ...current, ...parsed.data } as ClientProfile;
-  // the gates read these two simple fields; keep them in step with the detailed records
-  if (next.bis?.length) next.bis_licences = next.bis.map((b) => `${b.standard} — ${b.product}`);
-  if (next.financials?.length) next.avg_turnover_inr = Math.round(next.financials.slice(-3).reduce((s, f) => s + f.turnover_inr, 0) / Math.min(3, next.financials.length));
-  if (next.min_order_inr > next.max_order_inr) return c.json({ error: "The smallest order is larger than the largest" }, 400);
-  await saveCompany(env, next, c.get("user"));
-  return c.json({ ok: true, avg_turnover_inr: next.avg_turnover_inr, bis: next.bis_licences.length });
-});
+// ------------------------------------------------------------------ company documents
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -402,13 +447,6 @@ actions.post("/api/company/docs", async (c) => {
   }
   const q = new URLSearchParams({ uploaded: String(added), ...(failed.length ? { docerror: failed.join("; ").slice(0, 300) } : {}) });
   return c.redirect(`/company?${q}#documents`, 303);
-});
-
-actions.post("/api/company/docs/delete", async (c) => {
-  const form = await c.req.raw.formData();
-  const id = String(form.get("id") ?? "");
-  if (/^cd-[a-z0-9-]+$/.test(id)) await deleteCompanyDoc(env, id);
-  return c.redirect("/company?deleted=1#documents", 303);
 });
 
 // ------------------------------------------------------------------ files

@@ -3,6 +3,7 @@
  * The Next.js app on Vercel renders the pages from /data/* and passes /api/* and /files/* straight through,
  * so the browser only ever talks to one address and the session cookie stays first-party.
  */
+import { reader } from "../src/agent/reading";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { getDb } from "../src/agent/db";
@@ -12,6 +13,7 @@ import { COOKIE, passwordConfigured, readSession, sameSecret } from "../src/lib/
 import { actions } from "./actions";
 import { env, publicUrl, type App } from "./context";
 import { pages } from "./pages";
+import { records } from "./records";
 
 /** The only changes a read-only demo login may make: signing out, and Ask (which caps itself per day). */
 const VIEWER_MAY_POST = [/^\/api\/logout$/, /^\/api\/ask$/];
@@ -36,6 +38,10 @@ app.use(async (c, next) => {
   const read = READ.includes(c.req.method);
   const bearer = c.req.header("authorization")?.replace(/^Bearer /, "") ?? "";
   if (c.req.path === "/api/tick" && env.CRON_SECRET && sameSecret(bearer, env.CRON_SECRET)) return next();
+  // The bidding helper reaches only its own two addresses, and only with its token.
+  if (c.req.path.startsWith("/api/helper/")) {
+    return env.HELPER_TOKEN && sameSecret(bearer, env.HELPER_TOKEN) ? next() : c.json({ error: "The helper's token is not right" }, 401);
+  }
   // A form on another site must not act with someone's session.
   if (!read && !ORIGINS.has(c.req.header("origin") ?? "")) return c.json({ error: "This request came from another site" }, 403);
   if (PUBLIC.some((re) => re.test(c.req.path))) return next();
@@ -53,6 +59,7 @@ app.use(async (c, next) => {
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/data", pages);
+app.route("/", records);
 app.route("/", actions);
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 app.onError((e, c) => {
@@ -68,6 +75,7 @@ const check = () =>
     (log) => log.length && console.log("tick", log.join("; ")),
     (e) => console.error("tick failed", e),
   );
+reader(env, publicUrl).resume().catch((e) => console.error("reading resume failed", e));
 director(env).resume().catch((e) => console.error("resume failed", e));
 /**
  * The schedule: every 10 minutes. Render's free plan stops a server that gets no requests for 15 minutes, so
@@ -86,6 +94,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     clearInterval(every10);
     director(env).stop();
+    reader(env).close();
     server.close(async () => {
       await getDb(env).then((db) => db.pool.end()).catch(() => undefined);
       process.exit(0);

@@ -1,0 +1,152 @@
+"use client";
+/**
+ * The sidebar. 240 px open, 56 px folded; 32 px rows, 16 px icons, 8 px radius, one 8 px gutter all round, so
+ * an icon stays on the same line whether it is open or folded. On phones it is a drawer.
+ */
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { typing } from "@/lib/keys";
+import { toast } from "@/lib/toast";
+import type { Shell } from "@/lib/views";
+import { AccountMenu, Shortcuts } from "./AccountMenu";
+import { AgentStatus } from "./AgentStatus";
+import { CommandMenu } from "./CommandMenu";
+import { Icon } from "./Icon";
+import { Logo } from "./Logo";
+import { isActive, NAV, type NavItem } from "./nav";
+
+function fold() {
+  const root = document.documentElement;
+  const folded = root.dataset.side !== "collapsed";
+  if (folded) root.dataset.side = "collapsed";
+  else delete root.dataset.side;
+  document.cookie = `td_side=${folded ? "collapsed" : ""}; path=/; max-age=${folded ? 31_536_000 : 0}; samesite=lax`;
+}
+
+/** The sidebar's numbers, kept fresh: every 4 s while a run is going, otherwise every 30 s. */
+function useShell(initial: Shell) {
+  const [shell, setShell] = useState(initial);
+  const latest = useRef(initial);
+  const router = useRouter();
+  const refresh = useCallback(async () => {
+    const r = await fetch("/api/shell").catch(() => null);
+    if (!r?.ok) return;
+    const now = (await r.json()) as Shell;
+    const before = latest.current;
+    latest.current = now;
+    setShell(now);
+    if (before.run && !now.run && document.querySelector("[data-refresh-on-run-end]")) router.refresh();
+    if (now.lastNote <= before.lastNote) return;
+    const n = await fetch(`/api/notifications?after=${before.lastNote}`).catch(() => null);
+    if (!n?.ok) return;
+    type Note = { kind: string; title: string; body: string; tender_id: string | null };
+    for (const x of ((await n.json()) as { items: Note[] }).items) {
+      // the page someone is on already shows its own news
+      if (x.tender_id && location.pathname === `/tenders/${encodeURIComponent(x.tender_id)}`) continue;
+      toast(x.title, {
+        text: x.body ? x.body.slice(0, 140) : undefined,
+        tone: x.kind === "alert" || x.kind === "deadline" ? "warn" : "info",
+        action: x.tender_id ? { label: "Open", href: `/tenders/${encodeURIComponent(x.tender_id)}` } : { label: "View", href: "/notifications" },
+        ms: 8000,
+      });
+    }
+  }, [router]);
+  const running = !!shell.run;
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === "visible" && void refresh(), running ? 4000 : 30_000);
+    return () => clearInterval(t);
+  }, [running, refresh]);
+  return { shell, refresh };
+}
+
+export function Sidebar({ initial }: { initial: Shell }) {
+  const { shell, refresh } = useShell(initial);
+  const path = usePathname();
+  const [search, setSearch] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [warm, setWarm] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const viewer = shell.role === "viewer";
+
+  // Once the first page has settled, fetch the others, so a click shows them at once.
+  useEffect(() => {
+    const t = setTimeout(() => setWarm(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    setDrawer(false);
+    void refresh();
+  }, [path, refresh]);
+  useEffect(() => {
+    const ac = new AbortController();
+    document.addEventListener("keydown", (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearch((s) => !s);
+      } else if (mod && e.key.toLowerCase() === "b" && !typing(e.target)) {
+        e.preventDefault();
+        fold();
+      } else if (e.key === "/" && !mod && !typing(e.target)) {
+        e.preventDefault();
+        setSearch(true);
+      } else if (e.key === "Escape") {
+        setDrawer(false);
+          }
+    }, { signal: ac.signal });
+    return () => ac.abort();
+  }, []);
+
+  const item = (l: NavItem) => {
+    const n = l.count?.(shell) ?? 0;
+    return (
+      <Link key={l.href} className="nav-item" href={l.href} prefetch={warm ? true : null} aria-current={isActive(l, path) ? "page" : undefined} data-tip={l.label}>
+        <Icon name={l.icon} />
+        <span className="nav-label">{l.label}</span>
+        {n > 0 && <span className={`nav-count${l.fresh ? " fresh" : ""}`}>{n > 99 ? "99+" : n}</span>}
+      </Link>
+    );
+  };
+  return (
+    <>
+      <header className="phonebar">
+        <button className="iconbtn" type="button" aria-label="Open the menu" aria-expanded={drawer} onClick={() => setDrawer(true)}><Icon name="menu" size={18} /></button>
+        <Link className="side-brand" href="/"><Logo size={22} /><b>Tender desk</b></Link>
+        <span className="phonebar-end"><button className="iconbtn" type="button" aria-label="Search" onClick={() => setSearch(true)}><Icon name="search" size={17} /></button></span>
+      </header>
+      {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
+      <aside className={`side${drawer ? " open" : ""}`}>
+        <div className="side-top">
+          <Link className="side-brand" href="/" aria-label="Tender desk, all tenders">
+            <Logo size={24} />
+            <span className="nav-label"><b>Tender desk</b><small>Demo Furniture Works</small></span>
+          </Link>
+          <button className="iconbtn side-fold" type="button" onClick={fold} aria-label="Fold or open the sidebar" title="Fold or open (⌘ B)"><Icon name="panelLeft" /></button>
+        </div>
+        <div className="side-actions">
+          <button className="side-search" type="button" onClick={() => setSearch(true)} data-tip="Search">
+            <Icon name="search" />
+            <span className="nav-label">Search</span>
+            <kbd>⌘K</kbd>
+          </button>
+          {!viewer && <Link className="side-add" href="/add" aria-label="Add a tender" data-tip="Add a tender"><Icon name="plus" /></Link>}
+        </div>
+        <nav className="side-nav" aria-label="Main">
+          {NAV.map((g, i) => (
+            <div className="nav-group" key={g.title ?? i} role="group" aria-label={g.title}>
+              {g.title && <span className="nav-title">{g.title}</span>}
+              {g.items.map(item)}
+            </div>
+          ))}
+        </nav>
+        <div className="side-foot">
+          <AgentStatus shell={shell} refresh={refresh} />
+          <AccountMenu user={shell.user} viewer={viewer} shortcuts={() => setKeys(true)} />
+        </div>
+      </aside>
+      {keys && <Shortcuts close={() => setKeys(false)} />}
+      {search && <CommandMenu viewer={viewer} close={() => setSearch(false)} />}
+    </>
+  );
+}

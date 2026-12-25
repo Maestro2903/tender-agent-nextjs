@@ -13,13 +13,14 @@ export interface Note {
   title: string;
   body?: string;
   tenderId?: string;
+  quiet?: boolean; // kept in the inbox, but never counted as unread
 }
 
 export async function notify(env: Env, settings: Settings, note: Note, baseUrl?: string): Promise<boolean> {
   const db = await getDb(env);
   const r = await db
-    .prepare("INSERT OR IGNORE INTO notifications (key, kind, title, body, tender_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-    .bind(note.key ?? null, note.kind, note.title, note.body ?? "", note.tenderId ?? null, nowIso())
+    .prepare("INSERT OR IGNORE INTO notifications (key, kind, title, body, tender_id, created_at, read_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
+    .bind(note.key ?? null, note.kind, note.title, note.body ?? "", note.tenderId ?? null, nowIso(), note.quiet ? nowIso() : null)
     .run();
   const inserted = (r.meta.changes ?? 0) > 0;
   if (inserted && settings.notifyWebhook && /^https:\/\//.test(settings.notifyWebhook)) {

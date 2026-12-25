@@ -5,8 +5,15 @@
  * follows only a reader who is already at the bottom, copy and retry.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { css } from "../web/page";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { istDate } from "@/agent/time";
+import { deadline, tidyTitle } from "@/lib/format";
+import type { AskView } from "@/lib/views";
+import { css } from "@/web/page";
 import { Icon } from "./Icon";
+import { ChatMenu } from "./ListActions";
+import { ScoreRing } from "./ScoreRing";
 
 export interface Turn {
   id: string;
@@ -19,6 +26,10 @@ export interface Turn {
   metaTitle?: string;
 }
 interface Props {
+  thread: string;
+  fresh: string;
+  chats: AskView["chats"];
+  about: AskView["about"];
   ids: string[];
   subtitle: string;
   bar: ReactNode; // the tenders it is about
@@ -48,8 +59,16 @@ function CopyButton() {
   );
 }
 
-export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props) {
-  const multi = ids.length > 1;
+const DAY = 86_400_000;
+function groups(chats: AskView["chats"]): [string, AskView["chats"]][] {
+  const midnight = Date.parse(`${istDate()}T00:00:00+05:30`); // the same day on the server and in the browser
+  const out: [string, AskView["chats"]][] = [["Today", []], ["Last 7 days", []], ["Older", []]];
+  for (const c of chats) out[Date.parse(c.at) >= midnight ? 0 : Date.parse(c.at) >= midnight - 7 * DAY ? 1 : 2][1].push(c);
+  return out.filter(([, list]) => list.length);
+}
+
+export function Chat({ thread, fresh, chats, about, ids, subtitle, bar, initial, preset, suggestions }: Props) {
+  const multi = ids.length !== 1; // name the tender beside each page unless there is only one
   const [turns, setTurns] = useState(initial);
   const [text, setText] = useState(preset);
   const [pending, setPending] = useState<string | null>(null);
@@ -57,6 +76,10 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
   const [elapsed, setElapsed] = useState(0);
   const [status, setStatus] = useState("");
   const [atBottom, setAtBottom] = useState(true);
+  const [listOpen, setListOpen] = useState(false);
+  const router = useRouter();
+  // its own address: a link to plain /ask does nothing once this chat has replaced that address with its own
+  const newChat = `/ask?c=${fresh}`;
   const abort = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -104,6 +127,7 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          thread,
           tenderIds: ids,
           question,
           history: turns.slice(-4).flatMap((t) => [{ role: "user", content: t.question }, { role: "assistant", content: t.answer }]),
@@ -115,6 +139,9 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
       setAtBottom(nearBottom());
       setTurns((t) => [...t, { id: d.id, question, asked: "You, just now", html: d.html, answer: d.answer, sources: d.sources, meta: `${d.meta} · ${seconds()}s` }]);
       setStatus("Answer ready");
+      // the address now opens this chat; the refresh updates the lists beside it, and the key keeps this one mounted
+      window.history.replaceState(null, "", `/ask?c=${thread}`);
+      router.refresh();
     } catch (e) {
       if (ctl.signal.aborted) {
         setText(question); // stopped: put the question back to edit or send again
@@ -140,7 +167,25 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
 
   return (
     <div className={`chatpage${empty ? " is-empty" : ""}`}>
-      {bar}
+      <aside className={`chatlist${listOpen ? " open" : ""}`} aria-label="Your chats">
+        <Link className="btn newchat" href={newChat}><Icon name="plus" size={14} />New chat</Link>
+        <div className="chatlist-scroll">
+          {groups(chats).map(([name, list]) => (
+            <div key={name}>
+              <h2>{name}</h2>
+              {list.map((c) => <div key={c.thread} className="chatrow"><Link href={`/ask?c=${c.thread}`} aria-current={c.thread === thread ? "page" : undefined} title={c.title}>{c.title}</Link><ChatMenu thread={c.thread} title={c.title} open={c.thread === thread} /></div>)}
+            </div>
+          ))}
+          {!chats.length && <p>Your chats are kept here.</p>}
+        </div>
+      </aside>
+      {listOpen && <div className="chatlist-scrim" onClick={() => setListOpen(false)} />}
+      <div className="chatmain">
+      <header className="chatbar">
+        <button className="iconbtn" type="button" aria-label="Your chats" aria-expanded={listOpen} onClick={() => setListOpen(true)}><Icon name="clock" size={16} /></button>
+        <span>{chats.find((c) => c.thread === thread)?.title ?? turns[0]?.question ?? "New chat"}</span>
+        <Link className="iconbtn" href={newChat} aria-label="New chat"><Icon name="plus" size={16} /></Link>
+      </header>
       <div className="chatscroll" ref={scroller} onScroll={() => setAtBottom(nearBottom())}>
         <div className="chatinner">
           {empty && (
@@ -178,7 +223,7 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
             {pending && (
               <div className="msg agent enter">
                 <span className="avatar-ai" aria-hidden="true"><Icon name="sparkle" size={14} /></span>
-                <div className="msg-body"><div className="thinking" role="status"><span className="shimmer">Reading the documents</span><span className="elapsed">{elapsed}s</span></div></div>
+                <div className="msg-body"><div className="thinking" role="status"><span className="shimmer">{ids.length ? "Reading the documents" : "Looking things up"}</span><span className="elapsed">{elapsed}s</span></div></div>
               </div>
             )}
           </div>
@@ -203,7 +248,7 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
             rows={1}
             enterKeyHint="send"
             autoComplete="off"
-            placeholder={`Ask about ${multi ? "these tenders" : "this tender"}`}
+            placeholder={`Ask about ${ids.length === 0 ? "any tender" : multi ? "these tenders" : "this tender"}`}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -213,7 +258,7 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
             }}
           />
           <div className="composer-row">
-            <span className="composer-hint">Shift + Enter for a new line</span>
+            {bar}
             <button className="sendbtn" type="submit" aria-label={pending ? "Stop" : "Send"} disabled={!pending && !text.trim()}>
               <Icon name="arrowUp" size={16} className="i-send" />
               <Icon name="square" size={14} className="i-stop" />
@@ -227,7 +272,7 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
             ))}
           </div>
         )}
-        <p className="composer-note">Answers come only from the tender documents. Check the cited page before you rely on one.</p>
+        <p className="composer-note">Answers come from your own data. Check the cited page before you rely on one.</p>
         {failed && (
           <div className="chat-error" role="alert">
             <span>The agent could not answer: {failed.message}. Check the model keys in Settings.</span>
@@ -236,6 +281,21 @@ export function Chat({ ids, subtitle, bar, initial, preset, suggestions }: Props
         )}
         <span className="visually-hidden" aria-live="polite">{status}</span>
       </form>
+      </div>
+      {about.length > 0 && !empty && (
+        <aside className="chatabout" aria-label="Tenders in this chat">
+          <h2>Tenders in this chat</h2>
+          {about.map((t) => {
+            const d = deadline(t.bid_end_at);
+            return (
+              <Link key={t.tender_id} href={`/tenders/${encodeURIComponent(t.tender_id)}`}>
+                <ScoreRing score={t.score} size={32} />
+                <span><b>{tidyTitle(t.title)}</b><small>{t.ref_no}</small><small className={d?.tone === "bad" || d?.tone === "severe" ? "st-bad" : undefined} suppressHydrationWarning>{d ? `Closes ${d.text}` : "No closing date"}{t.human_decision === "bid" ? ", marked Bid" : ""}</small></span>
+              </Link>
+            );
+          })}
+        </aside>
+      )}
     </div>
   );
 }

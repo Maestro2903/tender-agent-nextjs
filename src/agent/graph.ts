@@ -32,7 +32,9 @@ import { notify } from "./notify";
 import { chunkPages } from "./read/chunker";
 import { PROMPT_VERSION } from "./prompts";
 import { gemHeaderFields, stripGemarptsPages } from "./read/gem";
-import { readPdf } from "./read/pdf";
+import { readDocument } from "./read/document";
+import { MAX_LOOKS } from "./read/ocr";
+import { reader } from "./reading";
 import { evaluateGates } from "./score/gates";
 import { buildQuestions } from "./score/rubric";
 import { scoreTender, seededRandom } from "./score/scorer";
@@ -214,7 +216,7 @@ async function corrigendumChecks(ctx: RunContext, client: PacedClient, base: str
   const db = await getDb(ctx.env);
   const rows = await db
     .prepare(
-      `SELECT tender_id FROM tenders WHERE portal = 'gem' AND duplicate_of IS NULL AND bid_end_at > ?1
+      `SELECT tender_id FROM tenders WHERE portal = 'gem' AND duplicate_of IS NULL AND deleted_at IS NULL AND bid_end_at > ?1
        AND (decision IN ('shortlist', 'review', 'expiring') OR human_decision IN ('bid', 'hold')) ORDER BY bid_end_at LIMIT 8`,
     )
     .bind(new Date().toISOString())
@@ -559,41 +561,17 @@ async function readDocs(ctx: RunContext, state: State): Promise<Update> {
   return withTender(ctx, state, "read", async (t) => {
     if (done(t, "read") || !t.documents.length) return;
     let pages = 0;
+    let looks = MAX_LOOKS;
+    const half = () => !ctx.budget.capUsd || ctx.budget.spentUsd < ctx.budget.capUsd / 2; // the rest is for scoring
     for (const d of t.documents) {
-      const existing = await ctx.store.loadRead(t.tenderId, d.fileId);
-      if (existing && existing.sha256 === d.sha256) continue;
-      const bytes = await ctx.store.fileBytes(d.key);
-      if (!bytes) {
-        t.errors.push(`read ${d.fileId}: file missing from storage`);
-        continue;
-      }
-      const pdf = await readPdf(bytes);
-      const warnings: string[] = [];
-      let pageTexts = pdf.pages;
-      let header: Record<string, string> = {};
-      const looksLikeGemBid = /Bid\s+Number:?\s*GEM\/\d{4}\/[BR]\/\d+/i.test(pageTexts.slice(0, 2).map((p) => p.text).join("\n"));
-      if ((t.listing.portal === "gem" && d.kind === "bid") || looksLikeGemBid) {
-        header = gemHeaderFields(pageTexts);
-        enrichFromHeader(t, header);
-        const stripped = stripGemarptsPages(pageTexts);
-        if (stripped.removed) warnings.push("Removed GeM's unrelated GeMARPTS search block");
-        pageTexts = stripped.pages;
-      }
-      const scans = pageTexts.filter((p) => p.noTextLayer).length;
-      if (scans) warnings.push(`${scans} of ${pageTexts.length} pages have no text layer (scanned); a person should read those pages`);
-      const r: ReadResult = {
-        tenderId: t.tenderId,
-        fileId: d.fileId,
-        sha256: d.sha256,
-        pages: pageTexts,
-        chunks: chunkPages(t.tenderId, d.fileId, pageTexts, ctx.settings.read),
-        headerFields: header,
-        links: pdf.links,
-        warnings,
-      };
-      await ctx.store.saveRead(r);
-      pages += pageTexts.length;
-      if (warnings.length) await ctx.event("read", `${d.fileId}: ${warnings.join("; ")}`, { tenderId: t.tenderId, level: scans ? "warning" : "info" });
+      const x = await readDocument(ctx, t, d, { looks, affordable: half, onHeader: (h) => enrichFromHeader(t, h) });
+      if (x.state === "missing") t.errors.push(`read ${d.fileId}: file missing from storage`);
+      if (x.state !== "read") continue;
+      looks -= x.looked;
+      pages += x.pages;
+      if (x.read || x.figures) await ctx.event("read", `${d.fileId}: read ${x.read} scanned page${x.read === 1 ? "" : "s"}, found ${x.figures} drawing${x.figures === 1 ? "" : "s"} or photo${x.figures === 1 ? "" : "s"}`, { tenderId: t.tenderId });
+      const notes = [...x.warnings, ...(x.stopped ? ["Reading scans stopped at half of the run's budget, so that scoring could go on"] : [])];
+      if (notes.length) await ctx.event("read", `${d.fileId}: ${notes.join("; ")}`, { tenderId: t.tenderId, level: x.unread ? "warning" : "info" });
     }
     mark(t, "read");
     await ctx.store.save(t);
@@ -695,6 +673,17 @@ async function classify(ctx: RunContext, state: State): Promise<Update> {
   });
 }
 
+/**
+ * Items, drawings and terms are not part of the run: it hands every open tender that still needs them to the
+ * reader (reading.ts), which has its own budget per tender, so neither can use up the other's.
+ */
+async function briefNode(ctx: RunContext, state: State): Promise<Update> {
+  if (!ctx.settings.autoRead) return {}; // off: a person starts each one
+  const n = await reader(ctx.env, ctx.baseUrl).catchUp(state.only ?? undefined);
+  if (n) await ctx.event("brief", `${n} tender${n === 1 ? "" : "s"} handed over to be read in full: items, drawings and terms appear on each as they are done`);
+  return {};
+}
+
 async function explainNode(ctx: RunContext, state: State): Promise<Update> {
   return withTender(ctx, state, "explain", async (t) => {
     const card = t.scorecard;
@@ -774,6 +763,7 @@ async function finalize(ctx: RunContext, state: State): Promise<Update> {
     await notify(ctx.env, ctx.settings, {
       key: `run:${ctx.runId}`,
       kind: "run",
+      quiet: run.status === "done" && !run.shortlisted,
       title: `Run ${run.status === "done" ? "finished" : "finished with problems"}: ${run.shortlisted} shortlisted, ${run.review} to review`,
       body: `${run.tendersNew} new and ${run.tendersUpdated} updated tenders; ${run.processed} processed; model cost $${run.costUsd.toFixed(2)}`,
     }, ctx.baseUrl);
@@ -796,6 +786,7 @@ export function buildGraph(ctx: RunContext) {
     .addNode("read", node(readDocs))
     .addNode("extract", node(extract))
     .addNode("classify", node(classify))
+    .addNode("brief", node(briefNode))
     .addNode("explain", node(explainNode))
     .addNode("publish", node(publish))
     .addNode("finalize", node(finalize))
@@ -804,7 +795,8 @@ export function buildGraph(ctx: RunContext) {
     .addConditionalEdges("collect", (s: State) => (s.portalIdx < ctx.settings.portals.length ? "collect" : "triage"), ["collect", "triage"])
     .addConditionalEdges("triage", (s: State) => (s.toScore?.length ? "triage" : "plan"), ["triage", "plan"])
     .addEdge("plan", "next")
-    .addConditionalEdges("next", (s: State) => (s.current ? "download" : "finalize"), ["download", "finalize"])
+    .addConditionalEdges("next", (s: State) => (s.current ? "download" : "brief"), ["download", "brief"])
+    .addEdge("brief", "finalize")
     .addEdge("download", "read")
     .addEdge("read", "extract")
     .addEdge("extract", "classify")

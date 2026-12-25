@@ -21,6 +21,7 @@ services:
       - { key: DEMO_USER, sync: false }
       - { key: DEMO_PASSWORD, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: HELPER_TOKEN, sync: false } # the bidding helper, npm run bid
       - { key: OPENROUTER_API_KEY, sync: false }
       - { key: BROWSERBASE_API_KEY, sync: false }
       - { key: BROWSERBASE_PROJECT_ID, sync: false }

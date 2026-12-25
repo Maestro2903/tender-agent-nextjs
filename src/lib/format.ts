@@ -66,7 +66,7 @@ export const DECISION_TONE: Record<Decision, string> = {
   queued: "info",
 };
 
-export const HUMAN_LABEL: Record<string, string> = { bid: "Bid", no_bid: "No bid", hold: "On hold" };
+export const HUMAN_LABEL: Record<string, string> = { bid: "Bid", no_bid: "No bid", hold: "On hold", cleared: "Decision cleared" };
 
 export const GATE_LABEL: Record<GateStatus, { text: string; tone: string }> = {
   pass: { text: "Pass", tone: "ok" },
@@ -146,21 +146,32 @@ export function renderAnswer(md: string, claims: { claimId: string; tenderId: st
       })
       .replace(/\[unverified\]/g, '<span class="cite unverified" title="The quote for this citation was not found in the PDF">unverified</span>');
   const out: string[] = [];
-  let list: { tag: "ul" | "ol"; items: string[] } | null = null;
+  let list: { tag: "ul" | "ol"; start: number; items: { html: string; sub: string[] }[] } | null = null;
+  let gap = false; // a blank line was just read
   const flush = () => {
-    if (list) out.push(`<${list.tag}>${list.items.join("")}</${list.tag}>`);
+    if (list) {
+      const li = list.items.map((i) => `<li>${i.html}${i.sub.length ? `<ul>${i.sub.map((s) => `<li>${s}</li>`).join("")}</ul>` : ""}</li>`).join("");
+      out.push(list.tag === "ol" ? `<ol${list.start > 1 ? ` start="${list.start}"` : ""}>${li}</ol>` : `<ul>${li}</ul>`);
+    }
     list = null;
   };
   for (const raw of md.split("\n")) {
     const line = raw.trim();
-    const bullet = /^[-*•]\s+(.*)$/.exec(line);
-    const numbered = /^\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || numbered) {
-      const tag = bullet ? "ul" : "ol";
-      if (list && list.tag !== tag) flush();
-      (list ??= { tag, items: [] }).items.push(`<li>${inline((bullet ?? numbered)![1])}</li>`);
+    if (!line) {
+      gap = true; // a list goes on across blank lines
       continue;
     }
+    const bullet = /^[-*•]\s+(.*)$/.exec(line);
+    const numbered = /^(\d+)[.)]\s+(.*)$/.exec(line);
+    // points under a numbered item belong to it, unless a new unindented list starts after a gap
+    if (bullet && list?.tag === "ol" && (/^\s/.test(raw) || !gap)) list.items.at(-1)!.sub.push(inline(bullet[1]));
+    else if (bullet || numbered) {
+      const tag = bullet ? "ul" : "ol";
+      if (list && list.tag !== tag) flush();
+      (list ??= { tag, start: numbered ? Number(numbered[1]) : 1, items: [] }).items.push({ html: inline(bullet ? bullet[1] : numbered![2]), sub: [] });
+    }
+    gap = false;
+    if (bullet || numbered) continue;
     flush();
     const heading = /^#{1,6}\s+(.*)$/.exec(line);
     if (heading) out.push(`<h4>${inline(heading[1])}</h4>`);
@@ -267,6 +278,8 @@ export const fileUrl = (tenderId: string, fileId: string, opts: { page?: number 
 export function claimValue(field: string, value: string): string {
   const v = (value ?? "").trim();
   if (!v) return "–";
+  // tenders read before the parser stopped at the next (Hindi) row still carry the rows after the items
+  if (field === "itemsSummary") return v.replace(/\s*[\u0900-\u097F][\s\S]*$/, "") || v;
   if (/^(true|false)$/i.test(v)) return /^true$/i.test(v) ? "Yes" : "No";
   if (/At$/.test(field)) {
     const iso = parseIstDatetime(v);
@@ -278,3 +291,12 @@ export function claimValue(field: string, value: string): string {
   if (field === "totalQuantity" && /^\d+$/.test(v)) return int(Number(v));
   return v;
 }
+
+/** "Asha Rao" -> "AR", for an avatar. */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "?";

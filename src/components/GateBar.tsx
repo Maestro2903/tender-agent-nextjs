@@ -1,5 +1,5 @@
 /** One small segment per eligibility gate: pass, needs a person, fails. */
-import type { Gate } from "../agent/types";
+import type { Gate } from "@/agent/types";
 
 const tone = (s: Gate["status"]) => (s === "pass" || s === "pass_exempt" ? "ok" : s === "fail" ? "bad" : "warn");
 

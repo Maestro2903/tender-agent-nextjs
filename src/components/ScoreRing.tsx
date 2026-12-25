@@ -1,5 +1,5 @@
 /** Score as a ring: the arc is the score out of 100; colour by band. "–" when System 1 has not answered. */
-import { css } from "../web/page";
+import { css } from "@/web/page";
 
 export function ScoreRing({ score, size = 40, stroke = 3.5 }: { score: number | null; size?: number; stroke?: number }) {
   const r = (size - stroke) / 2;

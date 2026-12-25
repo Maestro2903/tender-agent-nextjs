@@ -5,6 +5,9 @@ if (process.env.VERCEL && !process.env.BACKEND_URL) throw new Error("Set BACKEND
 
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
+  // A page seen in the last minute shows at once when someone comes back to it.
+  experimental: { staleTimes: { dynamic: 60, static: 300 } },
   turbopack: { root: import.meta.dirname },
   async rewrites() {
     // Straight through to the backend: big PDFs never pass through a function, and cookies stay first-party.

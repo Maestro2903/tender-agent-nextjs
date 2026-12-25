@@ -140,6 +140,15 @@ function valueMatches(value: string, source: string): boolean {
   return true;
 }
 
+/** Every number of the span, and nine in ten of its words, stand in the other reading. */
+function alsoIn(source: string, other: string): boolean {
+  if (!valueMatches(source, other)) return false;
+  const words = (s: string) => normalise(s).toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? [];
+  const seen = new Set(words(other));
+  const mine = words(source);
+  return !mine.length || mine.filter((w) => seen.has(w)).length / mine.length >= 0.9;
+}
+
 export function verifyClaim(claim: Claim, pages: Record<string, PageText[]>): Claim {
   const result: Claim = { ...claim, charStart: null, charEnd: null };
   const quote = claim.quote ?? "";
@@ -180,6 +189,13 @@ export function verifyClaim(claim: Claim, pages: Record<string, PageText[]>): Cl
     }
   }
   if (!found) return { ...result, status: "not_found" };
+
+  // A scan is read by a model, so its text alone proves nothing: the second reader must have seen it too.
+  // A quote that runs over the page break is checked against both pages.
+  const from = filePages.findIndex((p) => p.number === found.page);
+  const here = filePages.slice(from, from + (found.end > filePages[from].text.length ? 2 : 1));
+  const scan = here.some((p) => p.ocr) ? { second: here.map((p) => p.ocr?.second ?? p.text).join("\n") } : null;
+  if (scan && (found.status === "verified" || found.status === "moved") && !alsoIn(found.source, scan.second)) found.status = "fuzzy";
 
   const value = claim.value ?? "";
   // The number must be in both the model's quote and the source span we aligned to.

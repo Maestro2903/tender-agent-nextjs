@@ -8,7 +8,7 @@ This is the long version of the "How it works" section in the README. It covers 
 2. **Step.** The director runs graph steps one after another. LangGraph is compiled with `interruptAfter: "*"`, so every step ends at a checkpoint, saved to Postgres by `checkpointer.ts`. Then the alarm re-arms.
 3. **Resume.** If a step throws (network blip, model timeout) it retries with backoff, up to a limit. If the server stops mid-run, the next start resumes from the last checkpoint. Nothing is redone that already finished.
 4. **Cancel.** Stop run sets a flag. The director then marks the run cancelled, but keeps the totals it reached (portals, new tenders, processed) from the last checkpoint.
-5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every slice, so the Runs page shows a per-model breakdown. When the per-run budget is used up, the remaining tenders are queued for the next run, not skipped.
+5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every slice, so the run's page shows a per-model breakdown. When the per-run budget is used up, the remaining tenders are queued for the next run, not skipped.
 
 ## The graph
 
@@ -16,7 +16,7 @@ This is the long version of the "How it works" section in the README. It covers 
 
 ```
 START → load_memory → collect ⟲ (one portal per step) → triage ⟲ (8 listings per step) → plan → next ┬→ download → read → extract → classify → explain → publish → next
-                                                                                                    └→ finalize → END
+                                                                                                    └→ brief → finalize → END
 ```
 
 ### load_memory
@@ -35,7 +35,7 @@ One portal per step, recall-first. Nothing is dropped because a model thinks it 
 - **Dedupe**: same ref number on another portal, or same buyer plus a close title and the same closing day, means the tender joins the existing one.
 
 ### triage
-Scores every new or carried-over listing that has no score yet, so every tender on the board has one. It sends the same rubric as the full score to System 1, but the state holds only what the listing says (title, buyer, place, quantity, and the catalogue products the title matches), and no gates are checked.
+Scores every new or carried-over listing that has no score yet, so every open tender has one. It sends the same rubric as the full score to System 1, but the state holds only what the listing says (title, buyer, place, quantity, and the catalogue products the title matches), and no gates are checked.
 
 What happens next is decided in code (`score/triage.ts`):
 
@@ -54,6 +54,8 @@ GeM: the bid PDF, plus ATC and spec attachments linked from it, saved to Postgre
 
 ### read
 `read/pdf.ts` uses unpdf (pdf.js) to get per-page text and links. A page with almost no text is flagged as scanned. `read/gem.ts` strips GeM's unrelated "GeMARPTS" search block and parses the bid header (bid number, dates, turnover, experience, MSE and startup relaxations) with code. `read/chunker.ts` builds capped markdown chunks with `<!-- page: N -->` anchors.
+
+Scanned pages, and pages of the buyer's own documents that carry a drawing, go to `read/ocr.ts`. The first model turns the page upright if it must, transcribes it and boxes the drawings. A second model, by default from another company, transcribes the scan without seeing the first text. Both texts are stored. The verifier accepts a quote from a scan only when the second text has every number and nine in ten words of it; an empty text never agrees with a full one. The readers are set in Settings and go through OpenRouter; when it refuses (no credit, busy), Claude Sonnet and Haiku take over and the page says so. Scans may use half of a run's budget, so scoring always has the rest.
 
 ### extract
 Header fields parsed by code are kept as-is. Claude (`extract/extractor.ts`) fills in the rest with structured output. Each field comes back as `{value, quote, file_id, page}`.
@@ -90,10 +92,13 @@ Before the full read, a tender sits in **To read** (`queued`) with a listing sco
 ### explain
 Claude writes the "why" for escalated tenders only, in sections (what's asked, what fits, what doesn't, why this decision). Every sentence needs a quote. If less than the threshold share verifies (95% by default), the write-up is hidden and the tender still shows its gates and reasons.
 
+### brief
+Runs once every tender is scored. With "Read documents automatically" on in Settings, it hands every open tender that was never read, or whose files changed, to the document reader (see below). It is off by default.
+
 ### publish / finalize
 Each tender is saved with its scorecard and a history entry. Finalize writes the run summary, per-portal status and alerts, sends notifications (in-app, plus a Slack webhook if one is set) and stores the per-model cost.
 
-## Ask (the chat)
+## Assistant (the chat)
 
 `src/agent/space.ts`. For one to three tenders it builds a context from:
 
@@ -103,11 +108,31 @@ Each tender is saved with its scorecard and a history entry. Finalize writes the
 
 Claude answers with citation markers. Each citation's quote goes through the same verifier, and unverified ones are marked. Facts about our own company are tagged "(our profile)" and carry no citation, because they come from our record, not a tender.
 
+With no tender chosen, `src/agent/assistant.ts` answers instead: Claude runs in a loop with seven tools that look things up (tenders, one tender, its PDFs, our products, our documents, price options, bids). Every tool only reads. A page link appears only if a tool showed that page while answering. A chat belongs to the person who started it (`asks.thread`).
+
+## Read documents
+
+The button on a tender does not start a run. `src/agent/reading.ts` keeps one row per tender in `readings`, with its own budget (Settings, default $2), at most two at a time on Render and four elsewhere. What a person asked for goes before what the agent queued itself. A second click joins the reading that is going. After a restart it continues; pages already read are stored and not paid for again. The page asks `/api/tenders/:id/activity` while something is going on, and shows progress, a lost connection, a stop or a failure in place.
+
+Once the pages are read, `extract/brief.ts` lists the products a few pages at a time (one long answer skips rows), merges what several schedules repeat, then reads the details five products at a time. Code checks each quote, checks that a count stands in the row it is claimed from, and adds the counts up. If the sum is not the "Total Quantity" GeM prints, it goes through again page by page, then reads the bid's own list. A mismatch that is left is shown on the tender.
+
+"Score again" does use a run. If one is going, the tender waits in `meta.waiting_tenders` and gets its own run right after.
+
+## Inbox and notifications
+
+`server/inbox.ts` works the inbox out on every request: bids to finish, undecided tenders closing within 7 days, licences and certificates that run out within 60, a failed last run. Only snoozes are stored, per person, and nothing stays snoozed past the last day before it closes. Notifications are a log of what happened; a finished run with nothing shortlisted is logged as read.
+
+## Bids
+
+`src/agent/bids/` and `helper/`. A bid moves through price, approved, working, (needs a person), submitted. The price options come from code: the product's price range times quantity, and none at all if any line has no price. An approval is for one amount and one version of the tender.
+
+The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match.
+
 ## Company knowledge
 
 `src/agent/kb/company.ts`.
 
-- The **profile** lives in Postgres (`company`, one row) and is edited on the Company page. `client.json` is only the starting point. `loadCompany()` puts the saved record into the knowledge base at the start of every run and every Ask, so the gates, System 1 and Ask all read the same facts. Saving also recomputes the 3-year average turnover and the BIS list the gates use.
+- The **profile** lives in Postgres (`company`, one row) and is edited under Company profile. `client.json` is only the starting point. `loadCompany()` puts the saved record into the knowledge base at the start of every run and every question, so the gates, System 1 and the Assistant all read the same facts. Saving also recomputes the 3-year average turnover and the BIS list the gates use.
 - **Documents** are PDFs or text files. The bytes go to the `files` table (`company/<id>`) and the text is split into page-tagged passages of about 1,400 characters, stored in Postgres (`company_docs.passages`).
 
 ## What's stored where
@@ -127,7 +152,7 @@ user turn      =  tender chunks, catalogue matches, the question   (changes ever
 
 Everything in the system prompt is stable for a deployment, so the Anthropic call marks it `cache_control: ephemeral`. In a run of 60 tenders, the extraction prompt (shared part plus the field glossary) is written to the cache once and read back for every other tender, at a tenth of the input price. The same goes for System 2. Ask also caches its first turn, so follow-up questions on the same tenders reuse the documents too.
 
-Each call reports `cache_read_input_tokens`. The router prices cache reads at 0.1× and cache writes at 1.25×, records the cached tokens per model on the run, and the Runs page shows them. `PROMPT_VERSION` goes into every run's log, so a result can be traced back to the prompt that produced it.
+Each call reports `cache_read_input_tokens`. The router prices cache reads at 0.1× and cache writes at 1.25×, records the cached tokens per model on the run, and Activity shows them. `PROMPT_VERSION` goes into every run's log, so a result can be traced back to the prompt that produced it.
 
 The rules inside each task prompt are enforced by code, not trusted. Quotes are verified against the page, numbers must appear inside their quote, and System 1's probabilities are renormalised. So a prompt change can make the model better or worse at the job, but it can't make unverified facts reach the dashboard.
 

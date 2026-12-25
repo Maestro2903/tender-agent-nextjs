@@ -32,3 +32,21 @@ export const DOC_KINDS: Record<string, string> = {
   test_report: "Test report",
   other: "Other",
 };
+
+/** What a term of the agreement is about, in the order a bid team works through them. */
+export const TERM_TOPICS = {
+  documents: "Documents to submit",
+  eligibility: "Who may bid",
+  sample: "Samples",
+  delivery: "Delivery",
+  installation: "Installation",
+  inspection: "Inspection and testing",
+  payment: "Payment",
+  warranty: "Warranty",
+  support: "Service and support",
+  penalty: "Penalties",
+  security: "Security deposit",
+  legal: "Legal",
+  other: "Other terms",
+} as const;
+export type TermTopic = keyof typeof TERM_TOPICS;

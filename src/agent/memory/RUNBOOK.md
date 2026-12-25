@@ -3,7 +3,18 @@
 ## Purpose
 Every morning, find new government tenders a furniture manufacturer could bid for, read them, score them
 against the client's real catalogue, explain the good ones and the close calls, and put a shortlist in front
-of the MD. The agent never bids, never logs into a seller account, never decides. A person decides.
+of the MD. The agent never decides and never sets a price. It submits a GeM bid only when a person marked the
+tender Bid, chose "The agent bids" and approved the exact amount.
+
+## Bids
+
+- `bids` holds one open bid per tender, `bid_events` its log. Statuses: price, approved, working, needs_person, submitted, withdrawn.
+- An approval covers one amount and one tender version. A corrigendum voids it.
+- `npm run bid` runs on a person's computer, because GeM refuses the server and needs a sign-in. They sign in; the
+  password, OTP, CAPTCHA, EMD and declarations stay with them. `helper/driver.ts` checks the bid number, the amount and the
+  approval right before the last click.
+- GeM's real signed-in bid pages have not been tested, only `fixtures/portals/mock-bid.html`. Watch the first real bid.
+- Needs `HELPER_TOKEN` on the backend and in the helper's `.env`, with `TENDER_DESK_URL` and `ANTHROPIC_API_KEY`.
 
 ## Order of work
 1. Load MAP.md and this file. Resume an unfinished run from its checkpoint if there is one.
@@ -15,6 +26,9 @@ of the MD. The agent never bids, never logs into a seller account, never decides
 6. System 1 answers the rubric questions; code computes the gates, the score and the decision.
 7. System 2 explains only escalated tenders; every sentence carries a verified quote.
 8. Publish to the dashboard; report per-portal counts and status.
+
+Items and terms are read after every tender is scored, with the budget that is left. A detail read from a
+scan counts only when two models read the same; a count only when it stands in its own row.
 
 ## Hard rules
 - Stop a portal and raise a human alert on a CAPTCHA, a bot challenge, a login page or a maintenance page.

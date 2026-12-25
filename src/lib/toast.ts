@@ -8,7 +8,7 @@ export type Tone = "ok" | "info" | "warn" | "bad";
 export interface ToastOptions {
   text?: string;
   tone?: Tone;
-  action?: { label: string; href: string };
+  action?: { label: string; href?: string; run?: () => void };
   ms?: number;
 }
 
@@ -25,6 +25,7 @@ function stack(): HTMLElement {
   if (!el) {
     el = document.createElement("section");
     el.className = "toaster";
+    el.popover = "manual";
     el.setAttribute("aria-label", "Notifications");
     el.setAttribute("aria-live", "polite");
     document.documentElement.appendChild(el);
@@ -41,9 +42,12 @@ export function toast(title: string, opts: ToastOptions = {}) {
   t.innerHTML = `
     <span class="t-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[tone]}</svg></span>
     <div class="t-main"><b>${esc(title)}</b>${opts.text ? `<span>${esc(opts.text)}</span>` : ""}</div>
-    ${opts.action ? `<a class="t-act" href="${esc(opts.action.href)}">${esc(opts.action.label)}</a>` : ""}
+    ${opts.action ? (opts.action.href ? `<a class="t-act" href="${esc(opts.action.href)}">${esc(opts.action.label)}</a>` : `<button type="button" class="t-act">${esc(opts.action.label)}</button>`) : ""}
     <button type="button" class="t-x" aria-label="Dismiss"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
   box.appendChild(t);
+  // to the front of the top layer, so an open sheet or dialog cannot cover it
+  if (box.matches(":popover-open")) box.hidePopover();
+  box.showPopover();
   // at most four visible; the oldest goes first
   while (box.children.length > 4) box.firstElementChild?.remove();
   requestAnimationFrame(() => t.classList.add("in"));
@@ -65,43 +69,8 @@ export function toast(title: string, opts: ToastOptions = {}) {
     timer = window.setTimeout(close, Math.max(1200, left));
   });
   t.querySelector(".t-x")!.addEventListener("click", close);
-  t.querySelector(".t-act")?.addEventListener("click", close);
-}
-
-/** New notifications (alerts, reminders, run results) pop up as toasts on whatever page is open. */
-let lastId = -1;
-let pollTimer = 0;
-export function watchNotifications(fromPage: number): () => void {
-  if (lastId < 0 || fromPage > lastId) lastId = fromPage;
-  clearTimeout(pollTimer);
-  let gone = false;
-  const poll = async () => {
-    if (document.visibilityState === "visible") {
-      try {
-        const r = await fetch(`/api/notifications?after=${lastId}`, { headers: { accept: "application/json" } });
-        if (r.ok) {
-          const d = (await r.json()) as { unread: number; items: { id: number; kind: string; title: string; body: string; tender_id: string | null }[] };
-          for (const n of d.items) {
-            lastId = Math.max(lastId, n.id);
-            toast(n.title, {
-              text: n.body ? n.body.slice(0, 140) : undefined,
-              tone: n.kind === "alert" ? "warn" : n.kind === "deadline" ? "warn" : "info",
-              action: n.tender_id ? { label: "Open", href: `/tenders/${encodeURIComponent(n.tender_id)}` } : { label: "View", href: "/notifications" },
-              ms: 8000,
-            });
-          }
-          for (const badge of Array.from(document.querySelectorAll<HTMLElement>("[data-unread]"))) {
-            badge.textContent = d.unread > 99 ? "99+" : String(d.unread);
-            badge.hidden = d.unread === 0;
-          }
-        }
-      } catch {}
-    }
-    if (!gone) pollTimer = window.setTimeout(poll, 30_000);
-  };
-  pollTimer = window.setTimeout(poll, 15_000);
-  return () => {
-    gone = true;
-    clearTimeout(pollTimer);
-  };
+  t.querySelector(".t-act")?.addEventListener("click", () => {
+    close();
+    opts.action?.run?.();
+  });
 }

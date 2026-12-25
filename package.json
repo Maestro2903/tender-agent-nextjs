@@ -11,7 +11,9 @@
     "start:api": "node --import tsx server/index.ts",
     "check": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "import": "node --env-file=.env --import tsx scripts/import-local.ts"
+    "bid": "node --env-file=.env helper/index.ts",
+    "import": "node --env-file=.env --import tsx scripts/import-local.ts",
+    "ocr:bench": "node --env-file=.env --import tsx scripts/ocr-bench.mts"
   },
   "engines": {
     "node": "24.x"
@@ -24,6 +26,7 @@
     "@langchain/langgraph-checkpoint": "^1.2.3",
     "hono": "^5.0.5",
     "next": "^16.5.3",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.7.284",
     "pg": "^8.23.1",
     "puppeteer-core": "^26.3.0",

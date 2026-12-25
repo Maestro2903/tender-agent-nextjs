@@ -1,34 +1,42 @@
-import "../styles/global.css";
+import "@/styles/global.css";
+import "@/styles/frame.css";
+import "@/styles/surface.css";
+import "@/styles/records.css";
 import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Mukta } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
+// One family for everything, served from our own address; Mukta draws the Hindi in GeM's documents.
+const sans = Geist({ subsets: ["latin"], variable: "--f-sans" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--f-mono" });
+const hindi = Mukta({ subsets: ["devanagari"], weight: ["400", "500", "600"], variable: "--f-hindi", preload: false });
+
 export const metadata: Metadata = {
-  title: { default: "Tender desk", template: "%s · Tender desk" },
-  description: "Government tenders, read and scored against our catalogue",
+  // no title here: each page writes its own <title> (Page.tsx), and the first one on the page wins
+  description: "Government tenders, read and scored against your products",
   icons: { icon: "/favicon.svg" },
   robots: { index: false },
 };
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f2ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
 
 // Before the first paint, so a remembered theme never flashes.
 const THEME = `try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}`;
+// Focus rings only for people who move with the keyboard (see :focus-visible in global.css).
+const KEYS = `addEventListener("keydown",e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^(Tab|Arrow|Home$|End$|[jk]$)/.test(e.key))document.documentElement.dataset.keys=""},true);addEventListener("pointerdown",()=>{delete document.documentElement.dataset.keys},true)`;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The sidebar can fold to icons; the choice is a cookie so the server draws it right on the first paint.
   const folded = (await cookies()).get("td_side")?.value === "collapsed";
   return (
-    <html lang="en-IN" data-side={folded ? "collapsed" : undefined} suppressHydrationWarning>
+    <html lang="en-IN" className={`${sans.variable} ${mono.variable} ${hindi.variable}`} data-side={folded ? "collapsed" : undefined} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Instrument+Sans:wght@500;600&family=Mukta:wght@400;500;600&display=swap" rel="stylesheet" />
-        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME};${KEYS}` }} />
       </head>
       <body>{children}</body>
     </html>

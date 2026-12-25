@@ -8,7 +8,6 @@
 # build and local runtime state
 node_modules/
 dist/
-.astro/
 .wrangler/
 .cloudflare/
 .DS_Store
@@ -22,3 +21,7 @@ fixtures/**/*.pdf
 next-env.d.ts
 *.tsbuildinfo
 .vercel
+
+# local notes for coding agents
+AGENTS.md
+CLAUDE.md

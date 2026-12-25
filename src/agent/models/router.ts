@@ -29,6 +29,8 @@ export interface ChatOptions<T> {
   maxTokens?: number;
   model?: string; // overrides the role's model
   effort?: Effort;
+  pdf?: string; // a PDF for the model to look at with the first turn, base64 (Claude or OpenRouter)
+  fallback?: string; // the model that answers when this one cannot
   cacheFirstTurn?: boolean; // cache the first user turn (e.g. tender documents reused across questions)
 }
 
@@ -120,6 +122,8 @@ const split = (id: string) => {
 
 export class ChatRouter {
   private anthropic: Anthropic | null = null;
+  /** Why OpenRouter does not take PDFs now (no credit): asked once, not again for every page. */
+  refused: string | null = null;
 
   constructor(private env: Env, public settings: Settings, public budget: RunBudget) {}
 
@@ -144,6 +148,21 @@ export class ChatRouter {
   }
 
   async complete<T = unknown>(role: Role, system: string, turns: ChatTurn[], opts: ChatOptions<T> = {}): Promise<ChatResult<T>> {
+    const { fallback, ...own } = opts;
+    if (!fallback || fallback === opts.model) return this.answer(role, system, turns, own);
+    const next = () => this.answer(role, system, turns, { ...own, model: fallback });
+    const files = !!opts.pdf && !!opts.model?.startsWith("openrouter/");
+    if (files && this.refused) return next();
+    try {
+      return await this.answer(role, system, turns, own);
+    } catch (e) {
+      if (e instanceof BudgetExceeded) throw e;
+      if (files && /HTTP 40[123]/.test((e as Error).message)) this.refused = (e as Error).message;
+      return next();
+    }
+  }
+
+  private async answer<T>(role: Role, system: string, turns: ChatTurn[], opts: ChatOptions<T>): Promise<ChatResult<T>> {
     this.budget.check();
     const { id, fellBackFrom } = this.resolve(role, opts.model);
     const { provider, model } = split(id);
@@ -172,7 +191,9 @@ export class ChatRouter {
     const messages: Anthropic.Beta.BetaMessageParam[] = turns.map((t, i) => ({
       role: t.role,
       content:
-        i === 0 && opts.cacheFirstTurn
+        i === 0 && opts.pdf
+          ? [{ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: opts.pdf } }, { type: "text" as const, text: t.content }]
+          : i === 0 && opts.cacheFirstTurn
           ? [{ type: "text" as const, text: t.content, cache_control: { type: "ephemeral" as const } }]
           : t.content,
     }));
@@ -223,6 +244,7 @@ export class ChatRouter {
   // ------------------------------------------------------------ Gemini
 
   private async callGemini<T>(model: string, system: string, turns: ChatTurn[], opts: ChatOptions<T>): Promise<ChatResult<T>> {
+    if (opts.pdf) throw new ModelUnavailable("Only Claude reads the pages here");
     const key = secret(this.env, "GEMINI_API_KEY");
     if (!key) throw new ModelUnavailable("GEMINI_API_KEY is not set");
     const body: Record<string, unknown> = {
@@ -265,7 +287,12 @@ export class ChatRouter {
     const body: Record<string, unknown> = {
       model,
       max_tokens: opts.maxTokens ?? 8_000,
-      messages: [{ role: "system", content: system }, ...turns],
+      messages: [
+        { role: "system", content: system },
+        ...turns.map((t, i) => (i === 0 && opts.pdf ? { role: t.role, content: [{ type: "file", file: { filename: "page.pdf", file_data: `data:application/pdf;base64,${opts.pdf}` } }, { type: "text", text: t.content }] } : t)),
+      ],
+      // the model itself looks at the page; nobody may keep the document
+      ...(opts.pdf ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }], provider: { data_collection: "deny" }, reasoning: { effort: opts.effort ?? "low" } } : {}),
       usage: { include: true },
       ...(opts.schema
         ? { response_format: { type: "json_schema", json_schema: { name: "output", strict: true, schema: jsonSchemaOf(opts.schema) } } }
