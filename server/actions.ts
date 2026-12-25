@@ -21,7 +21,7 @@ import type { Listing } from "../src/agent/types";
 import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/lib/auth";
 import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
-import { env, publicUrl, type App } from "./context";
+import { env, formOf, publicUrl, Refused, type App } from "./context";
 import { shell } from "./pages";
 
 export const actions = new Hono<App>();
@@ -31,7 +31,7 @@ const COOKIE_FLAGS = `Path=/; HttpOnly; SameSite=Lax${publicUrl.startsWith("http
 // ------------------------------------------------------------------ sign-in
 
 actions.post("/api/login", async (c) => {
-  const form = await c.req.raw.formData();
+  const form = await formOf(c);
   const id = String(form.get("id") ?? "").trim().slice(0, 60);
   const password = String(form.get("password") ?? "").slice(0, 200);
   const next = String(form.get("next") ?? "/");
@@ -55,6 +55,9 @@ actions.post("/api/logout", (c) => {
   return c.redirect("/login", 303);
 });
 
+/** A whole number from the address, 0 for anything else. */
+const whole = (v: string | undefined) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(Number(v)) || 0));
+
 // ------------------------------------------------------------------ runs
 
 /** Start a run by hand (or return the one already going). */
@@ -75,7 +78,7 @@ actions.get("/api/run/status", async (c) => {
   const ledger = new Ledger(env);
   const { runId, run } = await director(env).status();
   const watch = c.req.query("run");
-  const after = Number(c.req.query("after") ?? 0);
+  const after = whole(c.req.query("after"));
   const events = watch ? await ledger.events(watch, after) : [];
   const watched = watch && watch !== runId ? await ledger.getRun(watch) : null;
   return c.json({ running: !!runId, runId, run, watched, events });
@@ -84,6 +87,7 @@ actions.get("/api/run/status", async (c) => {
 /** Run the schedule check now. The Vercel cron calls this, which also wakes the server. */
 actions.post("/api/tick", async (c) => {
   const at = c.req.query("at");
+  if (at && Number.isNaN(Date.parse(at))) throw new Refused("at: that date is not valid");
   const log = await tick(env, at ? new Date(at) : new Date(), publicUrl);
   return c.json({ log });
 });
@@ -104,7 +108,7 @@ const back = (msg: string) => `/add?error=${encodeURIComponent(msg)}`;
 
 /** Add a tender by uploading its PDFs, then process just that tender. */
 actions.post("/api/tenders/add", async (c) => {
-  const form = await c.req.raw.formData();
+  const form = await formOf(c);
   const store = new TenderStore(env);
   const title = String(form.get("title") ?? "").trim();
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
@@ -156,7 +160,7 @@ const ALLOWED = new Set(["bid", "no_bid", "hold"]);
 /** A person's decision. The only code path that writes the human_* columns. */
 actions.post("/api/tenders/:id/decide", async (c) => {
   const id = c.req.param("id");
-  const form = await c.req.raw.formData();
+  const form = await formOf(c);
   const decision = String(form.get("decision") ?? "");
   const reason = String(form.get("reason") ?? "").trim().slice(0, 2000);
   if (!ALLOWED.has(decision) || !reason) return c.redirect(`/tenders/${encodeURIComponent(id)}?saved=error`, 303);
@@ -181,7 +185,11 @@ actions.post("/api/tenders/:id/decide", async (c) => {
   return c.redirect(`/tenders/${encodeURIComponent(id)}?saved=1${decision === "bid" ? "#bid" : ""}`, 303);
 });
 
-actions.get("/api/tenders/:id/activity", async (c) => c.json(await activity(c.req.param("id"))));
+actions.get("/api/tenders/:id/activity", async (c) => {
+  const id = c.req.param("id");
+  if ((await new TenderStore(env).knownVersion(id)) === null) return c.json({ error: "Tender not found" }, 404);
+  return c.json(await activity(id));
+});
 
 /** Read the pages, items and terms. Nothing here waits for a run, and nobody leaves the page. */
 actions.post("/api/tenders/:id/read", async (c) => {
@@ -272,7 +280,7 @@ const DEMO_ASKS_PER_DAY = 20;
 /** Agent space: answer a question about one to three tenders, with verified citations. */
 actions.post("/api/ask", async (c) => {
   const body = (await c.req.json().catch(() => null)) as { thread?: string; tenderIds?: string[]; question?: string; history?: ChatTurn[] } | null;
-  const ids = (body?.tenderIds ?? []).filter((x) => typeof x === "string").slice(0, 3);
+  const ids = (Array.isArray(body?.tenderIds) ? body.tenderIds : []).filter((x) => typeof x === "string").slice(0, 3);
   const question = String(body?.question ?? "").trim().slice(0, 2000);
   if (!question) return c.json({ error: "Ask a question" }, 400);
   if (c.get("role") === "viewer") {
@@ -285,7 +293,7 @@ actions.post("/api/ask", async (c) => {
   }
   try {
     const settings = await loadSettings(env);
-    const history = (body?.history ?? []).slice(-8);
+    const history = (Array.isArray(body?.history) ? body.history : []).slice(-8);
     const res = ids.length ? await ask(env, settings, ids, question, history) : await assist(env, settings, question, history);
     const db = await getDb(env);
     const id = crypto.randomUUID();
@@ -336,7 +344,7 @@ actions.post("/api/notifications", async (c) => {
 /** New notifications since an id, for the toasts; plus the unread count for the badge. */
 actions.get("/api/notifications", async (c) => {
   const db = await getDb(env);
-  const after = Math.max(0, Number(c.req.query("after")) || 0);
+  const after = whole(c.req.query("after"));
   const [items, unread] = await Promise.all([
     db
       .prepare("SELECT id, kind, title, body, tender_id, created_at FROM notifications WHERE id > ?1 ORDER BY id ASC LIMIT 5")
@@ -361,7 +369,7 @@ const model = (v: FormDataEntryValue | null, fallback: string) => {
 };
 
 actions.post("/api/settings", async (c) => {
-  const f = await c.req.raw.formData();
+  const f = await formOf(c);
   const cur = await loadSettings(env);
   const runTime = String(f.get("runTime") ?? cur.runTime);
   if (hmToMinutes(runTime) === null) return c.redirect("/settings?error=time", 303);
@@ -427,7 +435,7 @@ const MAX_BYTES = 20 * 1024 * 1024;
 
 /** Upload company documents (PDF or text). Their text becomes passages the Ask agent can search. */
 actions.post("/api/company/docs", async (c) => {
-  const form = await c.req.raw.formData();
+  const form = await formOf(c);
   const kind = String(form.get("kind") ?? "other");
   const uploads = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 10);
   if (!uploads.length) return c.redirect("/company?docerror=none#documents", 303);

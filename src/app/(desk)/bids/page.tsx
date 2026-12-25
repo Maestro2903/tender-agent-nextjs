@@ -56,7 +56,7 @@ export default async function Route() {
           </div>
         </div>
       ) : (
-        <div className="card empty dotted"><span className="glyph"><Icon name="gavel" size={20} /></span><h2>No bids yet</h2><p>Open a tender, press Decide and choose Bid. It shows up here for its price.</p><div className="actions"><Link className="btn primary" href="/">Go to the board</Link></div></div>
+        <div className="card empty dotted"><span className="glyph"><Icon name="gavel" size={20} /></span><h2>No bids yet</h2><p>Open a tender, press Decide and choose Bid. It shows up here for its price.</p><div className="actions"><Link className="btn primary" href="/">Go to tenders</Link></div></div>
       )}
     </Page>
   );

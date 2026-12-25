@@ -5,3 +5,16 @@ export type App = { Variables: { user: string; role: Role } };
 
 /** Where people open the dashboard (links in notifications, the cookie's Secure flag). */
 export const publicUrl = (env.PUBLIC_URL ?? "http://localhost:3100").split(",")[0].trim().replace(/\/$/, "");
+
+/** Something the caller got wrong. The message is shown to them as it is (index.ts answers with it). */
+export class Refused extends Error {
+  constructor(message: string, readonly status: 400 | 404 = 400) {
+    super(message);
+  }
+}
+
+/** The form that was sent; anything else is refused, not a server error. */
+export const formOf = (c: { req: { raw: Request } }): Promise<FormData> =>
+  c.req.raw.formData().catch(() => {
+    throw new Refused("Send this as a form");
+  });

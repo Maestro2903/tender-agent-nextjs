@@ -530,3 +530,17 @@ tr[data-href] { cursor: pointer; }
 .runtable .rowgo { padding: 0 16px 0 0; width: 30px; }
 .main .rstatus { display: inline-flex; align-items: center; vertical-align: middle; line-height: 20px; }
 .main .runtable .rstatus { display: flex; }
+
+/* ------------------------------------------------------------------ small screens and lists */
+.news ul { margin: 0; padding: 0; list-style: none; }
+@media (max-width: 720px) {
+  .days:not(.segs) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+  .days:not(.segs) label { width: auto; font-size: 12px; }
+}
+@media (max-width: 720px) {
+  .toolbar:has(#q) { flex-wrap: wrap; }
+  .toolbar:has(#q) .inputicon { flex: 1 0 100%; max-width: none; }
+}
+@media (max-width: 900px) {
+  .rowwrap:has(.rowpick) .title { padding-right: 32px; } /* the checkbox sits in this corner */
+}

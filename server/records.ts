@@ -25,16 +25,14 @@ import { COMPANY, SEGMENTS, setPath, TENDER } from "../src/lib/company-schema";
 import { DECISION_LABEL, fmtIst, HUMAN_LABEL, PORTAL_NAME } from "../src/lib/format";
 import { LANES, type LaneId } from "../src/lib/lanes";
 import { snooze } from "./inbox";
-import { env, publicUrl, type App } from "./context";
+import { env, formOf, publicUrl, Refused, type App } from "./context";
 
 export const records = new Hono<App>();
 
-class Refused extends Error {}
-const no = (message: string): never => {
-  throw new Refused(message);
+const no = (message: string, status: 400 | 404 = 400): never => {
+  throw new Refused(message, status);
 };
 records.onError((e, c) => {
-  if (e instanceof Refused) return c.json({ error: e.message }, 400);
   if (e instanceof z.ZodError) return c.json({ error: `${e.issues[0].path.join(".") || "That"}: ${e.issues[0].message}` }, 400);
   throw e;
 });
@@ -45,11 +43,17 @@ const line = z.string().trim().max(500);
 
 // ------------------------------------------------------------------ tenders
 
-const getTender = async (id: string) => (await new TenderStore(env).get(id)) ?? no("That tender does not exist");
+const getTender = async (id: string) => (await new TenderStore(env).get(id)) ?? no("That tender does not exist", 404);
+/** All of them, before anything changes, so one wrong id leaves the rest as they were. */
+const mustExist = async (ids: string[]) => {
+  const store = new TenderStore(env);
+  for (const id of ids) if ((await store.knownVersion(id)) === null) no("That tender does not exist", 404);
+};
 
 /** Corrects what is known about a tender. null gives a field back to the document. */
 records.patch("/api/tenders/:id", async (c) => {
   const { set } = await body(c, z.object({ set: z.record(z.string(), z.union([z.string().trim().max(1000), z.number().finite().nonnegative().max(1e13), z.null()])) }));
+  if (!Object.keys(set).length) no("There is nothing to change");
   const store = new TenderStore(env);
   const t = await getTender(c.req.param("id"));
   const edits = (await store.edits(t.tenderId)) ?? {};
@@ -86,7 +90,7 @@ records.patch("/api/tenders/:id", async (c) => {
 records.post("/api/tenders/:id/documents", async (c) => {
   const store = new TenderStore(env);
   const t = await getTender(c.req.param("id"));
-  const uploads = (await c.req.raw.formData()).getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 8);
+  const uploads = (await formOf(c)).getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 8);
   if (!uploads.length) no("Choose at least one PDF");
   const read = await Promise.all(uploads.map(async (f) => {
     if (f.size > 24 * 1024 * 1024) no(`${f.name} is larger than 24 MB`);
@@ -149,8 +153,8 @@ async function releaseBid(id: string, by: string, doing: string): Promise<void> 
 /** No bid or Hold for several at once. A Bid is decided one tender at a time. */
 records.post("/api/tenders/decide", async (c) => {
   const { ids, decision, reason } = await body(c, z.object({ ids: Ids, decision: z.enum(["no_bid", "hold"]), reason: line.min(1, "Give a reason") }));
+  await mustExist(ids);
   for (const id of ids) {
-    await getTender(id);
     await releaseBid(id, c.get("user"), "set aside");
     await record(id, decision, reason, c.get("user"));
   }
@@ -158,6 +162,7 @@ records.post("/api/tenders/decide", async (c) => {
 });
 records.post("/api/tenders/undecide", async (c) => {
   const { ids } = await body(c, z.object({ ids: Ids }));
+  await mustExist(ids);
   for (const id of ids) {
     await releaseBid(id, c.get("user"), "opened again");
     await record(id, null, "Back to undecided", c.get("user"));
@@ -198,13 +203,14 @@ records.post("/api/tenders/:id/tasks", async (c) => {
 records.patch("/api/tasks/:id", async (c) => {
   const { title, done } = await body(c, z.object({ title: line.min(1).optional(), done: z.boolean().optional() }));
   const db = await getDb(env);
+  if (!(await db.prepare("SELECT 1 AS x FROM tasks WHERE id = ?1").bind(c.req.param("id")).first())) no("That item does not exist", 404);
   if (title) await db.prepare("UPDATE tasks SET title = ?2 WHERE id = ?1").bind(c.req.param("id"), title).run();
   if (done !== undefined) await db.prepare("UPDATE tasks SET done_at = ?2, done_by = ?3 WHERE id = ?1").bind(c.req.param("id"), done ? nowIso() : null, done ? c.get("user") : null).run();
   return c.json({ ok: true });
 });
 records.delete("/api/tasks/:id", async (c) => {
   const r = await (await getDb(env)).prepare("DELETE FROM tasks WHERE id = ?1 RETURNING tender_id, title").bind(c.req.param("id")).first();
-  return c.json({ ok: true, ...r });
+  return r ? c.json({ ok: true, ...r }) : c.json({ error: "That item does not exist" }, 404);
 });
 
 /** What this tender needs before a bid, from its own fields and checks. No model. */
@@ -262,7 +268,7 @@ records.post("/api/products", async (c) => {
 records.post("/api/products/:id/photo", async (c) => {
   await loadCompany(env);
   const p = getKb().product(c.req.param("id")) ?? no("That product does not exist");
-  const f = (await c.req.raw.formData()).get("photo");
+  const f = (await formOf(c)).get("photo");
   if (!(f instanceof File) || !f.size) no("Choose a photo");
   if ((f as File).size > 5 * 1024 * 1024) no("The photo is larger than 5 MB");
   const image = await savePhoto(env, p.id, new Uint8Array(await (f as File).arrayBuffer())).catch((e: Error) => no(e.message));
@@ -319,7 +325,7 @@ records.patch("/api/company", async (c) => {
 
 /** Reads a file into proposals. The file is not kept, and nothing is saved until a person ticks it. */
 records.post("/api/company/read", async (c) => {
-  const f = (await c.req.raw.formData()).get("file");
+  const f = (await formOf(c)).get("file");
   if (!(f instanceof File) || !f.size) no("Choose a file");
   const file = f as File;
   if (file.size > 20 * 1024 * 1024) no("The file is larger than 20 MB");
@@ -332,7 +338,7 @@ records.post("/api/company/read", async (c) => {
 });
 
 records.patch("/api/company/docs/:id", async (c) => {
-  const { name, kind } = await body(c, z.object({ name: z.string().trim().min(1, "Give it a name").max(200), kind: z.string().refine((k) => k in DOC_KINDS, "Choose a kind") }));
+  const { name, kind } = await body(c, z.object({ name: z.string().trim().min(1, "Give it a name").max(200), kind: z.string().refine((k) => Object.hasOwn(DOC_KINDS, k), "Choose a kind") }));
   const r = await (await getDb(env)).prepare("UPDATE company_docs SET name = ?2, kind = ?3 WHERE id = ?1 AND deleted_at IS NULL").bind(c.req.param("id"), name, kind).run();
   return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "That document does not exist" }, 404);
 });
@@ -341,6 +347,8 @@ records.patch("/api/company/docs/:id", async (c) => {
 
 records.patch("/api/chats/:id", async (c) => {
   const { title } = await body(c, z.object({ title: line.min(1, "Give it a name").max(120) }));
+  const mine = await (await getDb(env)).prepare("SELECT 1 AS x FROM asks WHERE thread = ?1 AND by = ?2 LIMIT 1").bind(c.req.param("id"), c.get("user")).first();
+  if (!mine) no("That chat does not exist", 404);
   await (await getDb(env)).prepare("INSERT INTO chat_names (thread, by, title) VALUES (?1, ?2, ?3) ON CONFLICT (thread, by) DO UPDATE SET title = ?3").bind(c.req.param("id"), c.get("user"), title).run();
   return c.json({ ok: true });
 });
@@ -353,8 +361,8 @@ records.post("/api/inbox/snooze", async (c) => {
 });
 records.patch("/api/notifications/:id", async (c) => {
   const { read } = await body(c, z.object({ read: z.boolean() }));
-  await (await getDb(env)).prepare("UPDATE notifications SET read_at = ?2 WHERE id = ?1").bind(Number(c.req.param("id")) || 0, read ? nowIso() : null).run();
-  return c.json({ ok: true });
+  const r = await (await getDb(env)).prepare("UPDATE notifications SET read_at = ?2 WHERE id = ?1").bind(Number(c.req.param("id")) || 0, read ? nowIso() : null).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "That notification does not exist" }, 404);
 });
 records.delete("/api/notifications", async (c) => {
   const { ids } = await body(c, z.object({ ids: z.array(z.number().int()).max(500).optional() }));
@@ -372,9 +380,11 @@ records.post("/api/delete", async (c) => {
   const { kind, ids } = await body(c, Targets);
   const db = await getDb(env);
   const by = c.get("user");
+  const found = (r: { meta: { changes: number } }) => r.meta.changes || no(`That ${kind} does not exist`, 404);
   if (kind === "product") await loadCompany(env);
   // look at all of them first, so a refusal changes nothing
   if (kind === "tender") {
+    await mustExist(ids);
     for (const id of ids) {
       const bid = await new Bids(env).forTender(id);
       if (bid && !["price", "approved"].includes(bid.status)) no(bid.status === "submitted" ? "A bid was submitted for this tender, so it stays on record" : "The agent is bidding on this tender. Withdraw the bid first");
@@ -385,9 +395,9 @@ records.post("/api/delete", async (c) => {
       await releaseBid(id, by, "deleted");
       await db.prepare("UPDATE tenders SET deleted_at = ?2 WHERE tender_id = ?1").bind(id, nowIso()).run();
       await new TenderStore(env).addChange(id, (await new TenderStore(env).knownVersion(id)) ?? 1, `${by} deleted this tender`);
-    } else if (kind === "product") await deleteProduct(env, getKb().product(id) ?? no("That product does not exist"), by);
-    else if (kind === "document") await db.prepare("UPDATE company_docs SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run();
-    else await db.prepare("UPDATE asks SET deleted_at = ?3 WHERE thread = ?1 AND by = ?2").bind(id, by, nowIso()).run();
+    } else if (kind === "product") await deleteProduct(env, getKb().product(id) ?? no("That product does not exist", 404), by);
+    else if (kind === "document") found(await db.prepare("UPDATE company_docs SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run());
+    else found(await db.prepare("UPDATE asks SET deleted_at = ?3 WHERE thread = ?1 AND by = ?2").bind(id, by, nowIso()).run());
   }
   if (kind === "product") await loadCompany(env);
   return c.json({ ok: true });
@@ -396,13 +406,15 @@ records.post("/api/delete", async (c) => {
 records.post("/api/restore", async (c) => {
   const { kind, ids } = await body(c, Targets);
   const db = await getDb(env);
+  const found = (r: { meta: { changes: number } }) => r.meta.changes || no(`That ${kind} does not exist`, 404);
+  if (kind === "tender") await mustExist(ids);
   for (const id of ids) {
     if (kind === "tender") {
       await db.prepare("UPDATE tenders SET deleted_at = NULL WHERE tender_id = ?1").bind(id).run();
       await new TenderStore(env).addChange(id, (await new TenderStore(env).knownVersion(id)) ?? 1, `${c.get("user")} restored this tender`);
-    } else if (kind === "product") await db.prepare("UPDATE products SET deleted_at = NULL WHERE id = ?1").bind(id).run();
-    else if (kind === "document") await db.prepare("UPDATE company_docs SET deleted_at = NULL WHERE id = ?1").bind(id).run();
-    else await db.prepare("UPDATE asks SET deleted_at = NULL WHERE thread = ?1 AND by = ?2").bind(id, c.get("user")).run();
+    } else if (kind === "product") found(await db.prepare("UPDATE products SET deleted_at = NULL WHERE id = ?1").bind(id).run());
+    else if (kind === "document") found(await db.prepare("UPDATE company_docs SET deleted_at = NULL WHERE id = ?1").bind(id).run());
+    else found(await db.prepare("UPDATE asks SET deleted_at = NULL WHERE thread = ?1 AND by = ?2").bind(id, c.get("user")).run());
   }
   if (kind === "product") await loadCompany(env);
   return c.json({ ok: true });

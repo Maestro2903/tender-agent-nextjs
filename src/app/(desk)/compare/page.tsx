@@ -69,7 +69,7 @@ export default async function Route(props: PageProps) {
                   </tr>
                 );
               })}
-              <tr><td className="muted">Why</td>{[x, y].map((t, ki) => <td key={ki} className="small">{t.scorecard?.reasons.slice(0, 2).join(" ") ?? ""}</td>)}</tr>
+              <tr><td className="muted">Why</td>{[x, y].map((t, ki) => <td key={ki} className="small">{t.scorecard?.reasons.slice(0, 2).map((r, i) => <div key={i}>{r}</div>)}</td>)}</tr>
             </tbody>
           </table>
         </div>

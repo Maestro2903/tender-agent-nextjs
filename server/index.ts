@@ -11,7 +11,7 @@ import { director, tick } from "../src/agent/scheduler";
 import { istParts } from "../src/agent/time";
 import { COOKIE, passwordConfigured, readSession, sameSecret } from "../src/lib/auth";
 import { actions } from "./actions";
-import { env, publicUrl, type App } from "./context";
+import { env, publicUrl, Refused, type App } from "./context";
 import { pages } from "./pages";
 import { records } from "./records";
 
@@ -62,7 +62,12 @@ app.route("/data", pages);
 app.route("/", records);
 app.route("/", actions);
 app.notFound((c) => c.json({ error: "Not found" }, 404));
+/** Postgres: text for a number, a number out of range, a zero byte. The caller sent it, so it is not our failure. */
+const BAD_VALUE = new Set(["22P02", "22003", "22021", "22P05"]);
+
 app.onError((e, c) => {
+  if (e instanceof Refused) return c.json({ error: e.message }, e.status);
+  if (BAD_VALUE.has((e as { code?: string }).code ?? "")) return c.json({ error: "That value is not valid" }, 400);
   console.error(c.req.method, c.req.path, e);
   return c.json({ error: "Something went wrong on the server" }, 500);
 });
