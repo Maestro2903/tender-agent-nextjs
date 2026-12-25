@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { DECISION_MODELS, MODEL_OPTIONS } from "@/agent/settings-options";
 import { fileSize, fmtIst, int } from "@/lib/format";
 import type { HealthView, HistoryView, MeView, PeopleView, SettingsView, Shell } from "@/lib/views";
+import { alertsCheck } from "@/lib/alerts-check";
 import { langOf } from "@/lib/i18n";
 import { load } from "@/web/backend";
 import { gmailReady } from "@/web/gmail";
@@ -98,6 +99,10 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
   const lang = section === "language" ? langOf((await cookies()).get("td_lang")?.value) : null;
   const all = team || well || past || self || lang ? null : await load<SettingsView>("/settings");
   const mail = gmailReady();
+  if (well && !mail && well.ways.includes("email")) {
+    const left = alertsCheck(well.ways.filter((w) => w !== "email"));
+    well.checks = well.checks.map((c) => (c.id === "alerts" ? { ...c, ...left, text: `${left.text}. Email waits for the Gmail settings on Vercel` } : c));
+  }
   const now = ALL.find((x) => x.id === section)!;
   const error = sp.get("error");
   const whole = (n: number) => Math.round(n * 100);

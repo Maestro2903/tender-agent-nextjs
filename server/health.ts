@@ -7,6 +7,7 @@ import { RUN_CATCH_UP_MIN } from "../src/agent/scheduler";
 import { loadSettings } from "../src/agent/settings";
 import { nowIso } from "../src/agent/time";
 import { fmtIst } from "../src/lib/format";
+import { alertsCheck } from "../src/lib/alerts-check";
 import type { HealthView } from "../src/lib/views";
 import { can, env, publicUrl, Refused, type App } from "./context";
 import { dataView } from "./data";
@@ -27,20 +28,22 @@ health.get("/health/deep", async (c) => {
 
 health.get("/data/health", async (c) => {
   const db = await getDb(env);
-  const [s, data, run, problems] = await Promise.all([
+  const [s, data, run, problems, phones] = await Promise.all([
     loadSettings(env), dataView(),
     db.prepare("SELECT status, started_at FROM runs WHERE trigger = 'schedule' ORDER BY started_at DESC LIMIT 1").first<{ status: string; started_at: string }>(),
     db.prepare("SELECT * FROM problems ORDER BY fixed_at IS NOT NULL, last_at DESC LIMIT 100").all<Problem>(),
+    db.prepare("SELECT COUNT(*) AS n FROM push_devices").first<{ n: number }>(),
   ]);
-  const missed = await missedRun(env, s, RUN_CATCH_UP_MIN), days = (iso: string) => Math.round((Date.parse(iso) - Date.now()) / 86_400_000), told = s.alertEmails.length > 0 || !!s.notifyWebhook;
+  const missed = await missedRun(env, s, RUN_CATCH_UP_MIN), days = (iso: string) => Math.round((Date.parse(iso) - Date.now()) / 86_400_000), devices = phones?.n ?? 0;
+  const ways = [s.alertEmails.length && "email", s.notifyWebhook && "Slack", devices && `${devices} phone${devices === 1 ? "" : "s"} or computer${devices === 1 ? "" : "s"}`].filter((x) => typeof x === "string" && x !== "") as string[];
   const old = data.lastBackup ? -days(data.lastBackup.at) : null, left = data.expires ? days(data.expires) : null;
   const checks: Check[] = [
     { id: "schedule", label: "Scheduled run", word: missed || run ? undefined : s.runDays.length ? "Waiting" : "Off", ok: !missed && run?.status !== "failed", text: missed ? `Today's ${s.runTime} run did not start` : !s.runDays.length ? "Switched off: no days are chosen" : run ? `${run.status === "failed" ? "The last one failed" : "Last one started"}, ${fmtIst(run.started_at)}` : `None yet. It starts by itself at ${s.runTime}`, href: "/settings/schedule" },
-    { id: "alerts", label: "Alerts", ok: told, text: told ? "Problems are sent to you" : "Nobody is told outside the app. Add an email or Slack", href: "/settings/alerts" },
+    { id: "alerts", label: "Alerts", ...alertsCheck(ways) },
     { id: "backup", label: "Backup", ok: old !== null && old <= 7, text: old === null ? "None taken yet" : old <= 0 ? "Taken today" : `Taken ${old} day${old === 1 ? "" : "s"} ago`, href: "/settings/data" },
     ...(left !== null ? [{ id: "database", label: "Free database", ok: left > 14, text: left < 0 ? "Past its last day" : `Deleted in ${left} days, on ${fmtIst(data.expires!, { time: false })}`, href: "/settings/data" }] : []),
   ];
-  return c.json({ checks, problems: problems.results, mayFix: can(c, "settings.edit") } satisfies HealthView);
+  return c.json({ checks, problems: problems.results, mayFix: can(c, "settings.edit"), ways } satisfies HealthView);
 });
 
 health.post("/api/problems/fixed", async (c) => {

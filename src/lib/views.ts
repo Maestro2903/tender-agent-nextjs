@@ -156,6 +156,7 @@ export interface HistoryView { total: number; page: number; size: number; by: st
 export interface HealthView {
   checks: Check[];
   problems: Problem[];
+  ways: string[]; // how problems reach people
   mayFix: boolean;
 }
 export interface DocView {
