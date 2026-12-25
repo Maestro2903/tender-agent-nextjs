@@ -7,6 +7,7 @@ import { duration, fmtIst, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@
 import type { RunsView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
+import { FORWARD } from "@/lib/motion";
 
 const SIZES = [20, 50, 100] as const;
 const portalPill = (tone: string) => ({ ok: "ok", quiet: "", bad: "bad", severe: "hot", warn: "warn" })[tone] ?? "";
@@ -95,7 +96,7 @@ export default async function Route(props: PageProps) {
                     <tr key={r.runId} data-href={`/runs/${r.runId}`}>
                       <td className="num rowcell"><span className="rownum">{(page - 1) * size + i + 1}</span></td>
                       <td>
-                        <Link className="link nowrap" href={`/runs/${r.runId}`} style={css("font-weight:500")}>{fmtIst(r.startedAt)}</Link>
+                        <Link transitionTypes={FORWARD} className="link nowrap" href={`/runs/${r.runId}`} style={css("font-weight:500")}>{fmtIst(r.startedAt)}</Link>
                         <div className="tiny faint">{r.trigger === "schedule" ? "Scheduled" : "By hand"}<span className="phone-only">{r.processed ? `, ${r.processed} processed` : ""}</span></div>
                       </td>
                       <td>

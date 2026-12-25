@@ -168,6 +168,8 @@ Each job's model is a setting. By default Claude Sonnet 5.5 extracts, writes and
 
 One set of pages for every width. `src/styles/touch.css` holds what changes: up to 767 px a bar at the bottom and tables as cards, from 768 to 1100 px the sidebar as icons, and on any touch screen 44 px to tap and 16 px in fields. Opening a record from a list stores that list's address and order for the tab, which is what the back arrow and the `‹ ›` buttons use.
 
+Moves between pages use React's `ViewTransition` (`src/components/PageMotion.tsx`, `src/styles/motion.css`): into a record from the right, back from the left, and a plain fade between sidebar pages. Links say which with `transitionTypes`. Products load when the pointer reaches them, so their picture can travel to the page; tenders do not, because loading one marks it as opened.
+
 ## Sign-in
 
 A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at everything and ask 20 questions a day, but change nothing.

@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BACK, FORWARD } from "@/lib/motion";
 import { typing } from "@/lib/keys";
 import { type Base, listed } from "@/lib/way-back";
 import { Icon } from "./Icon";
@@ -23,13 +24,13 @@ export function RecordNav({ base, id, ids, noun }: { base: Base; id: string; ids
     addEventListener("keydown", (e) => {
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       const go = e.key === "[" ? prev : e.key === "]" ? next : null;
-      if (go) router.push(go + location.hash);
+      if (go) router.push(go + location.hash, { transitionTypes: go === prev ? BACK : FORWARD });
     }, { signal: ac.signal });
     return () => ac.abort();
   }, [prev, next, router]);
   if (at < 0 || list.length < 2) return null;
   const step = (href: string | null, label: string, icon: "chevronLeft" | "chevronRight", key: string) =>
-    href ? <Link href={href} aria-label={`${label} ${noun}`} title={`${label} ${noun} (${key})`}><Icon name={icon} size={15} /></Link> : <span aria-hidden="true"><Icon name={icon} size={15} /></span>;
+    href ? <Link href={href} transitionTypes={key === "[" ? BACK : FORWARD} aria-label={`${label} ${noun}`} title={`${label} ${noun} (${key})`}><Icon name={icon} size={15} /></Link> : <span aria-hidden="true"><Icon name={icon} size={15} /></span>;
   return (
     <div className="recnav">
       <small>{at + 1} of {list.length}</small>

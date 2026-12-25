@@ -4,6 +4,7 @@ import "@/styles/surface.css";
 import "@/styles/records.css";
 import "@/styles/products.css";
 import "@/styles/touch.css";
+import "@/styles/motion.css";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Mukta } from "next/font/google";
 import { cookies } from "next/headers";

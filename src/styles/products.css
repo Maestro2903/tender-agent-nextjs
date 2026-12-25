@@ -29,6 +29,7 @@
 .stage .full3d > span { right: 10px; }
 .stage .view3d { left: 10px; z-index: 2; }
 .stage .full3d:focus-visible { outline-offset: -3px; }
+.stage.is-3d .poster { visibility: hidden; }
 .stage.is-3d .full3d { inset: auto 0 0 auto; width: 110px; height: 48px; }
 
 /* ------------------------------------------------------------------ cards on a tender */

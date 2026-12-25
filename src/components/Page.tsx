@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PageMotion } from "./PageMotion";
 import { PageBehaviour } from "./PageBehaviour";
 
 interface Props {
@@ -12,10 +13,12 @@ interface Props {
 
 export function Page({ title, fill = false, reloadOnRunEnd = false, children }: Props) {
   return (
-    <main className={`main${fill ? " fill" : ""}`} data-refresh-on-run-end={reloadOnRunEnd ? "" : undefined}>
-      <title>{`${title} · Tender desk`}</title>
-      <PageBehaviour />
-      <div className="content">{children}</div>
-    </main>
+    <PageMotion>
+      <main className={`main${fill ? " fill" : ""}`} data-refresh-on-run-end={reloadOnRunEnd ? "" : undefined}>
+        <title>{`${title} · Tender desk`}</title>
+        <PageBehaviour />
+        <div className="content">{children}</div>
+      </main>
+    </PageMotion>
   );
 }

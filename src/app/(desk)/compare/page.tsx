@@ -9,6 +9,7 @@ import { deadline, DECISION_LABEL, GATE_LABEL, hasScore, inr, int, PORTAL_NAME, 
 import type { CompareView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
+import { BACK, FORWARD } from "@/lib/motion";
 
 const rows: [string, (t: Tender) => string][] = [
   ["Buyer", (t) => t.listing.buyerOffice || t.listing.buyerOrg || "–"],
@@ -31,7 +32,7 @@ export default async function Route(props: PageProps) {
   const gate = (t: Tender, id: string) => t.scorecard?.gates.find((g) => g.gateId === id);
   return (
     <Page title="Compare tenders">
-      <div className="crumbrow"><BackLink href={`/tenders/${encodeURIComponent(x.tenderId)}`} label="the tender" /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><span>Compare</span></nav></div>
+      <div className="crumbrow"><BackLink href={`/tenders/${encodeURIComponent(x.tenderId)}`} label="the tender" /><nav className="crumbs" aria-label="Breadcrumb"><Link transitionTypes={BACK} href="/">Tenders</Link><Icon name="chevronRight" size={13} /><span>Compare</span></nav></div>
       <div className="head">
         <div><h1>Compare two tenders</h1></div>
         <div className="actions">
@@ -50,7 +51,7 @@ export default async function Route(props: PageProps) {
                     <div style={css("display:flex;gap:12px;align-items:center")}>
                       <ScoreRing score={hasScore(t.scorecard) ? t.scorecard!.score : null} size={44} />
                       <div>
-                        <Link href={`/tenders/${encodeURIComponent(t.tenderId)}`} style={css("color:var(--ink);font-size:14px;font-weight:600")}>{tidyTitle(t.listing.title).slice(0, 110)}</Link>
+                        <Link transitionTypes={FORWARD} href={`/tenders/${encodeURIComponent(t.tenderId)}`} style={css("color:var(--ink);font-size:14px;font-weight:600")}>{tidyTitle(t.listing.title).slice(0, 110)}</Link>
                         <div className="tiny faint mono" style={css("margin-top:2px")}>{t.listing.refNo}{t.scorecard ? `, ${DECISION_LABEL[t.scorecard.decision]}` : ""}</div>
                       </div>
                     </div>

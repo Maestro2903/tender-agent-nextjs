@@ -6,6 +6,7 @@ import { BID_STATUS } from "@/lib/bids";
 import { deadline, tidyTitle } from "@/lib/format";
 import type { BidsView } from "@/lib/views";
 import { load } from "@/web/backend";
+import { FORWARD } from "@/lib/motion";
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 
@@ -42,7 +43,7 @@ export default async function Route() {
                   const d = deadline(r.bid_end_at);
                   return (
                     <tr key={r.tender_id} data-href={`/tenders/${encodeURIComponent(r.tender_id)}#bid`}>
-                      <td><Link className="link strong" href={`/tenders/${encodeURIComponent(r.tender_id)}#bid`}>{tidyTitle(r.title).slice(0, 90)}</Link><div className="tiny faint mono">{r.ref_no}</div></td>
+                      <td><Link transitionTypes={FORWARD} className="link strong" href={`/tenders/${encodeURIComponent(r.tender_id)}#bid`}>{tidyTitle(r.title).slice(0, 90)}</Link><div className="tiny faint mono">{r.ref_no}</div></td>
                       <td data-label="Status"><span className={`pill ${r.pill}`}>{r.status}</span></td>
                       <td data-label="Closes">{d ? <span>{d.text}<span className="tiny faint cell-sub2">{d.date}</span></span> : <span className="faint">Not stated</span>}</td>
                       <td data-label="Submitted by">{r.who}</td>

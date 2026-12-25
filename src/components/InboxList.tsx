@@ -14,6 +14,7 @@ import type { InboxItem } from "@/lib/views";
 import { DecideSheet } from "./DecideSheet";
 import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
+import { FORWARD } from "@/lib/motion";
 
 const KIND: Record<InboxItem["kind"], { icon: IconName; tone: string }> = { fix: { icon: "alert", tone: "bad" }, bid: { icon: "gavel", tone: "" }, decide: { icon: "file", tone: "" }, renew: { icon: "shield", tone: "warn" } };
 /** 09:00 IST, some days from now. */
@@ -107,10 +108,10 @@ export function InboxList({ groups, viewer, snoozed }: { groups: { label: string
               const k = KIND[i.kind];
               const urgent = d && (d.tone === "bad" || d.tone === "severe");
               return (
-                <li key={i.id} className={`irow${picked.has(i.id) ? " on" : ""}`} onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button, input, [popover]")) router.push(i.href); }}>
+                <li key={i.id} className={`irow${picked.has(i.id) ? " on" : ""}`} onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button, input, [popover]")) router.push(i.href, { transitionTypes: FORWARD }); }}>
                   {!viewer ? <input type="checkbox" aria-label={`Select ${tidyTitle(i.title)}`} checked={picked.has(i.id)} onChange={() => undefined} onClick={(e) => pick(me, e.shiftKey)} /> : <span />}
                   <span className={`iic ${k.tone}`}>{i.score !== undefined && i.score !== null ? <b title="Score out of 100">{i.score}</b> : <Icon name={k.icon} size={16} />}</span>
-                  <Link href={i.href} data-inrow onFocus={() => setAt(me)} className="imain"><b>{tidyTitle(i.title) || i.ref}</b><small><span>{i.note}</span>{i.ref && <span className="mono">{i.ref}</span>}</small></Link>
+                  <Link transitionTypes={FORWARD} href={i.href} data-inrow onFocus={() => setAt(me)} className="imain"><b>{tidyTitle(i.title) || i.ref}</b><small><span>{i.note}</span>{i.ref && <span className="mono">{i.ref}</span>}</small></Link>
                   <span className="ibuyer" title={i.buyer}>{i.buyer}</span>
                   <span className="idue">{snoozed && i.snoozed ? <><b>{fmtIst(i.snoozed)}</b>{d && <small>Closes {d.date.split(",")[0]}</small>}</> : d ? <><b className={urgent ? "st-bad" : undefined}>{d.text}</b><small>{d.date}</small></> : <b>Now</b>}</span>
                   <span className="iact">{!viewer && menu(i)}</span>

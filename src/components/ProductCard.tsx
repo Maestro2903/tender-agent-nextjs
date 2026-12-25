@@ -1,16 +1,16 @@
 /** One of our products on a tender: picture, name, and the facts a bid needs, on the same lines in every card. */
-import Link from "next/link";
 import type { Product } from "@/agent/kb";
 import { inr, int } from "@/lib/format";
+import { ProductLink } from "./ProductLink";
 import { ProductStage } from "./ProductStage";
 
 export function ProductCard({ product: p }: { product: Product }) {
   const d = p.dimensions_mm;
   return (
     <article className="product">
-      <ProductStage product={p} />
+      <ProductStage product={p} moves />
       <div className="body">
-        <h3><Link href={`/products/${encodeURIComponent(p.id)}`}>{p.name}</Link></h3>
+        <h3><ProductLink id={p.id}>{p.name}</ProductLink></h3>
         <p>{p.category}</p>
         <dl>
           <div><dt>Unit price</dt><dd>{inr(p.unit_price_inr[0])} to {inr(p.unit_price_inr[1])}</dd></div>

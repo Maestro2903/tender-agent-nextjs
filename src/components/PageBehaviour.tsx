@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { typing } from "@/lib/keys";
 import { confirmDialog } from "@/lib/confirm";
+import { FORWARD } from "@/lib/motion";
 import { toast } from "@/lib/toast";
 import { type Base, rememberPlace } from "@/lib/way-back";
 
@@ -66,7 +67,7 @@ export function PageBehaviour() {
       const to = el.closest<HTMLElement>("tr[data-href]")?.dataset.href;
       if (!to || el.closest("a, button, input, select, label, summary, [popover]") || String(getSelection())) return;
       if (e.metaKey || e.ctrlKey || e.button === 1) window.open(to, "_blank", "noopener");
-      else if (e.button === 0) router.push(to);
+      else if (e.button === 0) router.push(to, { transitionTypes: FORWARD });
     };
     on("click", openRow);
     on("auxclick", openRow);

@@ -10,6 +10,7 @@ import { claimValue, DOC_LABEL, docViewUrl, fileSize, fileUrl, PORTAL_NAME, port
 import type { DocView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
+import { BACK } from "@/lib/motion";
 
 export default async function Route(props: PageProps<{ id: string; file: string }>) {
   const params = await props.params;
@@ -33,8 +34,8 @@ export default async function Route(props: PageProps<{ id: string; file: string 
       <div className="crumbrow">
         <BackLink href={`/tenders/${encodeURIComponent(id)}`} label="the tender" />
       <nav className="crumbs" aria-label="Breadcrumb">
-        <Link href="/">Tenders</Link><Icon name="chevronRight" size={13} />
-        <Link href={`/tenders/${encodeURIComponent(id)}`} className="mono">{t.listing.refNo || t.tenderId}</Link><Icon name="chevronRight" size={13} />
+        <Link transitionTypes={BACK} href="/">Tenders</Link><Icon name="chevronRight" size={13} />
+        <Link transitionTypes={BACK} href={`/tenders/${encodeURIComponent(id)}`} className="mono">{t.listing.refNo || t.tenderId}</Link><Icon name="chevronRight" size={13} />
         <span>{DOC_LABEL[doc.kind] ?? doc.kind}</span>
       </nav>
       </div>

@@ -12,6 +12,7 @@ import { deadline, inr, int, tidyTitle } from "@/lib/format";
 import type { ProductsView, ProductView } from "@/lib/views";
 import { load } from "@/web/backend";
 import type { PageProps } from "@/web/page";
+import { BACK, FORWARD } from "@/lib/motion";
 
 export default async function Route(props: PageProps<{ id: string }>) {
   const { id } = await props.params;
@@ -24,13 +25,13 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const soon = Date.now() + 60 * 86_400_000;
   return (
     <Page title={p.name}>
-      <div className="crumbrow"><BackLink href="/products" label="the list" record={{ base: "/products", id: p.id }} /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/products">Products</Link><Icon name="chevronRight" size={13} /><span>{p.name}</span></nav><RecordNav base="/products" id={p.id} ids={all.map((x) => x.id)} noun="product" /></div>
+      <div className="crumbrow"><BackLink href="/products" label="the list" record={{ base: "/products", id: p.id }} /><nav className="crumbs" aria-label="Breadcrumb"><Link transitionTypes={BACK} href="/products">Products</Link><Icon name="chevronRight" size={13} /><span>{p.name}</span></nav><RecordNav base="/products" id={p.id} ids={all.map((x) => x.id)} noun="product" /></div>
       <header className="rec-head">
         <div className="rec-title"><h1>{p.name}</h1><div className="rec-meta"><span className="tag">{seg}</span><span className="rec-fact">{p.category}</span></div></div>
         {!viewer && <ProductActions product={p} />}
       </header>
       <section className="card phero">
-        <ProductStage product={p} turn all={all} />
+        <ProductStage product={p} turn moves all={all} />
         <div className="pinfo">
           <div className="pprice"><small>Unit price</small><b>{inr(p.unit_price_inr[0])} to {inr(p.unit_price_inr[1])}</b></div>
           <dl>
@@ -69,7 +70,7 @@ function Rows({ tenders }: { tenders: ProductView["tenders"] }) {
   return (
     <ul className="ptenders">{tenders.map((t) => {
       const d = deadline(t.bid_end_at);
-      return <li key={t.tender_id}><Link href={`/tenders/${encodeURIComponent(t.tender_id)}`}><b className="pscore">{t.score ?? "–"}</b><span><b>{tidyTitle(t.title) || t.ref_no}</b><small className="mono">{t.ref_no}</small></span><small className={d && (d.tone === "bad" || d.tone === "severe") ? "st-bad" : undefined}>{d ? d.text : "No date"}</small></Link></li>;
+      return <li key={t.tender_id}><Link transitionTypes={FORWARD} href={`/tenders/${encodeURIComponent(t.tender_id)}`}><b className="pscore">{t.score ?? "–"}</b><span><b>{tidyTitle(t.title) || t.ref_no}</b><small className="mono">{t.ref_no}</small></span><small className={d && (d.tone === "bad" || d.tone === "severe") ? "st-bad" : undefined}>{d ? d.text : "No date"}</small></Link></li>;
     })}</ul>
   );
 }

@@ -14,6 +14,7 @@ import { css } from "@/web/page";
 import { Icon } from "./Icon";
 import { ChatMenu } from "./ListActions";
 import { ScoreRing } from "./ScoreRing";
+import { FORWARD } from "@/lib/motion";
 
 export interface Turn {
   id: string;
@@ -288,7 +289,7 @@ export function Chat({ thread, fresh, chats, about, ids, subtitle, bar, initial,
           {about.map((t) => {
             const d = deadline(t.bid_end_at);
             return (
-              <Link key={t.tender_id} href={`/tenders/${encodeURIComponent(t.tender_id)}`}>
+              <Link transitionTypes={FORWARD} key={t.tender_id} href={`/tenders/${encodeURIComponent(t.tender_id)}`}>
                 <ScoreRing score={t.score} size={32} />
                 <span><b>{tidyTitle(t.title)}</b><small>{t.ref_no}</small><small className={d?.tone === "bad" || d?.tone === "severe" ? "st-bad" : undefined} suppressHydrationWarning>{d ? `Closes ${d.text}` : "No closing date"}{t.human_decision === "bid" ? ", marked Bid" : ""}</small></span>
               </Link>

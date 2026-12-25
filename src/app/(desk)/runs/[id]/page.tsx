@@ -9,6 +9,7 @@ import { duration, fmtIst, int, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } fr
 import type { RunsView, RunView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
+import { BACK, FORWARD } from "@/lib/motion";
 
 const time = (iso: string) => fmtIst(iso).split(", ")[1]?.replace(" IST", "") ?? "";
 const portalPill = (tone: string) => ({ ok: "ok", quiet: "", bad: "bad", severe: "hot", warn: "warn" })[tone] ?? "";
@@ -25,7 +26,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const maxCost = Math.max(...costs.map((m) => m.usd), 0.0001);
   return (
     <Page title={`Run ${fmtIst(run.startedAt)}`}>
-      <div className="crumbrow"><BackLink href="/runs" label="the list" record={{ base: "/runs", id: run.runId }} /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav><RecordNav base="/runs" id={run.runId} ids={runs.map((r) => r.runId)} noun="run" /></div>
+      <div className="crumbrow"><BackLink href="/runs" label="the list" record={{ base: "/runs", id: run.runId }} /><nav className="crumbs" aria-label="Breadcrumb"><Link transitionTypes={BACK} href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav><RecordNav base="/runs" id={run.runId} ids={runs.map((r) => r.runId)} noun="run" /></div>
       <div className="head">
         <div>
           <h1>Run of {fmtIst(run.startedAt, { time: false })}</h1>
@@ -52,7 +53,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           <div className="progress"><i data-bar style={css(`width:${pctDone}%`)} /></div>
         </div>
       )}
-      {!running && tenderParam && <div className="notice ok"><Icon name="check" /><span>Done. <Link className="link" href={`/tenders/${encodeURIComponent(tenderParam)}`}>Open the tender</Link></span></div>}
+      {!running && tenderParam && <div className="notice ok"><Icon name="check" /><span>Done. <Link transitionTypes={FORWARD} className="link" href={`/tenders/${encodeURIComponent(tenderParam)}`}>Open the tender</Link></span></div>}
       {run.alerts.length > 0 && (
         <div className="notice bad">
           <Icon name="alert" />
@@ -127,7 +128,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
               <span className="time">{time(e.ts)}</span>
               <span className={`lvl lvl-${e.level}`} />
               <span className="stage">{e.stage}</span>
-              <span>{e.tenderId && <Link href={`/tenders/${encodeURIComponent(e.tenderId)}`} className="mono" style={css("margin-right:6px")}>{e.tenderId}</Link>}{e.message}</span>
+              <span>{e.tenderId && <Link transitionTypes={FORWARD} href={`/tenders/${encodeURIComponent(e.tenderId)}`} className="mono" style={css("margin-right:6px")}>{e.tenderId}</Link>}{e.message}</span>
             </li>
           ))}
         </ul>

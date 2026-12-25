@@ -24,6 +24,7 @@ import { LANES } from "@/lib/lanes";
 import type { TenderView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
+import { BACK, FORWARD } from "@/lib/motion";
 
 type FieldKey = keyof typeof FIELD_LABELS;
 const FIELD_ORDER: FieldKey[] = ["bidEndAt", "bidOpenAt", "prebidAt", "estimatedValueInr", "emdAmountInr", "emdExemptMse", "minTurnoverInr", "oemTurnoverInr", "pastExperienceYears", "mseRelaxation", "startupRelaxation", "bisIsiRequired", "oemAuthorisationRequired", "deliveryLocation", "deliveryDays", "totalQuantity", "itemsSummary"];
@@ -97,7 +98,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
       <div className="crumbrow">
         <BackLink href="/" label="the list" record={{ base: "/tenders", id: t.tenderId }} />
       <nav className="crumbs" aria-label="Breadcrumb">
-        <Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><Link href={`/?lane=${lane}`}>{laneLabel}</Link><Icon name="chevronRight" size={13} /><span className="mono">{l.refNo || t.tenderId}</span>
+        <Link transitionTypes={BACK} href="/">Tenders</Link><Icon name="chevronRight" size={13} /><Link transitionTypes={BACK} href={`/?lane=${lane}`}>{laneLabel}</Link><Icon name="chevronRight" size={13} /><span className="mono">{l.refNo || t.tenderId}</span>
       </nav>
         <RecordNav base="/tenders" id={t.tenderId} ids={[{ tender_id: t.tenderId, score: s?.score ?? null }, ...others].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map((x) => x.tender_id)} noun="tender" />
       </div>
@@ -119,7 +120,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
         <div className="rec-actions">
           <Link className="btn" href={`/ask?t=${encodeURIComponent(id)}`}><Icon name="message" size={14} />Ask</Link>
           {others.length > 0 && <TenderPicker label="Compare" icon="compare" className="btn" options={others} href={`/compare?a=${encodeURIComponent(id)}&b=`} />}
-          {mainDoc && <Link className="btn" href={docViewUrl(t.tenderId, mainDoc.fileId)} title="Read the bid document here, beside what the agent took from it"><Icon name="file" size={14} />Open PDF</Link>}
+          {mainDoc && <Link transitionTypes={FORWARD} className="btn" href={docViewUrl(t.tenderId, mainDoc.fileId)} title="Read the bid document here, beside what the agent took from it"><Icon name="file" size={14} />Open PDF</Link>}
           {onPortal && <a className="btn" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note} title={`Opens ${PORTAL_NAME[l.portal] ?? "the portal"} and copies ${onPortal.copy} to search there`}><Icon name="external" size={14} />Open on {PORTAL_NAME[l.portal] ?? "the portal"}</a>}
             <details className="pop" open={saved === "error" ? true : undefined}>
               <summary className="btn primary"><Icon name="check" size={15} />{row.human_decision ? "Change decision" : "Decide"}</summary>
@@ -381,7 +382,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           <section className="card">
             <div className="card-head"><div><h2>Documents</h2><p>{t.documents.length ? `${t.documents.length} saved, ${t.documents.reduce((n, d) => n + (d.pages ?? 0), 0)} pages` : "None downloaded"}</p></div></div>
             {t.documents.map((d, ki) => (
-              <div key={ki} className="docrow"><Link className="doc" href={docViewUrl(t.tenderId, d.fileId)}>
+              <div key={ki} className="docrow"><Link transitionTypes={FORWARD} className="doc" href={docViewUrl(t.tenderId, d.fileId)}>
                 <span className="fileglyph">PDF</span>
                 <span className="doc-main">
                   <b>{d.sourceUrl.startsWith("upload:") ? d.sourceUrl.slice(7) : DOC_LABEL[d.kind] ?? d.kind}</b>

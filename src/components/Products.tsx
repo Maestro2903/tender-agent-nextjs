@@ -2,7 +2,7 @@
 /** The product list: a table to compare, or a grid to look at. Every row opens the product's own page. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, ViewTransition } from "react";
 import type { Product } from "@/agent/kb";
 import { useAct } from "@/lib/act";
 import { SEGMENTS } from "@/lib/company-schema";
@@ -10,13 +10,17 @@ import { inr, int } from "@/lib/format";
 import { Icon } from "./Icon";
 import { Menu } from "./Menu";
 import { ProductSheet } from "./ProductSheet";
+import { FORWARD, picture } from "@/lib/motion";
 
 type Sort = "name" | "price" | "capacity" | "tenders";
 const href = (p: Product) => `/products/${encodeURIComponent(p.id)}`;
 export const segmentName = (v: string) => SEGMENTS.find((s) => s.value === v)?.label ?? v;
 
+function Picture({ p }: { p: Product }) {
+  return <ViewTransition name={picture(p.id)} default="none" share="picture"><img src={p.image} alt="" loading="lazy" /></ViewTransition>;
+}
 function Thumb({ p }: { p: Product }) {
-  return <span className="thumb">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <Icon name="package" size={16} />}</span>;
+  return <span className="thumb">{p.image ? <Picture p={p} /> : <Icon name="package" size={16} />}</span>;
 }
 
 export function Products({ products, tenders, viewer, view: first }: { products: Product[]; tenders: Record<string, number>; viewer: boolean; view: "table" | "grid" }) {
@@ -34,6 +38,8 @@ export function Products({ products, tenders, viewer, view: first }: { products:
       .filter((p) => (!seg || p.segment === seg) && words.every((w) => [p.name, p.category, ...p.keywords, ...p.standards, ...p.materials].join(" ").toLowerCase().includes(w)))
       .sort((a, b) => (sort.by === "name" ? a.name.localeCompare(b.name) * (sort.down ? -1 : 1) : (value(a) - value(b)) * (sort.down ? -1 : 1)) || a.name.localeCompare(b.name));
   }, [products, tenders, seg, q, sort]);
+  // Loaded when the pointer reaches it, so the page is there at the click and the picture has somewhere to go.
+  const ready = (p: Product) => router.prefetch(href(p), { kind: "full" });
   const pick = (v: "table" | "grid") => {
     setView(v);
     document.cookie = `td_products=${v}; path=/; max-age=31536000; samesite=lax`;
@@ -50,7 +56,7 @@ export function Products({ products, tenders, viewer, view: first }: { products:
       { label: "Delete", icon: "trash", danger: true, run: () => void remove("product", [p.id], p.name) },
     ]} />
   );
-  const wanted = (p: Product) => (tenders[p.id] ? <Link className="wanted" href={`${href(p)}#tenders`} onClick={(e) => e.stopPropagation()}>{tenders[p.id]}</Link> : <span className="faint">0</span>);
+  const wanted = (p: Product) => (tenders[p.id] ? <Link transitionTypes={FORWARD} className="wanted" href={`${href(p)}#tenders`} onClick={(e) => e.stopPropagation()}>{tenders[p.id]}</Link> : <span className="faint">0</span>);
 
   return (
     <>
@@ -84,8 +90,8 @@ export function Products({ products, tenders, viewer, view: first }: { products:
             <table className="ptable">
               <thead><tr>{head("name", "Product")}<th>Size, mm</th><th>Standard</th>{head("price", "Unit price", true)}{head("capacity", "Per month", true)}{head("tenders", "Open tenders", true)}{!viewer && <th><span className="visually-hidden">Actions</span></th>}</tr></thead>
               <tbody>{shown.map((p) => (
-                <tr key={p.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button, [popover]")) router.push(href(p)); }}>
-                  <td><Link className="pname" href={href(p)}><Thumb p={p} /><span><b>{p.name}</b><small>{p.category}</small></span></Link></td>
+                <tr key={p.id} onPointerEnter={() => ready(p)} onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button, [popover]")) router.push(href(p), { transitionTypes: FORWARD }); }}>
+                  <td><Link transitionTypes={FORWARD} className="pname" href={href(p)}><Thumb p={p} /><span><b>{p.name}</b><small>{p.category}</small></span></Link></td>
                   <td className="mm">{p.dimensions_mm.width} × {p.dimensions_mm.depth} × {p.dimensions_mm.height}</td>
                   <td>{p.standards[0] ? <>{p.standards[0]}{p.standards.length > 1 && <span className="faint"> +{p.standards.length - 1}</span>}</> : <span className="faint">None</span>}</td>
                   <td className="num">{inr(p.unit_price_inr[0])} to {inr(p.unit_price_inr[1])}</td>
@@ -98,8 +104,8 @@ export function Products({ products, tenders, viewer, view: first }: { products:
           </div>
         ) : (
           <ul className="pgrid">{shown.map((p) => (
-            <li key={p.id}>
-              <Link href={href(p)}><span className="pshot">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <Icon name="package" size={26} />}</span><b>{p.name}</b><small>{inr(p.unit_price_inr[0])} to {inr(p.unit_price_inr[1])}{tenders[p.id] ? `, ${tenders[p.id]} open tender${tenders[p.id] === 1 ? "" : "s"}` : ""}</small></Link>
+            <li key={p.id} onPointerEnter={() => ready(p)}>
+              <Link transitionTypes={FORWARD} href={href(p)}><span className="pshot">{p.image ? <Picture p={p} /> : <Icon name="package" size={26} />}</span><b>{p.name}</b><small>{inr(p.unit_price_inr[0])} to {inr(p.unit_price_inr[1])}{tenders[p.id] ? `, ${tenders[p.id]} open tender${tenders[p.id] === 1 ? "" : "s"}` : ""}</small></Link>
               {actions(p)}
             </li>
           ))}</ul>

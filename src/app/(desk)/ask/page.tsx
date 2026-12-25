@@ -7,6 +7,7 @@ import { answerSources, docViewUrl, modelLabel, renderAnswer, since, tidyTitle, 
 import type { AskView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { query, type PageProps } from "@/web/page";
+import { FORWARD } from "@/lib/motion";
 
 const qs = (list: string[]) => list.map((x) => `t=${encodeURIComponent(x)}`).join("&");
 
@@ -49,7 +50,7 @@ export default async function Route(props: PageProps) {
     <div className="ctxbar">
             {tenders.map((t, ki) => (
               <span key={ki} className="ctxpill" title={tidyTitle(t.listing.title)}>
-                <Link href={`/tenders/${encodeURIComponent(t.tenderId)}`}>
+                <Link transitionTypes={FORWARD} href={`/tenders/${encodeURIComponent(t.tenderId)}`}>
                   <Icon name="file" size={13} />
                   <span className="mono">{t.listing.refNo || t.tenderId}</span>
                 </Link>

@@ -1,0 +1,42 @@
+/**
+ * Page transitions, drawn by the browser (View Transitions) and started by React; see PageMotion.tsx.
+ * Shorter than the usual recipes: the old page is gone in 90 ms, the new one is readable by 200 ms.
+ */
+:root { --out: 90ms; --in: 180ms; --travel: 260ms; }
+/* clicks and scrolling go to the real page while it moves */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: var(--travel); animation-timing-function: var(--ease); }
+
+::view-transition-old(.page) { animation: vt-out var(--out) linear both; }
+::view-transition-new(.page) { animation: vt-in var(--in) linear 40ms both; }
+
+::view-transition-old(.nav-forward) { --x: -14px; }
+::view-transition-new(.nav-forward) { --x: 22px; }
+::view-transition-old(.nav-back) { --x: 14px; }
+::view-transition-new(.nav-back) { --x: -22px; }
+::view-transition-old(.nav-forward), ::view-transition-old(.nav-back) { animation: vt-out var(--out) linear both, vt-go var(--travel) var(--ease) both; }
+::view-transition-new(.nav-forward), ::view-transition-new(.nav-back) { animation: vt-in var(--in) linear 50ms both, vt-come var(--travel) var(--ease) both; }
+
+/* the outline of a page waits: a page that comes quickly arrives in one move, without a grey flash */
+.main[aria-busy] > * { animation: vt-in 160ms linear 220ms both; }
+
+/* a product's picture, from the list to its page and back */
+::view-transition-group(.picture) { z-index: 2; animation-duration: 320ms; }
+::view-transition-old(.picture), ::view-transition-new(.picture) { height: 100%; object-fit: contain; }
+
+/* another tab, filter or page of the same list */
+::view-transition-old(.swap) { animation: vt-out var(--out) linear both; }
+::view-transition-new(.swap) { animation: vt-in var(--in) linear 40ms both; }
+::view-transition-group(.swap) { animation: none; }
+
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; } }
+@keyframes vt-go { to { translate: var(--x); } }
+@keyframes vt-come { from { translate: var(--x); } }
+
+/* less motion: fades stay, nothing travels */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) { animation: none !important; }
+  ::view-transition-old(*) { animation: vt-out 1ms linear both !important; }
+  ::view-transition-new(*) { animation: vt-in 120ms linear both !important; }
+}

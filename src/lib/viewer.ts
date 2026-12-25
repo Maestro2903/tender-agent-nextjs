@@ -302,7 +302,6 @@ export function enable3d(): () => void {
       const s = new Scene3d(stage, { dark: dark(), wheel: false }); // the wheel still scrolls the page
       live.push(s);
       if (!(await s.load(read(stage).glb))) return;
-      stage.querySelector(".poster")?.remove();
       stage.classList.add("is-3d");
       btn.remove();
     } catch {

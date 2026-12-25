@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { Page } from "@/components/Page";
 import { BoardSelect } from "@/components/BoardSelect";
 import { GateBar } from "@/components/GateBar";
@@ -13,6 +14,7 @@ import { LANES, PAGE_SIZE, PAGE_SIZES, pageSize } from "@/lib/lanes";
 import type { BoardView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
+import { FORWARD } from "@/lib/motion";
 
 const toneToPill: Record<string, string> = { ok: "", warn: "warn", severe: "hot", bad: "bad", quiet: "" };
 
@@ -48,7 +50,7 @@ export default async function Route(props: PageProps) {
           <p>{total ? `${total} open tender${total === 1 ? "" : "s"}. Nothing is bid on until someone decides.` : "Nothing collected yet. The agent searches the portals every morning."}</p>
         </div>
         <div className="actions">
-          <Link className="btn" href="/add"><Icon name="plus" size={15} />Add a tender</Link>
+          <Link transitionTypes={FORWARD} className="btn" href="/add"><Icon name="plus" size={15} />Add a tender</Link>
         </div>
       </div>
 
@@ -111,6 +113,8 @@ export default async function Route(props: PageProps) {
       </div>
       {!viewer && <BoardSelect key={`${lane}${page}${q}${portal}`} decided={lane === "decided"} />}
 
+      {/* another lane, filter or page: the frame stays and only the list changes */}
+      <ViewTransition key={`${lane}|${q}|${portal}|${sort}|${page}`} name="tender-list" default="none" share="swap">
       {
         items.length === 0 ? (
           <div className="card empty dotted">
@@ -123,7 +127,7 @@ export default async function Route(props: PageProps) {
                   <form method="post" action="/api/run">
                     <button className="btn primary" type="submit"><span className="spin" aria-hidden="true" /><Icon name="play" size={14} />Run now</button>
                   </form>
-                  <Link className="btn" href="/add"><Icon name="plus" size={15} />Add a tender</Link>
+                  <Link transitionTypes={FORWARD} className="btn" href="/add"><Icon name="plus" size={15} />Add a tender</Link>
                 </div>
               </>
             ) : (
@@ -160,7 +164,7 @@ export default async function Route(props: PageProps) {
               const buyer = t.listing.buyerOffice || t.listing.buyerOrg;
               return (
                 <div key={t.tenderId} className="rowwrap" role="listitem">{!viewer && <input type="checkbox" className="rowpick" value={t.tenderId} aria-label={`Select ${tidyTitle(t.listing.title)}`} />}
-                <Link className="trow" href={`/tenders/${encodeURIComponent(t.tenderId)}`}>
+                <Link transitionTypes={FORWARD} className="trow" href={`/tenders/${encodeURIComponent(t.tenderId)}`}>
                   <span className="rownum">{(page - 1) * size + i + 1}</span>
                   <ScoreRing score={hasScore(s) ? s!.score : null} size={density === "compact" ? 26 : 38} />
                   <div className="t-main">
@@ -220,6 +224,7 @@ export default async function Route(props: PageProps) {
           </div>
         )
       }
+      </ViewTransition>
       </Page>
   );
 }
