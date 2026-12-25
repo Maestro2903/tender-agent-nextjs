@@ -19,7 +19,8 @@
   .rowpick::before, .irow input[type="checkbox"]::before, .checks input[type="checkbox"]::before { content: ""; position: absolute; inset: -12px; }
   .menu [role="menuitem"], .acct [role="menuitem"], .cmd-list button { height: 44px; }
   .menu [role="menuitem"] { font-size: 15px; }
-  .main :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select), .setnav a, .nav-item, .side-search, .side-add { min-height: 40px !important; }
+  .main :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select), .setnav a, .nav-item { min-height: 40px !important; }
+  :root { --act: 40px; }
   .sendbtn, .ctxadd { min-height: 36px; }
   .pseg button, .termchips button { min-height: 36px; }
   button, a, label, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useOptimistic, useRef, useState } from "react";
 import { typing } from "@/lib/keys";
 import { toast } from "@/lib/toast";
 import type { Shell } from "@/lib/views";
@@ -61,9 +61,30 @@ function useShell(initial: Shell) {
   return { shell, refresh };
 }
 
+/** The highlight glides from the item that was open to the one that is; it lives inside the open item, so it is always in place. */
+function useGlide(open: string | undefined) {
+  const nav = useRef<HTMLElement>(null);
+  const before = useRef(open);
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = open;
+    if (!open || was === open || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const at = (href?: string) => nav.current?.querySelector<HTMLElement>(`.nav-item[href="${href}"]`);
+    const from = at(was), to = at(open), pill = to?.querySelector<HTMLElement>(".nav-pill");
+    if (!to || !pill) return;
+    const start = from ? { transform: `translateY(${from.offsetTop - to.offsetTop}px)` } : { opacity: 0 };
+    pill.animate([start, from ? { transform: "none" } : { opacity: 1 }], { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  }, [open]);
+  return nav;
+}
+
 export function Sidebar({ initial }: { initial: Shell }) {
   const { shell, refresh } = useShell(initial);
   const path = usePathname();
+  // The item lights up at the click; if the page takes a moment, or the move is given up, `path` has the last word.
+  const [at, go] = useOptimistic(path);
+  const nav = useGlide(NAV.flatMap((g) => g.items).find((l) => isActive(l, at))?.href);
+  const head = (href: string) => startTransition(() => go(href));
   const [search, setSearch] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [warm, setWarm] = useState(false);
@@ -101,8 +122,10 @@ export function Sidebar({ initial }: { initial: Shell }) {
 
   const item = (l: NavItem) => {
     const n = l.count?.(shell) ?? 0;
+    const open = isActive(l, at);
     return (
-      <Link key={l.href} className="nav-item" href={l.href} prefetch={warm ? true : null} aria-current={isActive(l, path) ? "page" : undefined} data-tip={l.label}>
+      <Link key={l.href} className="nav-item" href={l.href} prefetch={warm ? true : null} onNavigate={() => head(l.href)} aria-current={open ? "page" : undefined} data-tip={l.label}>
+        {open && <i className="nav-pill" />}
         <Icon name={l.icon} />
         <span className="nav-label">{l.label}</span>
         {n > 0 && <span className={`nav-count${l.fresh ? " fresh" : ""}`}>{n > 99 ? "99+" : n}</span>}
@@ -119,12 +142,12 @@ export function Sidebar({ initial }: { initial: Shell }) {
         {NAV[0].items.map((l) => {
           const n = l.count?.(shell) ?? 0;
           return (
-            <Link key={l.href} href={l.href} prefetch={warm ? true : null} aria-current={isActive(l, path) ? "page" : undefined}>
+            <Link key={l.href} href={l.href} prefetch={warm ? true : null} onNavigate={() => head(l.href)} aria-current={isActive(l, at) ? "page" : undefined}>
               <span><Icon name={l.icon} size={20} />{n > 0 && l.fresh && <b>{n > 99 ? "99+" : n}</b>}</span>{l.label}
             </Link>
           );
         })}
-        <button type="button" aria-expanded={drawer} aria-current={NAV.slice(1).some((g) => g.items.some((l) => isActive(l, path))) ? "page" : undefined} onClick={() => setDrawer(true)}>
+        <button type="button" aria-expanded={drawer} aria-current={NAV.slice(1).some((g) => g.items.some((l) => isActive(l, at))) ? "page" : undefined} onClick={() => setDrawer(true)}>
           <span><Icon name="menu" size={20} />{shell.unread > 0 && <i aria-label="Unread notifications" />}</span>More
         </button>
       </nav>
@@ -145,7 +168,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
           </button>
           {!viewer && <Link className="side-add" href="/add" aria-label="Add a tender" data-tip="Add a tender"><Icon name="plus" /></Link>}
         </div>
-        <nav className="side-nav" aria-label="Main">
+        <nav className="side-nav" aria-label="Main" ref={nav}>
           {NAV.map((g, i) => (
             <div className="nav-group" key={g.title ?? i} role="group" aria-label={g.title}>
               {g.title && <span className="nav-title">{g.title}</span>}

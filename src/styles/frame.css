@@ -7,11 +7,13 @@
   --side: 240px;
   --side-folded: 56px;
   --gutter: 8px;
+  --act: 32px; /* height of the search and add buttons */
+  --fold: 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 html[data-side="collapsed"] { --side: var(--side-folded); }
 
 body { background: var(--sidebar); }
-.shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100dvh; transition: grid-template-columns 0.2s var(--ease); }
+.shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100dvh; transition: grid-template-columns var(--fold); }
 .panel {
   min-width: 0;
   min-height: calc(100dvh - 2 * var(--gutter));
@@ -29,39 +31,45 @@ body { background: var(--sidebar); }
 
 /* ------------------------------------------------------------------ sidebar */
 .side { position: sticky; top: 0; z-index: 40; display: flex; flex-direction: column; height: 100dvh; padding: var(--gutter); min-width: 0; }
-.side-top { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-bottom: 8px; }
-.side-brand { display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 8px; color: var(--ink); }
+.side-top { position: relative; height: 44px; margin-bottom: 8px; transition: height var(--fold); }
+.side-brand { display: flex; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 36px 0 8px; color: var(--ink); }
 .side-brand b { display: block; font: 600 14px/18px var(--display); letter-spacing: -0.012em; }
 .side small { display: block; overflow: hidden; color: var(--ink-3); font-size: 11.5px; line-height: 15px; text-overflow: ellipsis; }
-.side-fold { width: 28px; height: 28px; margin-right: 4px; }
-.nav-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: opacity 0.12s linear; }
+.side-fold { position: absolute; top: 8px; left: calc(100% - 32px); width: 28px; height: 28px; transition: top var(--fold), left var(--fold), background-color var(--fast), color var(--fast); }
+.side-fold .icon path { transition: transform var(--fold); }
+.nav-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: opacity 0.14s linear 0.06s; }
 
-.side-actions { display: flex; gap: 6px; margin-bottom: 16px; }
+.side-actions { position: relative; height: var(--act); margin-bottom: 16px; transition: height var(--fold); }
 .side-search, .side-add {
-  position: relative; display: flex; align-items: center; height: 32px; border: 1px solid var(--line-2); border-radius: 8px;
+  position: absolute; top: 0; display: flex; align-items: center; height: var(--act); border: 1px solid var(--line-2); border-radius: 8px;
   background: var(--surface); color: var(--ink-3); font: 400 13px/1 var(--font); cursor: pointer; box-shadow: 0 1px 1px rgb(24 20 16 / 0.03);
 }
-.side-search { flex: 1; min-width: 0; gap: 10px; padding: 0 6px 0 11px; text-align: left; }
-.side-add { flex: none; justify-content: center; width: 32px; color: var(--ink-2); }
+.side-search { left: 0; width: calc(100% - 38px); min-width: 0; gap: 10px; transition: width var(--fold), border-color var(--fast), color var(--fast); padding: 0 6px 0 11px; text-align: left; }
+.side-search:last-child { width: 100%; }
+.side-add { right: 0; justify-content: center; width: 32px; color: var(--ink-2); transition: top var(--fold), width var(--fold), border-color var(--fast), color var(--fast); }
 .side-search:hover, .side-add:hover { border-color: var(--ink-3); color: var(--ink); }
-.side-search kbd { padding: 0 5px; font: 500 11px/18px var(--font); }
+.side-search kbd { flex: none; max-width: 40px; padding: 0 5px; overflow: hidden; font: 500 11px/18px var(--font); white-space: nowrap; transition: opacity 0.12s linear 0.14s, max-width var(--fold), padding var(--fold); }
 
-.side-nav { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
-.nav-group { display: grid; gap: 2px; }
-.nav-group + .nav-group { margin-top: 20px; }
+.side-nav { flex: 1; min-height: 0; isolation: isolate; overflow: hidden auto; scrollbar-width: none; }
+.nav-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.nav-group + .nav-group { margin-top: 20px; border-top: 1px solid transparent; transition: margin-top var(--fold), padding-top var(--fold), border-color var(--fold); }
+.side .nav-title { height: 20px; overflow: hidden; white-space: nowrap; transition: height var(--fold), margin-bottom var(--fold), opacity 0.12s linear; }
 .nav-title { display: block; padding: 0 12px; margin-bottom: 4px; color: var(--ink-3); font: 500 12px/20px var(--font); }
 .nav-item {
   position: relative; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px 0 12px; border-radius: 8px;
-  color: var(--ink-2); font: 500 13.5px/20px var(--font); letter-spacing: -0.006em; transition: background-color 0.08s linear, color 0.08s linear;
+  color: var(--ink-2); font: 500 13.5px/20px var(--font); letter-spacing: -0.006em; transition: background-color 0.12s linear, color 0.16s linear;
 }
-.nav-item .icon { flex: none; color: var(--ink-3); transition: color 0.08s linear; }
+/* under the text of every item, so it can pass behind them */
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: 8px; background: var(--tint-2); }
+.nav-item:active .icon { transform: scale(0.88); }
+.nav-item .icon { flex: none; color: var(--ink-3); transition: color 0.16s linear, transform 0.16s var(--ease); }
 .nav-item:hover { background: var(--tint); color: var(--ink); }
 .nav-item:hover .icon { color: var(--ink-2); }
-.nav-item[aria-current="page"] { background: var(--tint-2); color: var(--ink); }
+.nav-item[aria-current="page"] { background: none; color: var(--ink); }
 .nav-item[aria-current="page"] .icon { color: var(--accent); }
 .nav-count { min-width: 20px; padding: 0 6px; border-radius: 6px; color: var(--ink-3); font: 500 12px/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 
-.side-foot { display: grid; gap: 4px; padding-top: 8px; }
+.side-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 8px; }
 .account { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .account:hover, .account:has(+ .acct:popover-open) { background: var(--tint); }
 .account b { display: block; overflow: hidden; font: 500 13px/18px var(--font); text-overflow: ellipsis; }
@@ -99,20 +107,26 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 :is(.nav-item, .side-search, .side-add, .side-fold, .agent :is(a, button), .account, .side-brand):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 @media (min-width: 768px) {
-  html[data-side="collapsed"] :is(.nav-label, .side-search kbd, .nav-title, .account-chev) { display: none; }
-  html[data-side="collapsed"] .side-top { flex-direction: column; height: auto; gap: 6px; padding-top: 10px; }
-  html[data-side="collapsed"] .side-fold { margin: 0; }
-  html[data-side="collapsed"] .side-actions { flex-direction: column; }
-  html[data-side="collapsed"] .side-search { flex: none; width: 40px; }
-  html[data-side="collapsed"] .side-add { width: 40px; }
+  /* nothing is removed when it folds: labels fade and give up their width, and the buttons glide to their new place */
+  html[data-side="collapsed"] .side :is(.nav-label, .side-search kbd, .nav-title, .account-chev) { opacity: 0; transition-delay: 0s; }
+  html[data-side="collapsed"] .side .nav-label { pointer-events: none; }
+  html[data-side="collapsed"] .side-top { height: 72px; }
+  html[data-side="collapsed"] .side-brand { padding-right: 0; }
+  html[data-side="collapsed"] .side-fold { top: 42px; left: 6px; }
+  html[data-side="collapsed"] .side-fold .icon path { transform: translateX(6px); }
+  html[data-side="collapsed"] .side-actions:has(.side-add) { height: calc(2 * var(--act) + 6px); }
+  html[data-side="collapsed"] .side-search { width: 40px; }
+  html[data-side="collapsed"] .side-search kbd { max-width: 0; padding: 0; border-width: 0; }
+  html[data-side="collapsed"] .side-add { top: calc(var(--act) + 6px); width: 40px; }
   html[data-side="collapsed"] .side-nav { overflow: visible; }
-  html[data-side="collapsed"] .nav-group + .nav-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-  html[data-side="collapsed"] .nav-count { position: absolute; top: 5px; right: 6px; width: 7px; min-width: 0; height: 7px; padding: 0; border-radius: 50%; background: var(--accent); font-size: 0; }
+  html[data-side="collapsed"] .nav-title { height: 0; margin-bottom: 0; }
+  html[data-side="collapsed"] .nav-group + .nav-group { margin-top: 8px; padding-top: 8px; border-top-color: var(--line); }
+  html[data-side="collapsed"] .nav-count { position: absolute; top: 5px; right: 6px; width: 7px; min-width: 0; height: 7px; padding: 0; border-radius: 50%; background: var(--accent); font-size: 0; animation: arrive-fade 240ms linear; }
   /* folded, each icon names itself */
-  html[data-side="collapsed"] .side [data-tip] { position: relative; }
+  html[data-side="collapsed"] .side [data-tip]:not(.side-search, .side-add) { position: relative; }
   html[data-side="collapsed"] .side [data-tip]:is(:hover, :focus-visible)::after {
     content: attr(data-tip); position: absolute; top: 50%; left: calc(100% + 12px); z-index: 60; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px;
-    background: var(--ink); color: var(--canvas); font: 500 12px/18px var(--font); white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-pop);
+    background: var(--ink); color: var(--canvas); font: 500 12px/18px var(--font); white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-pop); animation: arrive-fade 120ms linear;
   }
 }
 
@@ -188,14 +202,16 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 @media (max-width: 700px) { .bid-modes, .bid-prices { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------------------------ the agent, at the foot of the sidebar */
-.agent { margin: 0 calc(-1 * var(--gutter)); padding: 12px calc(var(--gutter) + 8px) 12px; border-top: 1px solid var(--line); }
-.agent-head { display: flex; align-items: center; gap: 8px; border-radius: 6px; color: var(--ink); font: 500 13px/20px var(--font); }
-.agent-head .livedot { width: 7px; height: 7px; margin: 0 2px 0 1px; }
+.agent { margin: 0 calc(-1 * var(--gutter)); padding: 12px calc(var(--gutter) + 8px) 12px; border-top: 1px solid var(--line); transition: padding var(--fold); }
+.agent-head { display: flex; align-items: center; gap: 8px; white-space: nowrap; transition: padding var(--fold); border-radius: 6px; color: var(--ink); font: 500 13px/20px var(--font); }
+.agent-head > span:not(.livedot) { transition: opacity 0.14s linear 0.06s; }
+.agent-head > span:nth-child(2) { min-width: 0; overflow: hidden; }
+.agent-head .livedot { flex: none; width: 7px; height: 7px; margin: 0 2px 0 1px; }
 .agent-head .more { display: flex; align-items: center; gap: 2px; margin-left: auto; color: var(--ink-3); font-weight: 400; transition: color var(--fast); }
 .agent-head .more .icon { transition: transform var(--shift); }
 .agent-head:hover .more { color: var(--ink); }
 .agent-head:hover .more .icon { transform: translateX(2px); }
-.agent dl { display: grid; gap: 4px; margin: 8px 0 0; font-size: 12px; line-height: 18px; }
+.agent dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 60px; margin: 8px 0 0; overflow: hidden; white-space: nowrap; transition: max-height var(--fold), margin var(--fold), opacity 0.14s linear; font-size: 12px; line-height: 18px; }
 .agent dl > div { display: flex; justify-content: space-between; gap: 8px; }
 .agent dt { color: var(--ink-3); }
 .agent dd { margin: 0; overflow: hidden; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
@@ -205,11 +221,14 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 .agent-problem { display: block; margin-top: 8px; color: var(--bad); font-size: 12px; line-height: 18px; }
 .agent-problem:hover { text-decoration: underline; text-underline-offset: 2px; }
-.agent .btn { width: 100%; height: 30px; margin-top: 12px; }
+.agent .btn { width: 100%; height: 30px; margin-top: 12px; margin-left: 0; transition: width var(--fold), margin var(--fold), background-color var(--fast); }
+.agent .btn .txt { overflow: hidden; transition: opacity 0.14s linear; }
 @media (min-width: 768px) {
-  html[data-side="collapsed"] .agent { display: grid; justify-items: center; gap: 8px; padding: 10px var(--gutter); }
-  html[data-side="collapsed"] .agent :is(dl, .meter, .agent-problem, .agent-head > :not(.livedot), .btn .txt) { display: none; }
-  html[data-side="collapsed"] .agent-head { display: grid; place-items: center; width: 40px; height: 24px; }
-  html[data-side="collapsed"] .agent-head .livedot { margin: 0; }
-  html[data-side="collapsed"] .agent .btn { width: 32px; margin: 0; padding: 0; }
+  html[data-side="collapsed"] .agent { padding: 10px var(--gutter); }
+  html[data-side="collapsed"] .agent-head { padding-left: 15px; }
+  html[data-side="collapsed"] .agent-head > span:not(.livedot) { width: 0; margin: 0; opacity: 0; overflow: hidden; transition-delay: 0s; }
+  html[data-side="collapsed"] .agent dl { max-height: 0; margin: 0; opacity: 0; }
+  html[data-side="collapsed"] .agent :is(.meter, .agent-problem) { display: none; }
+  html[data-side="collapsed"] .agent .btn { gap: 0; width: 32px; margin: 8px 0 0 4px; padding: 0; }
+  html[data-side="collapsed"] .agent .btn .txt { width: 0; opacity: 0; }
 }
