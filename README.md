@@ -1,25 +1,47 @@
-# Tender Desk (Next.js)
+<p align="center">
+  <a href="https://tender-agent-nextjs.vercel.app"><img src="public/favicon.svg" width="72" height="72" alt="Tender Desk" /></a>
+</p>
 
-An AI agent that finds Indian government tenders a furniture maker can actually bid on. It reads every tender PDF, checks the company against each eligibility rule, scores the fit against the catalogue, and puts a shortlist in front of a person.
+<h1 align="center">Tender Desk</h1>
 
-It never bids and never logs into a seller account. A person makes every Bid / No bid call.
+<p align="center">
+  An AI agent that finds Indian government tenders a furniture maker can actually bid on.<br />
+  It reads every tender PDF, checks eligibility, scores the fit and shows you the page behind every claim.
+</p>
 
-The dashboard is Next.js on Vercel. The agent (a LangGraph.js graph), its schedule and its Postgres database run on Render. The earlier version, Astro on Cloudflare, is a separate project: [tender-agent](https://github.com/Maestro2903/tender-agent).
+<p align="center">
+  <a href="https://tender-agent-nextjs.vercel.app"><strong>Live site</strong></a> ·
+  <a href="#what-it-does"><strong>What it does</strong></a> ·
+  <a href="#how-it-works"><strong>How it works</strong></a> ·
+  <a href="#quickstart"><strong>Quickstart</strong></a> ·
+  <a href="#deploying"><strong>Deploying</strong></a> ·
+  <a href="docs/architecture.md"><strong>Architecture</strong></a>
+</p>
 
-## Screenshots
+<p align="center">
+  <a href="https://github.com/Maestro2903/tender-agent-nextjs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Maestro2903/tender-agent-nextjs/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://tender-agent-nextjs.vercel.app"><img alt="Dashboard on Vercel" src="https://img.shields.io/badge/dashboard-Vercel-000000?style=flat&logo=vercel&logoColor=white" /></a>
+  <a href="https://github.com/Maestro2903/tender-agent-nextjs/blob/main/render.yaml"><img alt="Agent on Render" src="https://img.shields.io/badge/agent-Render-4351E8?style=flat&logo=render&logoColor=white" /></a>
+</p>
 
-| | |
-|---|---|
-| ![Tender page](docs/screenshots/tender.webp) | ![PDF viewer](docs/screenshots/pdf-viewer.webp) |
-| **Tender page.** The gates, the score, the fields with their page quotes, and the write-up. | **PDF viewer.** Opens on the cited page and highlights the quote behind each fact. |
-| ![Ask the agent](docs/screenshots/ask.webp) | ![Run with model cost](docs/screenshots/run-costs.webp) |
-| **Ask the agent.** Answers only from the tender and our company record, with page citations. | **A run.** What each step did, and what each model cost. |
-| ![Company](docs/screenshots/company.webp) | ![Catalogue](docs/screenshots/catalogue.webp) |
-| **Company.** The record the gates and Ask use, plus the documents behind it. | **Catalogue.** What we make, matched against each tender. |
-| ![3D viewer](docs/screenshots/viewer-3d.webp) | ![Board in light mode](docs/screenshots/board.webp) |
-| **3D viewer.** Turn any product around before you bid on it. | **Light mode.** The theme follows the system setting. |
+<p align="center">
+  <a href="https://nextjs.org"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?style=flat&logo=nextdotjs&logoColor=white" /></a>
+  <a href="https://react.dev"><img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?style=flat&logo=react&logoColor=white" /></a>
+  <a href="https://www.typescriptlang.org"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat&logo=typescript&logoColor=white" /></a>
+  <a href="https://langchain-ai.github.io/langgraphjs/"><img alt="LangGraph.js" src="https://img.shields.io/badge/LangGraph.js-1.x-1C3C3C?style=flat&logo=langgraph&logoColor=white" /></a>
+  <a href="https://www.anthropic.com/claude"><img alt="Claude" src="https://img.shields.io/badge/Claude-Sonnet_5.5-D97757?style=flat&logo=claude&logoColor=white" /></a>
+  <a href="https://www.postgresql.org"><img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat&logo=postgresql&logoColor=white" /></a>
+  <a href="https://hono.dev"><img alt="Hono" src="https://img.shields.io/badge/Hono-5-E36002?style=flat&logo=hono&logoColor=white" /></a>
+  <a href="https://nodejs.org"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-5FA04E?style=flat&logo=nodedotjs&logoColor=white" /></a>
+  <a href="https://vitest.dev"><img alt="Vitest" src="https://img.shields.io/badge/tested_with-Vitest-6E9F18?style=flat&logo=vitest&logoColor=white" /></a>
+</p>
 
-More in [`docs/screenshots`](docs/screenshots): login, runs, settings and the compact board.
+<p align="center">
+  <img src="docs/screenshots/board-dark.webp" alt="The board in dark mode: every open tender with its score, closing date, value and eligibility" width="100%" />
+</p>
+
+> [!NOTE]
+> The agent never bids and never logs into a seller account. A person makes every Bid / No bid call.
 
 ## Why I built this
 
@@ -29,7 +51,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 
 ## What it does
 
-- **Collects tenders** from GeM BidPlus (keyword search through its listing API), CPPP and Tamil Nadu eProcurement (their public feed). It runs every morning on a schedule, or when you press Run now.
+- **Collects tenders** from CPPP and Tamil Nadu eProcurement (their public feeds), every morning on a schedule or when you press Run now. GeM bids go in as PDF uploads ([here is why](#known-limits)).
 - **Scores every tender it finds.** The decision model scores each listing from its title, buyer, place and quantity before anything is downloaded. Listings that aren't furniture (PCs, medicines, transport) are set aside there; the rest wait in "To read", best fit first.
 - **Reads the documents** of the ones worth reading. The PDF text is split into page-tagged chunks, and scanned pages with no text layer are flagged for a person.
 - **Pulls out the hard facts** with Claude: closing date, EMD, turnover asked, past experience, BIS/ISI, delivery place and period, quantities and the BoQ. Every value carries a quote, and code checks that quote word for word against the PDF page. A quote that doesn't match is thrown out.
@@ -39,17 +61,34 @@ So the agent does the boring part: search the portals every morning, read everyt
 - **Lets you ask questions** in a chat that answers only from the tender documents plus our own company record and documents, with clickable page citations.
 - **Tracks model cost** for every run, per model.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Tender page](docs/screenshots/tender.webp) | ![PDF viewer](docs/screenshots/pdf-viewer.webp) |
+| **Tender page.** The gates, the score, the fields with their page quotes, and the write-up. | **PDF viewer.** Click a fact and it jumps to the page and highlights the quote. |
+| ![Ask the agent](docs/screenshots/ask.webp) | ![Run with model cost](docs/screenshots/run-costs.webp) |
+| **Ask the agent.** Answers only from the tender and our company record, with page citations. | **A run.** What each step did, and what each model cost. |
+| ![Company](docs/screenshots/company.webp) | ![Catalogue](docs/screenshots/catalogue.webp) |
+| **Company.** The record the gates and Ask use, plus the documents behind it. | **Catalogue.** What we make, matched against each tender. |
+| ![3D viewer](docs/screenshots/viewer-3d.webp) | ![Board in light mode](docs/screenshots/board.webp) |
+| **3D viewer.** Turn any product around before you bid on it. | **Light mode.** The theme follows the system setting. |
+
+More in [`docs/screenshots`](docs/screenshots): runs, settings, sign-in and the compact board.
+
 ## How it works
+
+### Architecture
 
 ```mermaid
 flowchart LR
   person(["Person in a browser"])
   subgraph vercel["Vercel"]
     web["Next.js dashboard"]
-    cron(["Cron, hourly"])
+    cron(["Cron, hourly at night"])
   end
   subgraph render["Render, Singapore"]
-    api["Node server<br/>API, schedule, LangGraph agent"]
+    api["Node server<br/>API, 10-minute schedule,<br/>LangGraph agent"]
     pg[("Postgres<br/>tenders, runs, checkpoints, PDFs")]
   end
   models["Claude, Perplexity decider"]
@@ -93,9 +132,22 @@ All the prompts live in [`src/agent/prompts/`](src/agent/prompts) as plain markd
 - `extract.md`, `explain.md`, `ask.md`, `score.md`, `browser.md` hold one job each. The extraction one carries a glossary of how GeM and GePNIC documents word each field.
 - `index.ts` builds the system prompt in a fixed order: shared part, then the company profile (for the jobs that need it), then the job. Only stable stuff goes in there. The tender text, catalogue matches and the question go in the user turn.
 
-Because the system prompt is identical across tenders, Claude's prompt cache reuses it. A follow-up question in Ask cost about 82% less in testing ($0.0069 vs $0.0384, with 14k tokens read from cache). The Runs page shows how many tokens came from cache for each model.
+Because the system prompt is identical across tenders, Claude's prompt cache reuses it. A follow-up question in Ask cost about 82% less in testing on the earlier version ($0.0069 vs $0.0384, with 14k tokens read from cache). The Runs page shows how many tokens came from cache for each model.
 
 When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it used.
+
+## Tech stack
+
+| Part | What |
+|---|---|
+| Dashboard | [Next.js 16](https://nextjs.org) (App Router, server components) and React 19 on [Vercel](https://vercel.com) |
+| Backend | Node 24 and [Hono](https://hono.dev) on [Render](https://render.com) |
+| Agent | [LangGraph.js](https://langchain-ai.github.io/langgraphjs/) `StateGraph`, checkpointed after every step |
+| Data | [PostgreSQL](https://www.postgresql.org): tenders, runs, checkpoints, settings and the PDFs |
+| Models | Claude Sonnet 5.5 (extraction, write-ups, Ask), Perplexity decider (System 1), Claude Haiku 5.5 (backup) |
+| PDFs | `unpdf` for text and links, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
+| Retrieval | BM25 over page-tagged chunks, for tender and company documents |
+| Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push |
 
 ## Project structure
 
@@ -109,18 +161,39 @@ scripts/         import-local.ts: copies the Cloudflare version's local data int
 test/            vitest
 ```
 
-## Running it locally
+## Quickstart
 
 You need Node 24 and a Postgres database.
 
 ```bash
+git clone https://github.com/Maestro2903/tender-agent-nextjs.git
+cd tender-agent-nextjs
 npm install
 cp .env.example .env     # then fill it in
 npm run dev:api          # the backend, http://localhost:8787
 npm run dev              # the dashboard, http://localhost:3100
 ```
 
-The tables create themselves on first use. `npm test` runs the tests, `npm run check` the type check.
+The tables create themselves on first use, so there's no migration step.
+
+| Variable | Needed for |
+|---|---|
+| `DATABASE_URL` | Postgres |
+| `DASHBOARD_USER`, `DASHBOARD_PASSWORD`, `SESSION_SECRET` | signing in |
+| `ANTHROPIC_API_KEY` | extraction, write-ups and Ask |
+| `OPENROUTER_API_KEY` | the free System 1 decision model |
+
+The rest are optional and explained in [`.env.example`](.env.example).
+
+| Script | |
+|---|---|
+| `npm run dev` / `npm run dev:api` | the dashboard / the backend |
+| `npm run check` | type check |
+| `npm test` | tests |
+| `npm run build` | production build of the dashboard |
+| `npm run import` | copy the Cloudflare version's local data into Postgres |
+
+The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't mine to redistribute, so they're gitignored and those tests skip without them.
 
 ## Deploying
 
@@ -140,8 +213,14 @@ Both deploy again on every push to `main`.
 
 ## Known limits
 
+Being upfront about what doesn't work yet:
+
 - **GeM is not collected automatically.** Checked on 25 Dec 2026: GeM refuses connections from Render, and shows a CAPTCHA to a server in Mumbai and to a plain request from a home connection in India. The agent never solves or bypasses one. Download the bid PDF in a browser and upload it under Add a tender.
 - **The free Render plan.** The schedule is checked every 10 minutes, which also keeps the server awake from 07:00 to 22:00 IST. At night it sleeps, takes about a minute to wake, and an hourly Vercel cron checks the schedule. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database is deleted 30 days after it is created** and has no backups. Move to a paid one, or point `DATABASE_URL` at another Postgres, before then.
 - **CPPP and Tamil Nadu show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing.
 - **The company data is a fictional demo** (Demo Furniture Works). Put the real record in on the Company page before using this for real bids.
+
+---
+
+The earlier version runs on Astro and Cloudflare Workers and lives on at [tender-agent](https://github.com/Maestro2903/tender-agent).
