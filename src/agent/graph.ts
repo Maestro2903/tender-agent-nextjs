@@ -26,7 +26,7 @@ import { parseIstDatetime } from "./extract/parsers";
 import { getKb, type KnowledgeBase } from "./kb";
 import { Ledger } from "./ledger";
 import { memoryMap, runbook } from "./text";
-import { ChatRouter, RunBudget } from "./models/router";
+import { BudgetExceeded, ChatRouter, RunBudget } from "./models/router";
 import { JevScorer, LLMScorer, type Scorer } from "./models/scorers";
 import { notify } from "./notify";
 import { chunkPages } from "./read/chunker";
@@ -474,7 +474,12 @@ async function plan(ctx: RunContext, state: State): Promise<Update> {
   return { queue, total: queue.length, current: null };
 }
 
-async function next(_ctx: RunContext, state: State): Promise<Update> {
+export async function next(ctx: RunContext, state: State): Promise<Update> {
+  if (state.queue.length && ctx.budget.used) {
+    const left = state.queue.length;
+    await ctx.event("plan", `The model budget for this run ($${ctx.budget.capUsd.toFixed(2)}) is used up; ${left} tender${left === 1 ? " waits" : "s wait"} for the next run`, { level: "warning" });
+    return { current: null, queue: [], total: state.total - left };
+  }
   const [current, ...rest] = state.queue;
   return { current: current ?? null, queue: rest };
 }
@@ -492,6 +497,11 @@ async function withTender(ctx: RunContext, state: State, stage: string, fn: (t: 
   try {
     return (await fn(t)) ?? {};
   } catch (e) {
+    if (e instanceof BudgetExceeded) {
+      // not marked as done and not published, so the next run takes it up again at this step
+      await ctx.event(stage, "The model budget for this run is used up, so this tender waits for the next run", { level: "warning", tenderId: id });
+      return { current: null, total: state.total - 1 };
+    }
     t.errors.push(`${stage}: ${errText(e)}`);
     await ctx.store.save(t);
     await ctx.event(stage, `Failed: ${errText(e)}`, { level: "error", tenderId: id });
@@ -646,6 +656,7 @@ async function classify(ctx: RunContext, state: State): Promise<Update> {
         scorer = sc.name;
         break;
       } catch (e) {
+        if (e instanceof BudgetExceeded) throw e;
         await ctx.event("classify", `System 1 ${sc.name} unavailable (${errText(e)})${sc.name === "jev" ? "; using the fallback scorer" : ""}`, { tenderId: t.tenderId, level: "warning" });
       }
     }
@@ -695,10 +706,10 @@ async function explainNode(ctx: RunContext, state: State): Promise<Update> {
       return;
     }
     const cap = Math.max(1, Math.ceil(ctx.settings.thresholds.maxEscalationShare * Math.max(state.total, 1)));
-    if (state.escalated >= cap) {
+    if (state.escalated >= cap || ctx.budget.used) {
       if (!card.reasons.includes(QUEUED_REASON)) card.reasons.push(QUEUED_REASON);
       await ctx.store.save(t);
-      await ctx.event("explain", "Write-up queued for the next run (System 2 share for this run reached)", { tenderId: t.tenderId });
+      await ctx.event("explain", `Write-up queued for the next run (${ctx.budget.used ? "the model budget" : "the share for write-ups"} of this run is used up)`, { tenderId: t.tenderId });
       return;
     }
     card.reasons = card.reasons.filter((r) => r !== QUEUED_REASON);

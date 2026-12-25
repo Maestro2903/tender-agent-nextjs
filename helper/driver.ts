@@ -69,7 +69,7 @@ export class Driver {
         const input = el as HTMLInputElement;
         const label = (input.labels?.[0]?.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.innerText || (["submit", "button"].includes(input.type) ? input.value : "") || el.getAttribute("title") || input.name || "").trim().replace(/\s+/g, " ").slice(0, 100);
         const field = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !["submit", "button"].includes(input.type);
-        if (field && (input.type === "password" || /captcha|otp|one.?time/i.test(`${label} ${input.name} ${input.id}`))) person = "The page asks for a password, OTP or CAPTCHA";
+        if (field && (input.type === "password" || /captcha|\botp|otp\b|one.?time|verification code/i.test([label, input.name, input.id, input.placeholder, input.autocomplete, el.getAttribute("aria-label")].join(" ")))) person = "The page asks for a password, OTP or CAPTCHA";
         if (!label || items.length >= 150 || input.type === "hidden") continue;
         const ref = `e${items.length + 1}`;
         el.setAttribute("data-helper-ref", ref);
@@ -137,6 +137,13 @@ export class Driver {
     return { status: "needs_person", message: `Clicked "${i.name}", but the portal did not clearly confirm it. Check ${this.job.number} on the portal before trying again` };
   }
 
+  /** The page as the model may see it: what is typed in a box stays on this computer, unless it is the price. */
+  async show(): Promise<string> {
+    const s = await this.look();
+    const items = s.items.map((i) => (!i.value || /^field \((checkbox|radio)\)$/.test(i.role) || (PRICE.test(i.name) && !NEVER.test(i.name)) ? i : { ...i, value: "filled in" }));
+    return JSON.stringify({ ...s, items });
+  }
+
   handToPerson = (what: string) => this.askPerson(what);
 }
 
@@ -159,10 +166,11 @@ export async function runBid(driver: Driver, job: Job, apiKey: string, log: (m: 
       inputSchema: z.object({}),
       run: async () => {
         const s = await driver.look();
-        if (!s.person) return JSON.stringify(s);
-        log(s.person);
-        await driver.handToPerson(s.person);
-        return JSON.stringify(await driver.look());
+        if (s.person) {
+          log(s.person);
+          await driver.handToPerson(s.person);
+        }
+        return driver.show();
       },
     }),
     betaZodTool({ name: "click", description: "Click a button or link that does not send the bid.", inputSchema: z.object({ ref: z.string() }), run: async ({ ref }) => { const m = await driver.click(ref); log(m); return m; } }),

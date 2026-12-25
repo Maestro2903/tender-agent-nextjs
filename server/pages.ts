@@ -1,4 +1,5 @@
 /** What each page of the dashboard shows, one request a page; /shell is the sidebar's. */
+import type { RunSummary } from "../src/agent/types";
 import { activity } from "./activity";
 import { Hono, type Context } from "hono";
 import { priceOptions } from "../src/agent/bids/pricing";
@@ -8,7 +9,7 @@ import { getDb } from "../src/agent/db";
 import { getKb, type Product } from "../src/agent/kb";
 import { companyUpdated, listCompanyDocs, loadCompany } from "../src/agent/kb/company";
 import { Ledger } from "../src/agent/ledger";
-import { unreadCount } from "../src/agent/notify";
+import { HEARD, unreadCount } from "../src/agent/notify";
 import { keyStatus, loadSettings } from "../src/agent/settings";
 import type { SpaceResult } from "../src/agent/space";
 import { TenderStore } from "../src/agent/store";
@@ -24,7 +25,7 @@ import { inboxItems } from "./inbox";
 import { stepMissing } from "./me";
 import { officeView, roles } from "./office";
 import { afterView } from "./orders";
-import { TRASH } from "../src/lib/access";
+import { TRASH, unheard } from "../src/lib/access";
 
 const OPEN = "duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)";
 const WAITING = `${OPEN} AND human_decision IS NULL AND decision IN ('shortlist','review','expiring')`;
@@ -36,7 +37,7 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
     db.prepare("SELECT data FROM runs WHERE status = 'running' ORDER BY started_at DESC LIMIT 1").first<{ data: string }>(),
     db.prepare("SELECT data FROM runs WHERE status != 'running' ORDER BY started_at DESC LIMIT 1").first<{ data: string }>(),
     db.prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ${WAITING}`).bind(ahead(0)).first<{ n: number }>(),
-    unreadCount(env),
+    unreadCount(env, c.get("perms")),
     db.prepare("SELECT MAX(id) AS id FROM notifications").first<{ id: number | null }>(),
     db
       .prepare(
@@ -48,14 +49,19 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
     loadSettings(env),
     inboxItems(c.get("user"), c.get("perms")),
   ]);
+  // what a run cost and what went wrong in it belong to Agent runs
+  const seen = (r: { data: string } | null | undefined): RunSummary | null => {
+    const run = r ? (JSON.parse(r.data) as RunSummary) : null;
+    return run && !can(c, "activity.see") ? { ...run, costUsd: 0, costByModel: [], alerts: [] } : run;
+  };
   return {
     user: c.get("user"),
     role: c.get("role"),
     roleName: c.get("person") || c.get("role") !== "admin" ? (await roles.get(c.get("role")))?.name ?? "No role" : "Owner",
     can: c.get("perms"),
     own: !!c.get("person"),
-    run: running ? JSON.parse(running.data) : null,
-    lastRun: last ? JSON.parse(last.data) : null,
+    run: seen(running),
+    lastRun: seen(last),
     nextRun: nextRunAt(settings),
     waiting: waiting?.n ?? 0,
     unread,
@@ -226,7 +232,7 @@ pages.get("/ask", async (c) => {
 pages.get("/notifications", async (c) => {
   const db = await getDb(env);
   const [notes] = await Promise.all([
-    db.prepare("SELECT id, key, kind, title, body, tender_id, created_at, read_at FROM notifications ORDER BY id DESC LIMIT 100").all<V.NotificationsView["notes"][number]>(),
+    db.prepare(`SELECT id, key, kind, title, body, tender_id, created_at, read_at FROM notifications WHERE ${HEARD(1)} ORDER BY id DESC LIMIT 100`).bind(unheard(c.get("perms"))).all<V.NotificationsView["notes"][number]>(),
   ]);
   return c.json({ viewer: !can(c, "tenders.edit"), notes: notes.results } satisfies V.NotificationsView);
 });

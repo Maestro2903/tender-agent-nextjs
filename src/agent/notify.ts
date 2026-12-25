@@ -3,6 +3,7 @@
  * run results. Stored in Postgres and shown in the dashboard; also posted to a Slack-style webhook when one is
  * set in Settings. A `key` makes a notification idempotent (one reminder per slot per day).
  */
+import { mayHear, unheard } from "../lib/access";
 import { alertHref } from "../lib/orders";
 import { getDb } from "./db";
 import { sendMail } from "./mail";
@@ -39,7 +40,7 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
   const urgentNow = note.now || note.kind === "alert" || note.kind === "deadline" || note.kind === "reminder";
   if (inserted && urgentNow && !note.quiet) {
     const site = baseUrl || env.PUBLIC_URL?.split(",")[0].trim() || "";
-    await new Devices(env).send({ title: note.title, body: note.body, path: note.tenderId ? alertHref(note.key ?? "", note.tenderId) : "/notifications" }, undefined, site.startsWith("https:") ? site : undefined).catch((e: Error) => console.error("phone alerts failed:", e.message));
+    await new Devices(env).send({ title: note.title, body: note.body, path: note.tenderId ? alertHref(note.key ?? "", note.tenderId) : "/notifications" }, (perms) => mayHear(perms, note.key), site.startsWith("https:") ? site : undefined).catch((e: Error) => console.error("phone alerts failed:", e.message));
   }
   // Email only what cannot wait; the morning summary covers reminders, unless it is switched off.
   const urgent = note.now || note.kind === "alert" || note.kind === "deadline" || (note.kind === "reminder" && !settings.digestTime);
@@ -54,8 +55,11 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
   return inserted;
 }
 
-export async function unreadCount(env: Env): Promise<number> {
+/** Which notifications a query may return: ?N holds the kinds this person may not see (`unheard`). */
+export const HEARD = (n: number) => `split_part(COALESCE(key, ''), ':', 1) <> ALL(string_to_array(?${n}, ','))`;
+
+export async function unreadCount(env: Env, perms: readonly string[]): Promise<number> {
   const db = await getDb(env);
-  const r = await db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL").first<{ n: number }>();
+  const r = await db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL AND ${HEARD(1)}`).bind(unheard(perms)).first<{ n: number }>();
   return r?.n ?? 0;
 }

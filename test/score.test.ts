@@ -136,3 +136,26 @@ describe("knowledge base", () => {
     expect(kb.search("Ammonia gas cylinder, LAN cable cat6", 5)).toEqual([]);
   });
 });
+
+describe("the BIS check", () => {
+  const licence = (standard: string, valid_till: string) => ({ standard, product: "Chairs", licence: "CM/L-1", valid_till });
+  const check = (quote: string, bis: ReturnType<typeof licence>[]) => {
+    const fields = { ...emptyFields(), bisIsiRequired: true, claimIds: { bisIsiRequired: "c1" } } as TenderFields;
+    const claims = [{ claimId: "c1", field: "bisIsiRequired", value: "Yes", quote, status: "verified" }] as unknown as Claim[];
+    return evaluateGates(fields, claims, { ...kb.client, bis, bis_licences: bis.map((b) => b.standard) }, now).find((g) => g.gateId === "bis_isi")!;
+  };
+  const chairs = licence("IS 17632:2022", "2027-09-30"), lockers = licence("IS 3314:1984", "2026-12-01"); // the second ran out before `now`
+  it("passes only when every standard asked for is held", () => {
+    expect(check("IS 17632 licence", [chairs]).status).toBe("pass");
+    expect(check("IS 17632 and IS 3312 licence", [chairs])).toMatchObject({ status: "unknown", ours: "no licence for IS 3312" });
+    expect(check("IS 3312 licence", [chairs]).status).toBe("fail");
+  });
+  it("does not count a licence that has run out", () => {
+    expect(check("IS 3314 licence", [chairs, lockers])).toMatchObject({ status: "unknown", ours: "IS 3314 has run out" });
+    expect(check("IS 3314 licence", [chairs, lockers, licence("IS 3314:1984", "2027-12-01")]).status).toBe("pass");
+    expect(check("BIS licence required", [lockers]).status).toBe("unknown");
+    expect(check("BIS licence required", [chairs, lockers]).status).toBe("pass");
+    expect(check("BIS licence required", []).status).toBe("fail");
+  });
+});
+

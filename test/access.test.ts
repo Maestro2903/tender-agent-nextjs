@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { covers, needs, READY, tidy, withLevel } from "../src/lib/access";
+import { ALL, READY, covers, mayHear, needs, tidy, unheard, withLevel } from "../src/lib/access";
 import { makeSession, readSession } from "../src/lib/auth";
 
 const role = (id: string) => READY.find((r) => r.id === id)!.perms;
@@ -41,3 +41,20 @@ describe("access", () => {
     expect((await readSession(env, await makeSession(env, "A", "admin", { id: "p", version: 1 })))!.role).toBe("none");
   });
 });
+
+describe("who sees which notification", () => {
+  const without = (...no: string[]) => ALL.filter((p) => !no.includes(p));
+  it("keeps money, bids, runs and licences to the roles that may see them", () => {
+    expect(mayHear(without("orders.see"), "pay:gem-1:2026-12-08:late0")).toBe(false);
+    expect(mayHear(without("bids.see"), "bid:b1:x")).toBe(false);
+    expect(mayHear(without("activity.see"), "run:run-1")).toBe(false);
+    expect(mayHear(without("company.see"), "expiry:IS 3314:2027-01-31:30")).toBe(false);
+    expect(mayHear(ALL, "pay:gem-1:2026-12-08:late0")).toBe(true);
+  });
+  it("lets everyone hear about tenders", () => {
+    for (const key of ["deadline:gem-1:2026-12-26", "changed:gem-1:x", "mine:r1", "shortlist:gem-1:v1", null]) expect(mayHear([], key)).toBe(true);
+    expect(unheard(ALL)).toBe("");
+    expect(unheard([]).split(",")).toContain("deliver");
+  });
+});
+

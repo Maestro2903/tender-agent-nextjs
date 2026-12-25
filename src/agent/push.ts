@@ -4,6 +4,8 @@
  */
 import * as webpush from "web-push";
 import { getDb } from "./db";
+import { ALL } from "../lib/access";
+import { People, Roles } from "./people";
 import { seal, unseal } from "./seal";
 import { nowIso } from "./time";
 
@@ -51,10 +53,22 @@ export class Devices {
   remove = async (who: string, id: string) => (await (await getDb(this.env)).prepare("DELETE FROM push_devices WHERE who = ?1 AND id = ?2").bind(who, id).run()).meta.changes > 0;
   removeAll = async (who: string) => void (await (await getDb(this.env)).prepare("DELETE FROM push_devices WHERE who = ?1").bind(who).run());
 
-  /** To one person's devices, or to everyone's. Returns how many took it. */
-  async send(a: Alert, who?: string, contact = "mailto:alerts@example.com"): Promise<number> {
+  /** What the owner of a device may see now. A login that was switched off or removed hears nothing. */
+  private async perms(who: string): Promise<readonly string[] | null> {
+    if (who === "main") return ALL;
+    const p = await new People(this.env).get(who.replace(/^p:/, "")); // kept under p:<id>, see keyFor
+    return p && !p.disabled_at ? (await new Roles(this.env).get(p.role))?.perms ?? null : null;
+  }
+
+  /** To one person's devices, or to those of everyone whose role lets them see it. Returns how many took it. */
+  async send(a: Alert, who: string | ((perms: readonly string[]) => boolean), contact = "mailto:alerts@example.com"): Promise<number> {
     const db = await getDb(this.env);
-    const to = (await db.prepare("SELECT id, endpoint, keys FROM push_devices WHERE ?1::text IS NULL OR who = ?1").bind(who ?? null).all<{ id: string; endpoint: string; keys: string }>()).results;
+    const all = (await db.prepare("SELECT id, who, endpoint, keys FROM push_devices").all<{ id: string; who: string; endpoint: string; keys: string }>()).results;
+    const to: typeof all = [];
+    for (const d of all) {
+      const perms = typeof who === "string" ? null : await this.perms(d.who);
+      if (typeof who === "string" ? d.who === who : perms && who(perms)) to.push(d);
+    }
     if (!to.length) return 0;
     const { publicKey, privateKey } = await pushKeys(this.env);
     const text = JSON.stringify({ title: a.title.slice(0, 120), body: (a.body ?? "").slice(0, 240), path: a.path ?? "/notifications" });

@@ -4,7 +4,7 @@
  * A missing field or an unverified supporting claim always resolves to UNKNOWN, which means REVIEW.
  */
 import type { ClientProfile } from "../kb";
-import { fmtIstGem } from "../time";
+import { fmtIstGem, istDate } from "../time";
 import type { Claim, Gate, GateStatus, TenderFields } from "../types";
 import { isVerified } from "../types";
 
@@ -56,9 +56,19 @@ function verifiedClaim(field: string, fields: TenderFields, claims: Claim[]): Cl
 
 const isNumbers = (text: string) => new Set([...(text ?? "").matchAll(IS_CODE)].map((m) => m[1].replace(/^0+/, "") || "0"));
 
-function clientBisNumbers(client: ClientProfile): Set<string> {
+/** The IS numbers we hold a licence for. With dates on file, one that has run out goes in `over` instead. */
+function clientBisNumbers(client: ClientProfile, now: Date): { held: Set<string>; over: Map<string, string> } {
+  const held = new Set<string>(), over = new Map<string, string>(), today = istDate(now);
+  if (client.bis?.length) {
+    for (const b of client.bis) for (const n of numbersOf([b.standard])) if (b.valid_till && b.valid_till < today) over.set(n, b.valid_till); else held.add(n);
+    for (const n of held) over.delete(n); // renewed under a second licence
+    return { held, over };
+  }
+  return { held: numbersOf(client.bis_licences), over };
+}
+function numbersOf(licences: string[]): Set<string> {
   const nums = new Set<string>();
-  for (const item of client.bis_licences) {
+  for (const item of licences) {
     const found = isNumbers(item);
     if (found.size) found.forEach((n) => nums.add(n));
     else for (const d of item.match(/\d{3,5}/g) ?? []) nums.add(d.replace(/^0+/, "") || "0");
@@ -134,11 +144,14 @@ export function evaluateGates(fields: TenderFields, claims: Claim[], client: Cli
     gates.push(gate("bis_isi", "pass", "BIS / ISI certification", "Not required", licences, [bisClaim.claimId]));
   } else {
     const req = new Set([...isNumbers(bisClaim.quote), ...isNumbers(bisClaim.value)]);
-    const ours = clientBisNumbers(client);
+    const { held, over } = clientBisNumbers(client, now);
+    const missing = [...req].filter((n) => !held.has(n)), lapsed = req.size ? missing.filter((n) => over.has(n)) : held.size ? [] : [...over.keys()];
+    // some but not all of the standards, or one whose licence ran out: a person decides, it may not apply to us or be renewed in time
     let status: GateStatus = "pass";
-    if (!ours.size) status = "fail";
-    else if (req.size && ![...req].some((r) => ours.has(r))) status = "fail";
-    gates.push(gate("bis_isi", status, "BIS / ISI certification", req.size ? `IS ${[...req].sort().join(", ")}` : "BIS/ISI required", client.bis_licences.join(", ") || "No BIS licence", [bisClaim.claimId]));
+    if (req.size ? missing.length === req.size && !lapsed.length : !held.size && !over.size) status = "fail";
+    else if (missing.length || lapsed.length) status = "unknown";
+    const gap = [lapsed.length ? `IS ${lapsed.join(", ")} has run out` : "", missing.some((n) => !over.has(n)) ? `no licence for IS ${missing.filter((n) => !over.has(n)).join(", ")}` : ""].filter(Boolean).join("; ");
+    gates.push(gate("bis_isi", status, "BIS / ISI certification", req.size ? `IS ${[...req].sort().join(", ")}` : "BIS/ISI required", status === "unknown" ? gap : client.bis_licences.join(", ") || "No BIS licence", [bisClaim.claimId]));
   }
 
   // 5. EMD (MSE exemption -> PASS_EXEMPT only with a Udyam registration)

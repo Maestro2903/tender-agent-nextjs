@@ -8,7 +8,7 @@ This is the long version of the "How it works" section in the README. It covers 
 2. **Step.** The director runs graph steps one after another. LangGraph is compiled with `interruptAfter: "*"`, so every step ends at a checkpoint, saved to Postgres by `checkpointer.ts`. The director works in passes of about 45 seconds and starts the next one itself.
 3. **Resume.** If a step throws (network blip, model timeout) it retries with backoff, up to a limit. If the server stops mid-run, the next start resumes from the last checkpoint. Nothing is redone that already finished.
 4. **Cancel.** Stop run sets a flag. The director then marks the run cancelled, but keeps the totals it reached (portals, new tenders, processed) from the last checkpoint.
-5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every pass, so the run's page shows a per-model breakdown. When the per-run budget is used up, the remaining tenders are still processed, but without a model: they usually end in Review, and Score again reads them later. Tenders over the "Tenders per run" limit wait for the next run.
+5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every pass, so the run's page shows a per-model breakdown. When the per-run budget is used up, the run stops there and the remaining tenders wait for the next one, which takes each up at the step it had reached. Tenders over the "Tenders per run" limit wait too.
 
 ## The graph
 
@@ -47,7 +47,7 @@ The "do we make it" answer only ranks the queue and never drops a tender. On a b
 Triage runs 8 listings per step, 4 at a time. If the free decision model fails, the rest of the run's listings go to Claude Haiku.
 
 ### plan
-Picks what gets read in full this run. Tenders already read that only need a re-score or a write-up come first, then listing fits by score band (at or above the review score, then the rest), soonest deadline first within a band. Listings set aside in triage are skipped. It's capped by "Tenders per run" in Settings; what doesn't fit keeps its listing score and waits for the next run.
+Picks what gets read in full this run. Tenders already read that only need a re-score or a write-up come first, then listing fits by score band (at or above the review score, then the rest), soonest deadline first within a band. Listings set aside in triage are skipped. A tender without documents is not taken again just for a write-up, since there is nothing to write it from. It's capped by "Tenders per run" in Settings; what doesn't fit keeps its listing score and waits for the next run.
 
 ### download
 GeM: the bid PDF, plus ATC and spec attachments linked from it, saved to Postgres with their sha256. GePNIC documents sit behind a CAPTCHA, so a link to the portal is kept for a person instead. Links inside a PDF that someone uploaded are not followed.
@@ -72,7 +72,7 @@ Header fields parsed by code win when their quote verifies. Claude (`extract/ext
 Every number in the value must also stand in its quote, so a quote can't vouch for a number it doesn't contain. Words and yes or no answers are not compared. So the check proves that the text is on the page, not that the model understood it.
 
 ### classify
-- **Gates** (`score/gates.ts`), in code only: turnover, experience, OEM, BIS/ISI, EMD (MSE exemption), bid deadline, delivery location, order value band. The values come from the step before; delivery place and order size can only send a tender to review, never rule it out. Each gate is `pass`, `pass_exempt`, `fail` or `unknown`, with the tender's ask, our value, and the claim that backs it.
+- **Gates** (`score/gates.ts`), in code only: turnover, experience, OEM, BIS/ISI, EMD (MSE exemption), bid deadline, delivery location, order value band. The values come from the step before; delivery place and order size can only send a tender to review, never rule it out. For BIS, every standard the tender names must be covered by a licence that still runs: none is a fail, some or one that ran out is for a person to decide. Each gate is `pass`, `pass_exempt`, `fail` or `unknown`, with the tender's ask, our value, and the claim that backs it.
 - **System 1** (`models/scorers.ts`): the rubric in `score/rubric.ts` (category, we make it, spec fit, quantity vs capacity, value band, geography) goes to a typed decision model. The default is Perplexity's free decider on OpenRouter, which returns a calibrated probability for each option. If it's rate-limited or down, an LLM scorer (Claude Haiku) answers instead, and the score names the model that answered.
 - **Score** (`score/scorer.ts`): weighted rubric answers make a score out of 100. A missing answer keeps the range open (`scoreMin`–`scoreMax`) instead of counting as zero.
 - **The lane**, decided in code:
@@ -122,13 +122,13 @@ Once the pages are read, `extract/brief.ts` lists the products a few pages at a 
 
 `server/inbox.ts` works the inbox out on every request: bids to finish, undecided tenders in Shortlist, Review or Expiring that close within 7 days, licences and certificates that run out within 60, a failed last run. Only snoozes are stored, per person, and nothing stays snoozed past the last day before it closes. Notifications are a log of what happened; a finished run with nothing shortlisted is logged as read.
 
-`src/agent/notify.ts` is the one way out. Every notification is kept in the app. Alerts, deadlines and reminders also go to devices that turned them on, whoever they belong to. A Slack webhook, if set, gets every notification. Email carries alerts, deadlines and the reminders people set at once; the morning summary lists open bids and tenders to decide. In an open page new ones appear as toasts in one stack; several at once become one that says how many.
+`src/agent/notify.ts` is the one way out. Every notification is kept in the app. Alerts, deadlines and reminders also go to devices that turned them on. `NOTE_NEEDS` in `src/lib/access.ts` says which role may see which kind: orders and deposits, bids, runs, licences and faults only reach people who may open those parts, in the app and on their devices. A Slack webhook, if set, gets every notification. Email carries alerts, deadlines and the reminders people set at once; the morning summary lists open bids and tenders to decide. In an open page new ones appear as toasts in one stack; several at once become one that says how many.
 
 ## Bids
 
 `src/agent/bids/` and `helper/`. A bid moves through price, approved, working, (needs a person), submitted, and then to its result ([after the documents are read](#after-the-documents-are-read)). The price options come from code: the product's price range times quantity, and none at all if any line has no price. An approval is for one amount and one version of the tender.
 
-The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match. It knows buttons by their names. The text of the pages goes to Claude, except what is in a password box.
+The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match. It knows buttons by their names. The text of the pages goes to Claude; what is typed into a box is replaced by "filled in", except the price.
 
 ## Company knowledge
 
@@ -182,11 +182,11 @@ Moves between pages use React's `ViewTransition` (`src/components/PageMotion.tsx
 
 ## Sign-in
 
-A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at almost everything (not people, roles, history, backups or alert addresses) and ask 20 questions a day, but change nothing.
+A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at almost everything (not people, roles, history, backups or alert addresses) and ask 20 questions a day, but change nothing. Questions are counted before they are answered, in `ask_days`, so deleting a chat does not give any back.
 
 Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time password they must replace, and a role. Four roles are ready-made and fixed in code; others are made in Settings and kept in the table `roles`.
 
-`src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route that changes something has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see. Notifications, phone alerts and the state of a run are the exception: everyone who signs in gets them, whatever their role. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A change to what a role allows applies to the next request. Giving someone another role or a new password, or switching the login off, ends their session.
+`src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route that changes something has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see. The same goes for notifications, phone alerts, and the log and cost of a run. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A change to what a role allows applies to the next request. Giving someone another role or a new password, or switching the login off, ends their session.
 
 **Two steps.** `src/agent/two-step.ts` is TOTP (RFC 6238). With it on, the right password only sets a sealed cookie good for 5 minutes, and `/login/code` asks for the code. A code works once, and wrong ones are counted like wrong passwords. The app's secret is encrypted with a key made from `SESSION_SECRET`; recovery codes are kept as hashes, so they still work if that secret changes. An admin can turn it off for someone who lost a phone; for the main login, start the server once with `TWO_STEP_RESET=main`. Approving a price needs it unless that rule is switched off in Settings, Sign-in.
 

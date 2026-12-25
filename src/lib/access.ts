@@ -97,5 +97,17 @@ export function needs(method: string, path: string): string | null | undefined {
   const m = method === "HEAD" || method === "OPTIONS" ? "GET" : method;
   return RULES.find(([on, re]) => (on === "*" || on === m) && re.test(path))?.[2];
 }
+/** What a notification is about decides who may see it: the part of its key before the first colon. Anything else is for everyone. */
+export const NOTE_NEEDS: Record<string, string> = {
+  deliver: "orders.see", pay: "orders.see", expires: "orders.see", back: "orders.see", bid: "bids.see", expiry: "company.see",
+  run: "activity.see", failed: "activity.see", missed: "activity.see", alert: "activity.see", "read-stopped": "activity.see", problem: "settings.see", database: "settings.see",
+};
+export const mayHear = (perms: readonly string[], key: string | null | undefined): boolean => {
+  const need = NOTE_NEEDS[(key ?? "").split(":")[0]];
+  return !need || perms.includes(need);
+};
+/** The kinds this person may not see, for a query. */
+export const unheard = (perms: readonly string[]): string => Object.keys(NOTE_NEEDS).filter((k) => !perms.includes(NOTE_NEEDS[k])).join(",");
+
 /** What deleting, restoring or purging each kind of thing needs. */
 export const TRASH: Record<string, string> = { tender: "delete", product: "products.edit", document: "company.edit", award: "prices.edit", deposit: "orders.edit", chat: "assistant.edit" };

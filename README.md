@@ -62,7 +62,7 @@ So the agent does the boring part: search the portals every morning, read the do
 
 ### Decide and price
 
-- **Checks eligibility in code.** A model reads the values out of the PDF; code compares them with your company record: turnover, experience, OEM, BIS, EMD, deadline, delivery state and order size.
+- **Checks eligibility in code.** A model reads the values out of the PDF; code compares them with your company record: turnover, experience, OEM, BIS, EMD, deadline, delivery state and order size. A BIS licence that has run out does not count.
 - **Explains the good ones and the close calls.** Claude writes the reasons for tenders whose documents were read, and each sentence is checked against the PDF.
 - **Works out your price.** Unit costs, transport, overheads, profit and GST give the lowest price you can go to without losing money.
 - **Remembers what others won with**, by product and by competitor, next to your own price.
@@ -275,7 +275,7 @@ npm run bid
 5. Before the last click, code checks that the page shows this bid number and this amount, and asks the dashboard whether the approval still stands. If anything is off, it stops and tells you.
 
 > [!WARNING]
-> This is tested against a [made-up bid form](fixtures/portals/mock-bid.html), not GeM's real signed-in pages. The text of the pages it works on goes to Claude, and it knows the final button by its name. A submitted bid is binding, so watch the first few.
+> This is tested against a [made-up bid form](fixtures/portals/mock-bid.html), not GeM's real signed-in pages. The text of the pages it works on goes to Claude, but not what you type into their boxes. It knows the final button by its name. A submitted bid is binding, so watch the first few.
 
 ## Prompts and caching
 
@@ -412,7 +412,6 @@ Being upfront about what doesn't work yet:
 - **The free Render database stops working 30 days after it is created,** and is deleted 14 days after that unless you upgrade it. Set `DATABASE_EXPIRES` and the app reminds you. To move, before it stops: Settings, Data, Download backup, then `DATABASE_URL=<the new one> npm run restore -- <file>`, and set that address on Render. Keep the same `SESSION_SECRET`, and turn phone alerts on again afterwards.
 - **CPPP and the state portals show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing. Their eligibility can't be checked without the documents, so they stay in Review until you download the files and add them to the tender.
 - **Changes by a buyer are found automatically only on CPPP and the state portals.** GeM asks for a CAPTCHA, so a person looks there, and the app reminds them about tenders marked Bid or Hold.
-- **Notifications and phone alerts go to everyone who signs in**, whatever their role, and can name an amount, such as a late payment.
 - **Alerts on an iPhone or iPad** work only after Tender Desk is added to the home screen, which is an Apple rule.
 - **Karnataka is not covered.** Its portal has its own software, and its public search was not answering when it was tried on 25 Dec 2026.
 - **Winning prices are not collected automatically.** The results pages ask for a CAPTCHA, so a person adds them.

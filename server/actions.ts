@@ -12,18 +12,19 @@ import { files } from "../src/agent/files";
 import { addCompanyDoc, getCompanyDoc } from "../src/agent/kb/company";
 import { Ledger } from "../src/agent/ledger";
 import type { ChatTurn } from "../src/agent/models/router";
-import { notify } from "../src/agent/notify";
+import { HEARD, notify, unreadCount } from "../src/agent/notify";
 import { isPdf, readPdf, sha256Hex } from "../src/agent/read/pdf";
 import { director, tick } from "../src/agent/scheduler";
 import { DECISION_MODELS, loadSettings, MODEL_OPTIONS, saveSettings, secret, type Settings } from "../src/agent/settings";
 import { ask, type SpaceResult } from "../src/agent/space";
 import { newTender, TenderStore } from "../src/agent/store";
-import { hmToMinutes, nowIso } from "../src/agent/time";
+import { hmToMinutes, istDate, nowIso } from "../src/agent/time";
+import { unheard } from "../src/lib/access";
 import type { Listing } from "../src/agent/types";
 import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/lib/auth";
 import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
-import { COOKIE_FLAGS, env, formOf, publicUrl, read, Refused, type App } from "./context";
+import { can, COOKIE_FLAGS, env, formOf, publicUrl, read, Refused, type App } from "./context";
 import { askForCode, mustHaveTwoStep, twoStep } from "./me";
 import { differences, record } from "../src/agent/audit";
 import { calendarItems, seenBy } from "./calendar";
@@ -96,6 +97,7 @@ actions.post("/api/run/cancel", async (c) => {
 actions.get("/api/run/status", async (c) => {
   const ledger = new Ledger(env);
   const { runId, run } = await director(env).status();
+  if (!can(c, "activity.see")) return c.json({ running: !!runId, runId, run: null, watched: null, events: [] });
   const watch = c.req.query("run");
   const after = whole(c.req.query("after"));
   const events = watch ? await ledger.events(watch, after) : [];
@@ -288,7 +290,7 @@ actions.post("/api/helper/bids/:id", async (c) => {
   const ok = await new Bids(env).report(c.req.param("id"), b.status, String(b.message ?? ""));
   if (ok && b.status !== "working") {
     const bid = await new Bids(env).get(c.req.param("id"));
-    await notify(env, await loadSettings(env), { kind: b.status === "submitted" ? "run" : "alert", title: b.status === "submitted" ? "Bid submitted" : "A bid needs you", body: String(b.message ?? "").slice(0, 300), tenderId: bid?.tender_id }, publicUrl);
+    await notify(env, await loadSettings(env), { key: `bid:${c.req.param("id")}:${crypto.randomUUID()}`, kind: b.status === "submitted" ? "run" : "alert", title: b.status === "submitted" ? "Bid submitted" : "A bid needs you", body: String(b.message ?? "").slice(0, 300), tenderId: bid?.tender_id }, publicUrl);
   }
   return ok ? c.json({ ok }) : c.json({ error: "The agent is not working on this bid" }, 409);
 });
@@ -297,6 +299,12 @@ actions.post("/api/helper/bids/:id", async (c) => {
 
 /** Questions a day the read-only demo login can ask (each one is a Claude call). */
 const DEMO_ASKS_PER_DAY = 20;
+
+/** Counts one question before it is answered, in its own table: deleting a chat, or asking twenty at once, does not get more of them. */
+async function takeAsk(by: string): Promise<boolean> {
+  const r = await (await getDb(env)).prepare("INSERT INTO ask_days (by, day, n) VALUES (?1, ?2, 1) ON CONFLICT (by, day) DO UPDATE SET n = ask_days.n + 1 WHERE ask_days.n < ?3 RETURNING n").bind(by, istDate(new Date()), DEMO_ASKS_PER_DAY).first<{ n: number }>();
+  return !!r;
+}
 
 /** What the page needs to show an answer: the same for a new one and one from an old chat. */
 const reply = (id: string, res: SpaceResult, one: boolean) => ({
@@ -315,9 +323,7 @@ actions.post("/api/ask", async (c) => {
   if (!question) return c.json({ error: "Ask a question" }, 400);
   const db = await getDb(env);
   if (c.get("role") === "viewer") {
-    const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
-    const used = await db.prepare("SELECT COUNT(*) AS n FROM asks WHERE by = ?1 AND created_at > ?2").bind(by, since).first<{ n: number }>();
-    if ((used?.n ?? 0) >= DEMO_ASKS_PER_DAY) {
+    if (!(await takeAsk(by))) {
       return c.json({ error: `The demo login can ask ${DEMO_ASKS_PER_DAY} questions a day, and today's are used up. Try again tomorrow.` }, 429);
     }
   }
@@ -389,7 +395,7 @@ actions.get("/api/search", async (c) => {
 
 actions.post("/api/notifications", async (c) => {
   const db = await getDb(env);
-  await db.prepare("UPDATE notifications SET read_at = ?1 WHERE read_at IS NULL").bind(new Date().toISOString()).run();
+  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE read_at IS NULL AND ${HEARD(2)}`).bind(new Date().toISOString(), unheard(c.get("perms"))).run();
   return c.redirect("/notifications", 303);
 });
 
@@ -399,12 +405,12 @@ actions.get("/api/notifications", async (c) => {
   const after = whole(c.req.query("after"));
   const [items, unread] = await Promise.all([
     db
-      .prepare("SELECT id, key, kind, title, body, tender_id, created_at FROM notifications WHERE id > ?1 ORDER BY id ASC LIMIT 50")
-      .bind(after)
+      .prepare(`SELECT id, key, kind, title, body, tender_id, created_at FROM notifications WHERE id > ?1 AND ${HEARD(2)} ORDER BY id ASC LIMIT 50`)
+      .bind(after, unheard(c.get("perms")))
       .all<{ id: number; kind: string; title: string; body: string; tender_id: string | null; created_at: string }>(),
-    db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL").first<{ n: number }>(),
+    unreadCount(env, c.get("perms")),
   ]);
-  return c.json({ unread: unread?.n ?? 0, items: items.results });
+  return c.json({ unread, items: items.results });
 });
 
 // ------------------------------------------------------------------ settings

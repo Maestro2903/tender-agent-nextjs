@@ -79,6 +79,14 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
+/** Whether a run still has something to do for this tender. A write-up needs documents, so without them there is none to wait for. */
+export function unfinished(t: Tender, rubricVersion: string, thresholdVersion: string): boolean {
+  const s = t.scorecard;
+  if (!s || t.steps.publish !== t.version) return true;
+  if (s.escalate && !t.explanation && t.documents.length) return true;
+  return s.rubricVersion !== rubricVersion || s.thresholdVersion !== thresholdVersion || (s.stage === "listing" && s.triageRules !== TRIAGE_RULES);
+}
+
 export class TenderStore {
   constructor(private env: Env) {}
 
@@ -275,7 +283,7 @@ export class TenderStore {
       .prepare(
         `SELECT tender_id, data FROM tenders WHERE duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)
          AND (decision IS NULL OR escalate = 1 OR status IN ('new', 'updated') OR data LIKE '%"stage":"listing"%')
-         ORDER BY bid_end_at LIMIT 400`,
+         ORDER BY (escalate = 1 AND data LIKE '%"documents":[]%'), bid_end_at LIMIT 400`, // the ones with nothing left to read come last
       )
       .bind(now)
       .all<{ tender_id: string; data: string }>();
@@ -284,12 +292,7 @@ export class TenderStore {
       if (exclude.has(r.tender_id)) continue;
       const t = JSON.parse(r.data) as Tender;
       if (t.status === "error" && t.steps.publish === t.version) continue;
-      const s = t.scorecard;
-      const unscored = !s;
-      const unexplained = !!s && s.escalate && !t.explanation;
-      const stale = !!s && (s.rubricVersion !== rubricVersion || s.thresholdVersion !== thresholdVersion);
-      const rejudge = s?.stage === "listing" && s.triageRules !== TRIAGE_RULES;
-      if (unscored || unexplained || stale || rejudge || t.steps.publish !== t.version) out.push(r.tender_id);
+      if (unfinished(t, rubricVersion, thresholdVersion)) out.push(r.tender_id);
     }
     return out;
   }

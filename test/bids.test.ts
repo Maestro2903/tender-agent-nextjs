@@ -84,6 +84,17 @@ describe.skipIf(!chrome)("the bidding driver's limits", () => {
     await expect(d.fillPrice(await ref(d, /declaration/))).rejects.toThrow("does not look like a price box");
     expect(await sent()).toEqual([]);
   });
+  it("tells the model nothing that a person typed, except the price", async () => {
+    const d = await open();
+    await d.click(await ref(d, /Open GEM\/2026\/B\/222/));
+    await d.fillPrice(await ref(d, /Total offer/));
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<label>Enter code <input autocomplete="one-time-code" value="483920"></label><label>Account <input value="ACCT-77421"></label>'));
+    const s = await d.show();
+    expect(JSON.parse(s).person).toContain("OTP");
+    expect(s).not.toContain("483920");
+    expect(s).not.toContain("ACCT-77421");
+    expect(JSON.parse(s).items.find((i: { name: string }) => /Total offer/.test(i.name)).value).toContain("482500");
+  });
   it("stops off the portal, and hands over a CAPTCHA", async () => {
     const d = await open();
     await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<label>Enter captcha <input name="c"></label>'));

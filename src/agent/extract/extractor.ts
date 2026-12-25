@@ -4,7 +4,7 @@
  * is left empty, which makes its gate UNKNOWN, which makes the tender REVIEW, never REJECT.
  */
 import { z } from "zod";
-import type { ChatRouter } from "../models/router";
+import { BudgetExceeded, type ChatRouter } from "../models/router";
 import { systemPrompt } from "../prompts";
 import type { BoqLine, Claim, ReadResult, Tender, TenderFields } from "../types";
 import { emptyFields, isVerified } from "../types";
@@ -235,7 +235,8 @@ export async function extractFields(
         boqCandidates.push({ line: { item: item.item, description: item.description, quantity: qty, unit: item.unit, claimId: c.claimId }, claim: c });
       });
     } catch (e) {
-      // No key, budget spent or provider down: keep the model-free header fields and say so.
+      if (e instanceof BudgetExceeded) throw e; // the next run reads it properly
+      // No key or provider down: keep the model-free header fields and say so.
       warnings.push(`Field extraction model unavailable (${e instanceof Error ? e.message : String(e)}); header fields only`);
     }
   }

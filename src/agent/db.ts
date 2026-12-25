@@ -5,7 +5,7 @@
 
 import { Database } from "./pg";
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT COLLATE "C" PRIMARY KEY, value TEXT COLLATE "C" NOT NULL)`,
@@ -228,6 +228,8 @@ const STATEMENTS = [
   `ALTER TABLE bids ADD COLUMN IF NOT EXISTS result_note TEXT COLLATE "C" NOT NULL DEFAULT ''`,
   `ALTER TABLE bids ADD COLUMN IF NOT EXISTS winner TEXT COLLATE "C" NOT NULL DEFAULT ''`,
   `ALTER TABLE bids ADD COLUMN IF NOT EXISTS winning_amount NUMERIC(14, 2) CHECK (winning_amount > 0)`,
+  // v16: questions asked each day by a login with a daily limit
+  `CREATE TABLE IF NOT EXISTS ask_days (by TEXT COLLATE "C" NOT NULL, day TEXT COLLATE "C" NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (by, day))`,
 ];
 
 let ready: Promise<Database> | null = null;

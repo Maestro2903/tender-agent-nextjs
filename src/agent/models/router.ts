@@ -55,8 +55,11 @@ export class RunBudget {
   constructor(public capUsd: number, public spentUsd = 0, carried: ModelCost[] = []) {
     for (const c of carried) this.byModel.set(c.model, { ...c });
   }
+  get used(): boolean {
+    return this.capUsd > 0 && this.spentUsd >= this.capUsd;
+  }
   check() {
-    if (this.capUsd > 0 && this.spentUsd >= this.capUsd) {
+    if (this.used) {
       throw new BudgetExceeded(`Model budget for this run ($${this.capUsd.toFixed(2)}) is used up`);
     }
   }
