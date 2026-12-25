@@ -6,7 +6,7 @@
 
 :root {
   color-scheme: light;
-  --font: var(--f-sans), var(--f-hindi), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: var(--f-sans), var(--f-hindi), var(--f-tamil), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: var(--font);
   --mono: var(--f-mono), ui-monospace, "SF Mono", Menlo, monospace;
 

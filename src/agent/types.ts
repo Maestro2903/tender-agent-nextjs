@@ -38,6 +38,7 @@ export interface Listing {
   matchedTerms: string[];
   isReverseAuction: boolean;
   parentPortalId: string | null;
+  feedId?: string; // the portal's own handle for asking about this tender again
 }
 
 export interface PortalResult {

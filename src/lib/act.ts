@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "./toast";
 
-export type DeleteKind = "tender" | "product" | "document" | "chat" | "award";
+export type DeleteKind = "tender" | "product" | "document" | "chat" | "award" | "deposit";
 
 /** Sends one change, says what went wrong if it did, and shows the page again with the result. */
 export function useAct() {

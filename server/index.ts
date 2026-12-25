@@ -16,13 +16,16 @@ import { pages } from "./pages";
 import { calendarRoutes } from "./calendar";
 import { data } from "./data";
 import { needs, READY } from "../src/lib/access";
+import { describe, record } from "../src/agent/audit";
+import { me, twoStep } from "./me";
+import { orders } from "./orders";
 import { health } from "./health";
 import { report } from "../src/agent/problems";
 import { office, people, roles } from "./office";
 import { records } from "./records";
 
 const READ = ["GET", "HEAD", "OPTIONS"];
-const PUBLIC = [/^\/health(\/deep)?$/, /^\/api\/login$/, /^\/api\/calendar\/[\w-]{32}\.ics$/]; // the calendar address carries its own key
+const PUBLIC = [/^\/health(\/deep)?$/, /^\/api\/login(\/code)?$/, /^\/api\/calendar\/[\w-]{32}\.ics$/]; // the calendar address carries its own key
 const ORIGINS = new Set((env.PUBLIC_URL ?? "http://localhost:3100").split(",").map((u) => new URL(u.trim()).origin));
 
 const cookie = (header: string | undefined, name: string) =>
@@ -72,7 +75,11 @@ app.use(async (c, next) => {
   c.set("role", role?.id ?? "none");
   c.set("perms", perms);
   c.set("person", person?.id);
-  return next();
+  await next();
+  // What went through is written in the history, in the route's own words when it has them.
+  if (read || c.res.status >= 400 || /[?&](error|docerror)=|saved=error/.test(c.res.headers.get("location") ?? "")) return;
+  const entry = c.get("audit") === undefined ? describe(c.req.method, c.req.path) : c.get("audit");
+  if (entry) await record(env, who.name, entry).catch((e) => console.error("history failed", e));
 });
 
 app.get("/health", (c) => c.json({ ok: true }));
@@ -81,6 +88,8 @@ app.route("/", health);
 app.route("/data", pages);
 app.route("/", data);
 app.route("/", office);
+app.route("/", orders);
+app.route("/", me);
 app.route("/", records);
 app.route("/", actions);
 app.notFound((c) => c.json({ error: "Not found" }, 404));
@@ -120,6 +129,9 @@ const every10 = setInterval(() => {
   if (env.RENDER_EXTERNAL_URL && h >= 7 && h < 22) void fetch(`${env.RENDER_EXTERNAL_URL}/health`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
 }, 10 * 60_000);
 void check();
+
+// The way back in for an owner who lost the phone and the recovery codes: set it, restart, then remove it.
+if (env.TWO_STEP_RESET === "main") void twoStep.off("main").then((was) => was && console.log("Two-step sign-in was turned off for the main login"), (e) => console.error("two-step reset failed", e));
 
 // A promise nobody waited for: note it and carry on, as one failed lookup should not stop the server.
 process.on("unhandledRejection", (e) => {

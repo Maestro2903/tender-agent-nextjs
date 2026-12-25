@@ -51,12 +51,13 @@ export function BidMenu({ id, tenderId, outcome, submitted }: { id: string; tend
     const d = await act<{ kept: boolean }>("POST", `/api/bids/${id}/outcome`, { outcome: o });
     if (!d) return;
     if (!o) return toast("Result cleared");
-    toast(`Marked as ${o}`, d.kept ? { text: "Your price is kept under Past prices." } : { text: "Keep the winning price for next time.", ms: 9000, action: { label: "Add price", href: `/prices?add=${encodeURIComponent(tenderId)}` } });
+    toast(`Marked as ${o}`, d.kept ? { text: "Your price is kept under Past prices.", ms: 9000, action: { label: "Add the order", href: `/tenders/${encodeURIComponent(tenderId)}#order` } } : { text: "Keep the winning price for next time.", ms: 9000, action: { label: "Add price", href: `/prices?add=${encodeURIComponent(tenderId)}` } });
   };
   return <Menu label="Bid actions" items={[
     { label: "Open tender", icon: "file", href: `/tenders/${encodeURIComponent(tenderId)}#bid` },
     submitted && outcome !== "won" && { label: "Mark as won", icon: "trophy", run: set("won") },
     submitted && outcome !== "lost" && { label: "Mark as lost", icon: "x", run: set("lost") },
+    outcome === "won" && { label: "Open order", icon: "truck", href: `/tenders/${encodeURIComponent(tenderId)}#order` },
     submitted && !!outcome && { label: "Clear the result", icon: "undo", run: set(null) },
   ]} />;
 }

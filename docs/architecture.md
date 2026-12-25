@@ -182,6 +182,20 @@ Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time p
 
 `src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see, so nothing hidden reaches the browser. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A changed role applies to the next request; a changed password, or a login switched off, ends the session.
 
+**Two steps.** `src/agent/two-step.ts` is TOTP (RFC 6238). With it on, the right password only sets a sealed cookie good for 5 minutes, and `/login/code` asks for the code. A code works once, and wrong ones are counted like wrong passwords. The app's secret is encrypted with a key made from `SESSION_SECRET`; recovery codes are kept as hashes, so they still work if that secret changes. An admin can turn it off for someone who lost a phone; for the main login, start the server once with `TWO_STEP_RESET=main`. Approving a price needs it unless that rule is switched off in Settings, Sign-in.
+
+**History.** `server/index.ts` writes a line to `audit` for every change that went through. A route can describe itself with `c.set("audit", …)`, with old and new values; otherwise `src/agent/audit.ts` has words for its address. Addresses that hold a secret are written only as changed. The newest 20,000 lines are kept.
+
+## After the documents are read
+
+**Changes by the buyer** (`src/agent/watch.ts`). The 10-minute check asks CPPP and the state portals about up to six tenders at a time: every 3 hours when one closes within 3 days, every 6 when someone chose Bid or Hold, daily otherwise, and never during a run. The answer is compared with the last one. A difference makes a new version, pins the new closing date over the one in the old PDF, and raises an alert. An answer about another tender is thrown away. Tenders only a person can check bring a reminder after 3 days, or 1 day when closing is near.
+
+**Orders and deposits** (`src/lib/orders.ts`, `server/orders.ts`). A bid marked won gets an order. Its state is worked out from its dates and never stored, so it cannot be out of step with them. EMD is ready to ask for once the bid is lost or withdrawn, or the order is paid.
+
+**Alerts on devices** (`src/agent/push.ts`, `public/sw.js`). Web Push, with a key pair the server makes once and keeps encrypted. The service worker shows alerts and stores no pages. Only the browsers' own push services are ever called.
+
+**Languages** (`src/lib/i18n.ts`, `src/components/Translate.tsx`). Components are written in English. For Hindi and Tamil, the text on the page is looked up in `src/lib/words` after React has started each part, and again whenever it changes. What is missing stays English. To add a phrase, add its English text to both files.
+
 ## When something breaks
 
 `src/agent/problems.ts` keeps faults in the table `problems`: errors a route did not expect, the 10-minute check failing, and pages that broke in someone's browser (`src/lib/report.ts`). The same fault is one row with a count, whatever tender it happened on. A new one, or one that returns after being marked fixed, raises an alert. Passwords, keys, email addresses and query strings are removed before anything is stored.

@@ -5,7 +5,7 @@
 
 import { Database } from "./pg";
 
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT COLLATE "C" PRIMARY KEY, value TEXT COLLATE "C" NOT NULL)`,
@@ -208,6 +208,19 @@ const STATEMENTS = [
      id TEXT COLLATE "C" PRIMARY KEY, source TEXT COLLATE "C" NOT NULL, place TEXT COLLATE "C" NOT NULL, message TEXT COLLATE "C" NOT NULL, detail TEXT COLLATE "C" NOT NULL DEFAULT '',
      times INTEGER NOT NULL DEFAULT 1, first_at TEXT COLLATE "C" NOT NULL, last_at TEXT COLLATE "C" NOT NULL, fixed_at TEXT COLLATE "C", fixed_by TEXT COLLATE "C"
    )`,
+  // v14: what a portal last said of a tender, orders, deposits, who changed what, two-step sign-in, phone alerts
+  `CREATE TABLE IF NOT EXISTS watches (tender_id TEXT COLLATE "C" PRIMARY KEY REFERENCES tenders(tender_id) ON DELETE CASCADE, seen TEXT COLLATE "C", checked_at TEXT COLLATE "C", by TEXT COLLATE "C" NOT NULL, result TEXT COLLATE "C" NOT NULL DEFAULT '', next_at TEXT COLLATE "C")`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     tender_id TEXT COLLATE "C" PRIMARY KEY REFERENCES tenders(tender_id) ON DELETE CASCADE, order_no TEXT COLLATE "C" NOT NULL DEFAULT '', ordered_on TEXT COLLATE "C", amount DOUBLE PRECISION, deliver_by TEXT COLLATE "C", delivered_on TEXT COLLATE "C", inspected_on TEXT COLLATE "C",
+     invoice_no TEXT COLLATE "C" NOT NULL DEFAULT '', invoiced_on TEXT COLLATE "C", pay_by TEXT COLLATE "C", paid_on TEXT COLLATE "C", paid_amount DOUBLE PRECISION, contact TEXT COLLATE "C" NOT NULL DEFAULT '', note TEXT COLLATE "C" NOT NULL DEFAULT '', by TEXT COLLATE "C" NOT NULL, created_at TEXT COLLATE "C" NOT NULL, updated_at TEXT COLLATE "C" NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS deposits (
+     id TEXT COLLATE "C" PRIMARY KEY, tender_id TEXT COLLATE "C" REFERENCES tenders(tender_id) ON DELETE SET NULL, kind TEXT COLLATE "C" NOT NULL, form TEXT COLLATE "C" NOT NULL, amount DOUBLE PRECISION NOT NULL, reference TEXT COLLATE "C" NOT NULL DEFAULT '', bank TEXT COLLATE "C" NOT NULL DEFAULT '',
+     paid_on TEXT COLLATE "C", expires_on TEXT COLLATE "C", back_by TEXT COLLATE "C", returned_on TEXT COLLATE "C", returned_amount DOUBLE PRECISION, note TEXT COLLATE "C" NOT NULL DEFAULT '', by TEXT COLLATE "C" NOT NULL, created_at TEXT COLLATE "C" NOT NULL, deleted_at TEXT COLLATE "C"
+   )`,
+  `CREATE TABLE IF NOT EXISTS audit (id BIGSERIAL PRIMARY KEY, at TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL, area TEXT COLLATE "C" NOT NULL, what TEXT COLLATE "C" NOT NULL, tender_id TEXT COLLATE "C", diff TEXT COLLATE "C")`,
+  `CREATE TABLE IF NOT EXISTS two_step (who TEXT COLLATE "C" PRIMARY KEY, secret TEXT COLLATE "C" NOT NULL, codes TEXT COLLATE "C" NOT NULL, last_step BIGINT NOT NULL DEFAULT 0, enabled_at TEXT COLLATE "C")`,
+  `CREATE TABLE IF NOT EXISTS push_devices (id TEXT COLLATE "C" PRIMARY KEY, who TEXT COLLATE "C" NOT NULL, name TEXT COLLATE "C" NOT NULL, endpoint TEXT COLLATE "C" NOT NULL UNIQUE, keys TEXT COLLATE "C" NOT NULL, created_at TEXT COLLATE "C" NOT NULL, last_at TEXT COLLATE "C")`,
 ];
 
 let ready: Promise<Database> | null = null;

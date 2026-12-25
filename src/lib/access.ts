@@ -6,6 +6,7 @@ export interface Area { id: string; label: string; about: string; levels: ("none
 export const AREAS: Area[] = [
   { id: "tenders", label: "Tenders", about: "The list, documents, notes, checklist, reminders and calendar", levels: ["see", "edit"] },
   { id: "bids", label: "Bids", about: "Prices offered, papers, and what was won or lost", levels: ["none", "see", "edit"] },
+  { id: "orders", label: "Orders and deposits", about: "Delivery, invoices and payment after a win, with EMD and guarantees", levels: ["none", "see", "edit"] },
   { id: "costs", label: "Costs and profit", about: "What a bid costs you and what it leaves", levels: ["none", "see", "edit"] },
   { id: "prices", label: "Past prices", about: "What tenders were won with, and by whom", levels: ["none", "see", "edit"] },
   { id: "products", label: "Products", about: "What you make, with your price range", levels: ["none", "see", "edit"] },
@@ -60,6 +61,8 @@ type Rule = [methods: string, path: RegExp, need: string | null];
 const RULES: Rule[] = [
   ["GET", /^\/api\/backup$/, "backup"],
   ["GET", /^\/data\/bids$|^\/api\/export\/bids$/, "bids.see"],
+  ["GET", /^\/data\/orders$/, "orders.see"],
+  ["GET", /^\/data\/history$/, "people"],
   ["GET", /^\/data\/prices$|^\/api\/export\/prices$/, "prices.see"],
   ["GET", /^\/data\/products(\/|$)|^\/api\/export\/products$/, "products.see"],
   ["GET", /^\/data\/company$|^\/company\/docs\//, "company.see"],
@@ -70,6 +73,7 @@ const RULES: Rule[] = [
   ["GET", /^\/api\/tenders\/[^/]+\/papers\.pdf$/, "bids.see"],
   ["GET", /./, null],
   ["*", /^\/api\/(logout|password)$/, null],
+  ["*", /^\/api\/me\//, null], // each person's own sign-in and devices
   ["*", /^\/api\/problems$/, null], // a page that broke may say so, whoever is looking at it
   ["*", /^\/api\/problems\/fixed$/, "settings.edit"],
   ["*", /^\/api\/(delete|restore|purge)$/, null], // each kind is checked where it happens
@@ -77,6 +81,7 @@ const RULES: Rule[] = [
   ["*", /^\/api\/awards(\/|$)/, "prices.edit"],
   ["*", /^\/api\/bids\/[^/]+\/approve$/, "approve"],
   ["*", /^\/api\/bids\/|^\/api\/tenders\/[^/]+\/bid$/, "bids.edit"],
+  ["*", /^\/api\/tenders\/[^/]+\/order$|^\/api\/deposits(\/|$)/, "orders.edit"],
   ["*", /^\/api\/tenders\/[^/]+\/costs$/, "costs.edit"],
   ["*", /^\/api\/tenders\/[^/]+\/(read|rerun)$/, "read"],
   ["*", /^\/api\/tenders\/(decide|undecide)$|^\/api\/tenders\/[^/]+\/decide$/, "decide"],
@@ -93,4 +98,4 @@ export function needs(method: string, path: string): string | null | undefined {
   return RULES.find(([on, re]) => (on === "*" || on === m) && re.test(path))?.[2];
 }
 /** What deleting, restoring or purging each kind of thing needs. */
-export const TRASH: Record<string, string> = { tender: "delete", product: "products.edit", document: "company.edit", award: "prices.edit", chat: "assistant.edit" };
+export const TRASH: Record<string, string> = { tender: "delete", product: "products.edit", document: "company.edit", award: "prices.edit", deposit: "orders.edit", chat: "assistant.edit" };

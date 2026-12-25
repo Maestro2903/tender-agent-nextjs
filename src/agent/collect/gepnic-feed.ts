@@ -27,9 +27,10 @@ const HomeFeed = z.object({
 });
 
 const str = z.string().nullish();
+const Docs = z.array(z.object({ documentName: str, docSize: z.union([z.string(), z.number()]).nullish() }).passthrough()).nullish();
 const Details = z.object({
   tenderDetails: z
-    .object({ tenderId: z.string(), tenderRefNo: str, tenderTitle: str, orgChain: str, tenderStatus: str })
+    .object({ tenderId: z.string(), tenderRefNo: str, tenderTitle: str, orgChain: str, tenderStatus: str, id: str })
     .passthrough(),
   tenderOtherInfo: z
     .object({
@@ -38,6 +39,9 @@ const Details = z.object({
         .passthrough()
         .nullish(),
       tenderCriticalDates: z.object({ publishDate: str, bidSubEndDate: str, bidOpeningDate: str }).passthrough().nullish(),
+      emdfeeDetails: z.object({ emdAmount: z.union([z.string(), z.number()]).nullish() }).passthrough().nullish(),
+      nitDocuments: Docs,
+      workItemDocuments: Docs,
       tenderInvitingAuthority: z.object({ invitingOfficer: str, invitingOfficerAddress: str }).passthrough().nullish(),
     })
     .passthrough(),
@@ -98,6 +102,7 @@ export function listingFromDetails(d: GepnicDetails, portal: string, portalHome:
     matchedTerms,
     isReverseAuction: false,
     parentPortalId: null,
+    ...(td.id ? { feedId: td.id } : {}),
   };
 }
 
@@ -113,6 +118,24 @@ async function postJson(client: PacedClient, url: string, origin: string, body: 
   } catch {
     throw new PortalAccessError("drifted", `${url.replace(/^https?:\/\/[^/]+/, "")} did not return JSON`);
   }
+}
+
+/** The parts of a tender that buyers change. */
+export interface Seen { closes: string | null; opens: string | null; status: string; emd: string; docs: { name: string; size: string }[] }
+export function seenIn(d: GepnicDetails): Seen {
+  const o = d.tenderOtherInfo, stated = (x: unknown) => (/^(na|nil|0|0\.0+)?$/i.test(clean(String(x ?? ""))) ? "" : `₹${clean(String(x))}`);
+  return {
+    closes: parseIstDatetime(o.tenderCriticalDates?.bidSubEndDate), opens: parseIstDatetime(o.tenderCriticalDates?.bidOpeningDate),
+    status: clean(d.tenderDetails.tenderStatus), emd: stated(o.emdfeeDetails?.emdAmount),
+    docs: [...(o.nitDocuments ?? []), ...(o.workItemDocuments ?? [])].map((x) => ({ name: clean(x.documentName), size: String(x.docSize ?? "") })).filter((x) => x.name),
+  };
+}
+/** One tender as the portal has it now: one request. */
+export async function readGepnicTender(client: PacedClient, baseUrl: string, feedId: string): Promise<{ id: string; seen: Seen }> {
+  const { origin, service } = feedUrls(baseUrl);
+  const d = Details.safeParse(await postJson(client, `${service}/home/tender-details`, origin, { workItemId: feedId }));
+  if (!d.success) throw new PortalAccessError("drifted", "the portal's record of this tender changed shape");
+  return { id: d.data.tenderDetails.tenderId.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 80), seen: seenIn(d.data) };
 }
 
 export async function collectGepnicFeed(env: Env, cfg: PortalConfig, keywords: string[], budget: { remaining: number }): Promise<FeedResult> {

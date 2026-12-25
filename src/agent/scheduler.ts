@@ -9,6 +9,8 @@ import { loadCompany } from "./kb/company";
 import { Ledger } from "./ledger";
 import { digest, sendMail } from "./mail";
 import { notify } from "./notify";
+import { orderReminders } from "./orders";
+import { watchTenders } from "./watch";
 import { missedRun } from "./problems";
 import { loadSettings } from "./settings";
 import { hmToMinutes, istDate, istParts } from "./time";
@@ -128,6 +130,8 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
     if (sent) log.push(`expiry reminder: ${h.name}`);
   }
 
+  log.push(...(await orderReminders(env, settings, baseUrl, now)));
+
   // Bid deadlines: tenders a person marked Bid, closing within N days. One reminder per tender per day.
   const horizon = new Date(now.getTime() + settings.deadlineReminderDays * 86_400_000).toISOString();
   const due = await db
@@ -144,5 +148,6 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
     }, baseUrl);
     if (sent) log.push(`deadline reminder ${t.tender_id}`);
   }
+  log.push(...(await watchTenders(env, settings, baseUrl, now)));
   return log;
 }

@@ -2,6 +2,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono, type Context } from "hono";
+import { differences } from "../src/agent/audit";
+import { Devices } from "../src/agent/push";
+import { TwoStep } from "../src/agent/two-step";
 import { z } from "zod";
 import { priceOptions } from "../src/agent/bids/pricing";
 import { getDb } from "../src/agent/db";
@@ -17,18 +20,12 @@ import type { Tender } from "../src/agent/types";
 import { COOKIE, makeSession, MAX_AGE_S, secret } from "../src/lib/auth";
 import type { CostSheet } from "../src/lib/cost";
 import type { Award, OfficeView, PeopleView, PriceWanted } from "../src/lib/views";
-import { can, COOKIE_FLAGS, env, publicUrl, Refused, type App } from "./context";
+import { can, COOKIE_FLAGS, env, publicUrl, read, Refused, type App } from "./context";
 
 export const office = new Hono<App>();
 export const people = new People(env);
 export const roles = new Roles(env);
 
-const read = async <T>(c: { req: { json: () => Promise<unknown> } }, schema: z.ZodType<T>): Promise<T> => {
-  const r = schema.safeParse(await c.req.json().catch(() => ({})));
-  if (r.success) return r.data;
-  const i = r.error.issues[0];
-  throw new Refused(i.message.startsWith("Invalid") ? `${String(i.path.at(-1) ?? "That")}: ${i.message}` : i.message);
-};
 const tenderOr404 = async (id: string): Promise<Tender> => {
   const t = await new TenderStore(env).get(id);
   if (!t) throw new Refused("That tender does not exist", 404);
@@ -62,6 +59,9 @@ const Sheet = z.object({
 office.put("/api/tenders/:id/costs", async (c) => {
   const sheet = await read(c, Sheet);
   await tenderOr404(c.req.param("id"));
+  const had = await (await getDb(env)).prepare("SELECT json FROM costs WHERE tender_id = ?1").bind(c.req.param("id")).first<{ json: string }>();
+  const flat = (s: CostSheet | null) => (s ? { Freight: s.freight, Installation: s.installation, Other: s.other, "Overheads %": s.overheadPct, "Profit %": s.profitPct, "GST %": s.gstPct, ...Object.fromEntries(s.lines.map((l, i) => [`${i + 1}. ${l.item.slice(0, 60)}`, l.unitCost === null ? "no cost" : `${l.quantity} at ₹${l.unitCost}`])) } : {});
+  c.set("audit", { area: "Bids", what: had ? "Changed the costs" : "Worked out the costs", tenderId: c.req.param("id"), diff: differences(flat(had && (JSON.parse(had.json) as CostSheet)), flat(sheet)) });
   await (await getDb(env)).prepare("INSERT INTO costs (tender_id, json, updated_at, by) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (tender_id) DO UPDATE SET json = ?2, updated_at = ?3, by = ?4").bind(c.req.param("id"), JSON.stringify(sheet), nowIso(), c.get("user")).run();
   return c.json({ ok: true });
 });
@@ -191,8 +191,8 @@ const within = async (c: Context<App>, id: string) => {
   return r;
 };
 office.get("/data/people", async (c) => {
-  const manage = can(c, "people"), all = manage ? await people.list() : [];
-  return c.json({ me: c.get("person") ?? null, main: secret(env, "DASHBOARD_USER")?.trim() || "Main login", people: all, mine: c.get("perms"), roles: manage ? (await roles.list()).map((r) => ({ ...r, people: all.filter((p) => p.role === r.id && !p.disabled_at).length })) : [] } satisfies PeopleView);
+  const manage = can(c, "people"), all = manage ? await people.list() : [], steps = manage ? await new TwoStep(env).everyone() : new Set<string>();
+  return c.json({ me: c.get("person") ?? null, main: secret(env, "DASHBOARD_USER")?.trim() || "Main login", people: all.map((p) => ({ ...p, two_step: steps.has(`p:${p.id}`) })), main_two_step: steps.has("main"), mine: c.get("perms"), roles: manage ? (await roles.list()).map((r) => ({ ...r, people: all.filter((p) => p.role === r.id && !p.disabled_at).length })) : [] } satisfies PeopleView);
 });
 office.post("/api/people", async (c) => {
   const p = await read(c, Who);
@@ -201,16 +201,29 @@ office.post("/api/people", async (c) => {
   if (taken || (await people.list()).some((x) => x.name.toLowerCase() === p.name.toLowerCase())) throw new Refused("Someone already has that name or login ID");
   const made = await people.add(p, c.get("user"));
   if (!made) throw new Refused("Someone already has that login ID");
+  c.set("audit", { area: "People", what: `Added ${p.name} as ${(await roles.get(p.role))?.name}` });
   return c.json(made);
 });
 office.patch("/api/people/:id", async (c) => {
-  const { role, off, reset } = await read(c, z.object({ role: z.string().max(60).optional(), off: z.boolean().optional(), reset: z.literal(true).optional() }));
+  const { role, off, reset, stepOff } = await read(c, z.object({ role: z.string().max(60).optional(), off: z.boolean().optional(), reset: z.literal(true).optional(), stepOff: z.literal(true).optional() }));
   const id = c.req.param("id"), who = await people.get(id);
   if (id === c.get("person")) throw new Refused("Ask another admin to change your own login");
   if (!who) throw new Refused("That person does not exist", 404);
   await within(c, who.role);
   if (role && !(await within(c, role))) throw new Refused("That role does not exist");
-  if (reset) return c.json({ password: await people.reset(id) });
+  const say = (what: string) => c.set("audit", { area: "People", what: `${what}: ${who.name}` });
+  if (stepOff) {
+    if (!(await new TwoStep(env).off(`p:${id}`))) throw new Refused(`${who.name} does not use two-step sign-in`);
+    say("Turned off two-step sign-in for a login");
+    return c.json({ ok: true });
+  }
+  if (reset) {
+    say("Gave a login a new password");
+    return c.json({ password: await people.reset(id) });
+  }
+  if (role) c.set("audit", { area: "People", what: `Changed ${who.name}'s role`, diff: [{ k: "Role", from: (await roles.get(who.role))?.name ?? "none", to: (await roles.get(role))!.name }] });
+  else if (off !== undefined) say(off ? "Switched off a login" : "Switched a login back on");
+  if (off) await new Devices(env).removeAll(`p:${id}`);
   if (role) await people.setRole(id, role);
   else if (off !== undefined) await people.setOff(id, off);
   if (off) await (await getDb(env)).prepare("UPDATE tenders SET assigned_to = NULL WHERE assigned_to = ?1").bind(who.name).run();
@@ -225,14 +238,21 @@ const roleFrom = async (c: Context<App>, id?: string) => {
   if ((await roles.list()).some((x) => x.id !== id && x.name.toLowerCase() === r.name.toLowerCase())) throw new Refused("There is already a role with that name");
   return { ...r, perms };
 };
-office.post("/api/roles", async (c) => c.json({ id: await roles.save(await roleFrom(c), c.get("user")) }));
+office.post("/api/roles", async (c) => {
+  const r = await roleFrom(c);
+  c.set("audit", { area: "People", what: `Made the role ${r.name}`, diff: [{ k: "Access", from: "", to: r.perms.join(", ") }] });
+  return c.json({ id: await roles.save(r, c.get("user")) });
+});
 office.patch("/api/roles/:id", async (c) => {
   const id = c.req.param("id");
   if (READY.some((r) => r.id === id)) throw new Refused("A ready-made role does not change. Make a copy and edit that");
   if (!(await within(c, id))) throw new Refused("That role does not exist", 404);
   const me = c.get("person") ? (await people.get(c.get("person")!))?.role : null;
   if (me === id) throw new Refused("Ask another admin to change your own role");
-  await roles.save({ ...(await roleFrom(c, id)), id }, c.get("user"));
+  const old = (await roles.get(id))!, r = await roleFrom(c, id);
+  const gone = old.perms.filter((p) => !r.perms.includes(p)), more = r.perms.filter((p) => !old.perms.includes(p));
+  c.set("audit", { area: "People", what: `Changed the role ${r.name}`, diff: [...differences({ Name: old.name, About: old.about }, { Name: r.name, About: r.about }), ...(more.length ? [{ k: "Added", from: "", to: more.join(", ") }] : []), ...(gone.length ? [{ k: "Taken away", from: gone.join(", "), to: "" }] : [])] });
+  await roles.save({ ...r, id }, c.get("user"));
   return c.json({ ok: true });
 });
 office.delete("/api/roles/:id", async (c) => {
@@ -241,6 +261,7 @@ office.delete("/api/roles/:id", async (c) => {
   if (!(await within(c, id))) throw new Refused("That role does not exist", 404);
   const n = (await people.list()).filter((p) => p.role === id).length;
   if (n) throw new Refused(`${n} ${n === 1 ? "person has" : "people have"} this role. Give them another one first`);
+  c.set("audit", { area: "People", what: `Deleted the role ${(await roles.get(id))?.name}` });
   await roles.remove(id);
   return c.json({ ok: true });
 });

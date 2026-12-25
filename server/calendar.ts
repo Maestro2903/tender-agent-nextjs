@@ -4,7 +4,9 @@ import { z } from "zod";
 import { getDb } from "../src/agent/db";
 import { loadCompany } from "../src/agent/kb/company";
 import { istDate, nowIso } from "../src/agent/time";
-import { tidyTitle } from "../src/lib/format";
+import { listDeposits, listOrders } from "../src/agent/orders";
+import { inr, tidyTitle } from "../src/lib/format";
+import { KIND, orderState } from "../src/lib/orders";
 import type { CalendarItem, CalendarView } from "../src/lib/views";
 import { can, env, Refused, type App } from "./context";
 
@@ -36,6 +38,11 @@ export async function calendarItems(from: string, to: string): Promise<CalendarI
   for (const [list, anchor] of [[(company.bis ?? []).map((b) => ({ name: `${b.standard}, ${b.product}`, till: b.valid_till })), "licences"], [(company.certifications ?? []).map((x) => ({ name: x.name, till: x.valid_till })), "certs"]] as const) {
     for (const x of list) if (/^\d{4}-\d{2}-\d{2}$/.test(x.till ?? "")) add({ id: `renew:${x.name}`, kind: "renew", at: x.till, title: `${x.name} expires`, href: `/company#${anchor}` });
   }
+  for (const o of await listOrders(env)) {
+    const s = orderState(o, istDate());
+    if (s.due) add({ id: `order:${o.tender_id}`, kind: o.delivered_on ? "pay" : "deliver", at: s.due, title: tidyTitle(o.title), ref: o.ref_no, buyer: o.buyer, href: `/tenders/${encodeURIComponent(o.tender_id)}#order` });
+  }
+  for (const d of await listDeposits(env)) if (d.expires_on && !d.returned_on) add({ id: `deposit:${d.id}`, kind: "deposit", at: d.expires_on, title: `${KIND[d.kind]} of ${inr(d.amount)} expires`, buyer: d.buyer ?? undefined, ref: d.ref_no ?? undefined, href: "/orders?tab=deposits" });
   for (const r of mine.results) add({ id: `reminder:${r.id}`, kind: "reminder", at: r.at, title: r.title, by: r.by, ref: r.ref_no ?? undefined, href: r.tender_id ? `/tenders/${encodeURIComponent(r.tender_id)}` : undefined });
   if (/^\d{4}-\d{2}-\d{2}$/.test(env.DATABASE_EXPIRES ?? "")) add({ id: "database", kind: "renew", at: env.DATABASE_EXPIRES!, title: "The free database is deleted", href: "/settings/data" });
   return out.sort((a, b) => a.day.localeCompare(b.day) || Date.parse(a.at) - Date.parse(b.at) || (b.score ?? -1) - (a.score ?? -1));
@@ -48,7 +55,7 @@ calendarRoutes.get("/data/calendar", async (c) => {
   const from = c.req.query("from") ?? "", to = c.req.query("to") ?? "";
   if (!DAY.test(from) || !DAY.test(to) || from > to || Date.parse(to) - Date.parse(from) > 400 * 86_400_000) throw new Refused("Give the first and last day");
   const today = istDate();
-  const mine = (list: CalendarItem[]) => list.filter((i) => !i.id.startsWith("renew:") || can(c, "company.see"));
+  const mine = (list: CalendarItem[]) => list.filter((i) => (!i.id.startsWith("renew:") || can(c, "company.see")) && (!["deliver", "pay", "deposit"].includes(i.kind) || can(c, "orders.see")));
   const [items, ahead] = (await Promise.all([calendarItems(from, to), calendarItems(today, istDate(new Date(Date.now() + 120 * 86_400_000)))])).map(mine);
   return c.json({ viewer: !can(c, "tenders.edit"), today, items, next: ahead.filter((i) => Date.parse(i.at) > Date.now() || i.at.length === 10).slice(0, 6) } satisfies CalendarView);
 });

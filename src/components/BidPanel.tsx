@@ -1,5 +1,6 @@
 "use client";
 /** A tender marked Bid: who submits it, at what price, and what has happened since. */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Pricing } from "@/agent/bids/pricing";
@@ -18,12 +19,14 @@ interface Props {
   gem: boolean;
   viewer: boolean;
   admin: boolean; // may approve a price
+  needsTwoStep?: boolean; // before approving
   pricing: Pricing;
   current: { bid: Bid; events: BidEvent[] } | null;
 }
 
-export function BidPanel({ tenderId, version, gem, viewer, admin, pricing, current }: Props) {
+export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, needsTwoStep, pricing, current }: Props) {
   const router = useRouter();
+  const admin = mayApprove && !needsTwoStep;
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
@@ -114,7 +117,8 @@ export function BidPanel({ tenderId, version, gem, viewer, admin, pricing, curre
                 <button className="btn primary" type="submit" disabled={!valid || busy || !admin}>{valid ? `Approve ${full(amount)}` : "Approve"}</button>
                 {editing && <button className="btn ghost" type="button" onClick={() => setEditing(false)}>Keep the old price</button>}
               </div>
-              {!admin && <p className="small muted">Only an admin can approve a price. Work it out here and ask one.</p>}
+              {mayApprove && needsTwoStep && <p className="small muted">A price is binding once approved, so this needs two-step sign-in. <Link className="link" href="/settings/signin">Set it up</Link>, it takes a minute.</p>}
+              {!mayApprove && <p className="small muted">Only an admin can approve a price. Work it out here and ask one.</p>}
               {valid && pricing.options.length > 0 && (amount < pricing.options[0].amount * 0.7 || amount > pricing.options.at(-1)!.amount * 2) && <p className="small st-bad">This is far outside your usual price range. Check the zeros.</p>}
             </form>
           </>

@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "Sign in · Tender desk" };
 
 const ERRORS: Record<string, string> = {
   wrong: "That login ID or password is not right.",
+  again: "That took too long. Sign in again.",
   locked: "Too many tries. Wait 15 minutes, then sign in again.",
 };
 

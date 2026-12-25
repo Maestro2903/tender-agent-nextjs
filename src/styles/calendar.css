@@ -3,7 +3,8 @@
 .k-bid { --k: var(--accent); }
 .k-opens { --k: #2e9e6b; }
 .k-prebid { --k: #8a63d2; }
-.k-renew { --k: #d97706; }
+.k-renew, .k-deposit { --k: #d97706; }
+.k-deliver, .k-pay { --k: #0d9488; }
 .k-reminder { --k: #d6409f; }
 
 .calbar { display: flex; flex: none; align-items: center; gap: 10px; margin-bottom: 12px; }

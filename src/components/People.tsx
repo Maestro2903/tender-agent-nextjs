@@ -15,7 +15,7 @@ import { Sheet } from "./Sheet";
 
 const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
-export function People({ me, main, people, roles, mine }: PeopleView) {
+export function People({ me, main, people, roles, mine, main_two_step }: PeopleView) {
   const { act, busy } = useAct();
   const [giving, setGiving] = useState<Person | null>(null);
   const roleOf = (id: string) => roles.find((r) => r.id === id);
@@ -27,11 +27,11 @@ export function People({ me, main, people, roles, mine }: PeopleView) {
   return (
     <>
       <div className="scard">
-        <div className="srow person"><span className="avatar">{initials(main)}</span><div className="srow-l"><span className="slabel">{main}</span><span className="shint">The main login. It can always do everything</span></div><span className="pill">Owner</span></div>
+        <div className="srow person"><span className="avatar">{initials(main)}</span><div className="srow-l"><span className="slabel">{main}</span><span className="shint">The main login. It can always do everything{main_two_step ? ", two-step on" : ""}</span></div><span className="pill">Owner</span></div>
         {people.map((p) => (
           <div key={p.id} className={`srow person${p.disabled_at ? " off" : ""}`}>
             <span className="avatar">{initials(p.name)}</span>
-            <div className="srow-l"><span className="slabel">{p.name}{p.id === me && " (you)"}</span><span className="shint" suppressHydrationWarning>{p.login}{p.disabled_at ? ", switched off" : p.must_change ? ", has not signed in yet" : p.last_seen ? `, signed in ${since(p.last_seen)}` : ""}</span></div>
+            <div className="srow-l"><span className="slabel">{p.name}{p.id === me && " (you)"}</span><span className="shint" suppressHydrationWarning>{p.login}{p.disabled_at ? ", switched off" : p.must_change ? ", has not signed in yet" : p.last_seen ? `, signed in ${since(p.last_seen)}` : ""}{p.two_step ? ", two-step on" : ""}</span></div>
             <span className="pill">{roleOf(p.role)?.name ?? "No role"}</span>
             {mayManage(p) && <Menu label={`Actions for ${p.name}`} items={[
               !p.disabled_at && { label: "Change role", icon: "shield", run: () => setGiving(p) },
@@ -39,6 +39,9 @@ export function People({ me, main, people, roles, mine }: PeopleView) {
                 if (!(await confirmDialog({ title: `Give ${p.name} a new password?`, text: "The old one stops working at once.", action: "New password" }))) return;
                 const d = await patch(p, { reset: true });
                 if (d?.password) setFresh({ name: p.name, login: p.login, password: d.password });
+              } },
+              !p.disabled_at && !!p.two_step && { label: "Turn off two-step", icon: "phone", run: async () => {
+                if ((await confirmDialog({ title: `Turn off two-step sign-in for ${p.name}?`, text: "Only when they lost their phone and their recovery codes. Make sure it is really them who asks.", action: "Turn off", danger: true })) && (await patch(p, { stepOff: true }))) toast(`${p.name} signs in with the password alone`);
               } },
               p.disabled_at
                 ? { label: "Switch on again", icon: "undo", run: async () => void ((await patch(p, { off: false })) && toast(`${p.name} can sign in again`)) }

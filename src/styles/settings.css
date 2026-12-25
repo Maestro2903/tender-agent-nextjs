@@ -149,3 +149,54 @@
 .fault > div { padding: 0 20px 16px 46px; }
 .fault pre { max-height: 260px; margin-top: 8px; padding: 12px; overflow: auto; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font: 400 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .fault summary { padding-inline: 16px; } .fault b { white-space: normal; } .fault > div { padding: 0 16px 16px; } }
+
+/* sign-in, devices, language, history */
+.sp-control { align-items: center; gap: 10px; }
+.qrbox { display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center; gap: 20px; }
+.qrbox > div { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.qrbox svg { display: block; width: 100%; height: auto; }
+.qrbox p { color: var(--ink-3); font-size: 13px; line-height: 20px; }
+.qrbox code { display: block; margin-top: 6px; color: var(--ink); font: 500 13px/21px var(--mono); overflow-wrap: anywhere; user-select: all; }
+.recodes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 0; padding: 16px 16px 16px 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink-3); font: 500 14px/22px var(--mono); }
+.login .codebox { height: 44px; font: 500 20px/1 var(--mono); letter-spacing: 0.12em; text-align: center; }
+.langs button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 64px; padding: 12px 20px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.langs button + button { border-top: 1px solid var(--line); }
+.langs button:hover { background: var(--hover); }
+.langs b, .langs small { display: block; } .langs b { font: 500 14px/22px var(--font); } .langs small { color: var(--ink-3); font-size: 12.5px; line-height: 20px; }
+.langs .icon { color: var(--accent); }
+.sp-main .histfilter { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.histfilter label { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: 13px; }
+.histfilter select { width: 180px; }
+.hist { margin: 0; padding: 0; list-style: none; }
+.hist li + li { border-top: 1px solid var(--line); }
+.hist :is(summary, .hist-row) { display: grid; grid-template-columns: 14px minmax(0, 1fr) 190px; align-items: center; gap: 12px; min-height: 58px; padding: 9px 20px; list-style: none; }
+.hist summary { cursor: pointer; } .hist summary::-webkit-details-marker { display: none; } .hist summary:hover { background: var(--hover); }
+.hist summary > .icon { color: var(--ink-3); transition: transform var(--fast); } .hist details[open] summary > .icon { transform: rotate(90deg); }
+.hist :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; } .hist b { font: 500 13.5px/20px var(--font); } .hist small { color: var(--ink-3); font-size: 12.5px; line-height: 18px; white-space: nowrap; }
+.hist-who b { white-space: nowrap; }
+.hist details > div { display: grid; gap: 10px; padding: 0 20px 16px 46px; font-size: 13px; line-height: 20px; }
+.hist dl { display: grid; gap: 6px; margin: 0; } .hist dl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; }
+.hist dt { color: var(--ink-3); } .hist dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; overflow-wrap: anywhere; }
+.hist del { color: var(--ink-3); } .hist ins { color: var(--ink); font-weight: 500; text-decoration: none; }
+@media (max-width: 640px) {
+  .qrbox { grid-template-columns: minmax(0, 1fr); } .qrbox > div { width: 180px; }
+  .hist :is(summary, .hist-row) { grid-template-columns: 14px minmax(0, 1fr); padding-inline: 16px; } .hist-who { display: flex; gap: 8px; grid-column: 2; } .hist-who b { font-weight: 400; font-size: 12.5px; }
+  .hist b { white-space: normal; } .hist details > div { padding-left: 42px; padding-right: 16px; } .hist dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .histfilter label { flex: 1 1 140px; } .histfilter select { flex: 1; width: 0; min-width: 0; }
+}
+
+/* a chosen language: the page shows once its words are in, so nobody reads English for a moment */
+html:is([lang="hi"], [lang="ta"]):not([data-said]) body { animation: said 0s 1.5s both; }
+@keyframes said { from { visibility: hidden; } to { visibility: visible; } }
+.fform-body > .qrbox { order: -1; }
+
+html:is([lang="hi"], [lang="ta"]) :is(.factstrip, .statstrip, .pill, .btn, .tabs) { overflow-wrap: anywhere; }
+html:is([lang="hi"], [lang="ta"]) .factstrip > div { min-width: 0; }
+@media (max-width: 767px) {
+  html:is([lang="hi"], [lang="ta"]) .factstrip b { font-size: 13.5px; line-height: 19px; }
+  html:is([lang="hi"], [lang="ta"]) .tabbar > * { min-width: 0; overflow: hidden; }
+  html:is([lang="hi"], [lang="ta"]) .tabbar { font-size: 10.5px; }
+  .odep-head { flex-wrap: wrap; gap: 10px; }
+  .sp-main .histfilter label { flex: 1 1 100%; } .sp-main .histfilter label select { flex: 1; width: auto; }
+}
+.sp-main .pager-size { display: flex; gap: 8px; }

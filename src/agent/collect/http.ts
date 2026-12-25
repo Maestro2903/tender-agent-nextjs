@@ -24,7 +24,7 @@ function reason(e: unknown): string {
   return cause?.code ?? (e instanceof Error ? e.message : String(e));
 }
 
-type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
+export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
 export class PacedClient {
   private cookies = new Map<string, string>();

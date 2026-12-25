@@ -5,6 +5,7 @@
  */
 import { TRASH } from "../src/lib/access";
 import { awards, keepOwnPrice } from "./office";
+import { orderForBid } from "../src/agent/orders";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { Bids } from "../src/agent/bids/store";
@@ -237,6 +238,9 @@ export function suggestTasks(t: Awaited<ReturnType<typeof getTender>>): string[]
 records.post("/api/bids/:id/outcome", async (c) => {
   const { outcome } = await body(c, z.object({ outcome: z.enum(["won", "lost"]).nullable() }));
   await new Bids(env).setOutcome(c.req.param("id"), outcome, c.get("user")).catch((e: Error) => no(e.message));
+  await orderForBid(env, c.req.param("id"), outcome, c.get("user"));
+  const of = await new Bids(env).get(c.req.param("id"));
+  c.set("audit", { area: "Bids", what: outcome ? `Marked a bid as ${outcome}` : "Cleared a bid's result", tenderId: of?.tender_id });
   return c.json({ ok: true, kept: await keepOwnPrice(c.req.param("id"), outcome, c.get("user")) });
 });
 
@@ -375,7 +379,7 @@ records.delete("/api/notifications", async (c) => {
 
 // ------------------------------------------------------------------ delete, restore, delete forever
 
-const Kind = z.enum(["tender", "product", "document", "chat", "award"]);
+const Kind = z.enum(["tender", "product", "document", "chat", "award", "deposit"]);
 const Targets = z.object({ kind: Kind, ids: Ids });
 
 /** The gate cannot see what kind of thing a request is about, so it is checked here. */
@@ -383,9 +387,14 @@ const allowed = (c: Context<App>, kind: string) => {
   if (!can(c, TRASH[kind])) throw new Refused("Your role does not allow this", 403);
 };
 
+/** For the history. Chats are private, so they are left out of it. */
+const noted = (c: Context<App>, did: string, kind: string, ids: string[]) =>
+  c.set("audit", kind === "chat" ? null : { area: { tender: "Tenders", product: "Products", document: "Company", award: "Past prices", deposit: "Orders" }[kind] ?? "Other", what: `${did} ${ids.length === 1 ? { tender: "a tender", product: "a product", document: "a company document", award: "a past price", deposit: "a deposit" }[kind] : `${ids.length} ${kind === "award" ? "past price" : kind}s`}`, tenderId: kind === "tender" && ids.length === 1 ? ids[0] : undefined });
+
 records.post("/api/delete", async (c) => {
   const { kind, ids } = await body(c, Targets);
   allowed(c, kind);
+  noted(c, "Deleted", kind, ids);
   const db = await getDb(env);
   const by = c.get("user");
   const found = (r: { meta: { changes: number } }) => r.meta.changes || no(`That ${kind} does not exist`, 404);
@@ -406,6 +415,7 @@ records.post("/api/delete", async (c) => {
     } else if (kind === "product") await deleteProduct(env, getKb().product(id) ?? no("That product does not exist", 404), by);
     else if (kind === "document") found(await db.prepare("UPDATE company_docs SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run());
     else if (kind === "award") found(await db.prepare("UPDATE awards SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run());
+    else if (kind === "deposit") found(await db.prepare("UPDATE deposits SET deleted_at = ?2 WHERE id = ?1").bind(id, nowIso()).run());
     else found(await db.prepare("UPDATE asks SET deleted_at = ?3 WHERE thread = ?1 AND by = ?2").bind(id, by, nowIso()).run());
   }
   if (kind === "product") await loadCompany(env);
@@ -415,6 +425,7 @@ records.post("/api/delete", async (c) => {
 records.post("/api/restore", async (c) => {
   const { kind, ids } = await body(c, Targets);
   allowed(c, kind);
+  noted(c, "Restored", kind, ids);
   const db = await getDb(env);
   const found = (r: { meta: { changes: number } }) => r.meta.changes || no(`That ${kind} does not exist`, 404);
   if (kind === "tender") await mustExist(ids);
@@ -425,6 +436,7 @@ records.post("/api/restore", async (c) => {
     } else if (kind === "product") found(await db.prepare("UPDATE products SET deleted_at = NULL WHERE id = ?1").bind(id).run());
     else if (kind === "document") found(await db.prepare("UPDATE company_docs SET deleted_at = NULL WHERE id = ?1").bind(id).run());
     else if (kind === "award") found(await db.prepare("UPDATE awards SET deleted_at = NULL WHERE id = ?1").bind(id).run());
+    else if (kind === "deposit") found(await db.prepare("UPDATE deposits SET deleted_at = NULL WHERE id = ?1").bind(id).run());
     else found(await db.prepare("UPDATE asks SET deleted_at = NULL WHERE thread = ?1 AND by = ?2").bind(id, c.get("user")).run());
   }
   if (kind === "product") await loadCompany(env);
@@ -435,6 +447,7 @@ records.post("/api/restore", async (c) => {
 records.post("/api/purge", async (c) => {
   const { kind, ids } = await body(c, z.object({ kind: z.enum(["document", "chat"]), ids: Ids }));
   allowed(c, kind);
+  noted(c, "Deleted for good", kind, ids);
   const db = await getDb(env);
   for (const id of ids) {
     if (kind === "document") {

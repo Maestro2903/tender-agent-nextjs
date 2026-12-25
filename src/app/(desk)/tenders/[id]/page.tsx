@@ -7,6 +7,8 @@ import { GateBar } from "@/components/GateBar";
 import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { Costs } from "@/components/Costs";
+import { OrderCard } from "@/components/Orders";
+import { Watched } from "@/components/Watched";
 import { Owner } from "@/components/Owner";
 import { Papers } from "@/components/Papers";
 import { ProductCard } from "@/components/ProductCard";
@@ -44,6 +46,9 @@ function showValue(k: string, v: unknown): string {
   return String(v);
 }
 
+/** A time as the date field wants it, in India. */
+const toIstInput = (iso: string | null) => (iso ? new Date(Date.parse(iso) + 5.5 * 3_600_000).toISOString().slice(0, 16) : "");
+
 const decisionPill: Record<string, string> = { ok: "ok", warn: "warn", severe: "hot", bad: "bad", quiet: "", info: "info" };
 const gateTone = (st: string) => (st === "pass" || st === "pass_exempt" ? "ok" : st === "fail" ? "bad" : "warn");
 const gateIcon = (st: string) => (st === "pass" || st === "pass_exempt" ? "check" : st === "fail" ? "x" : "help");
@@ -60,7 +65,7 @@ function linkName(url: string): string {
 export default async function Route(props: PageProps<{ id: string }>) {
   const { id } = await props.params.then((p) => ({ id: decodeURIComponent(p.id) }));
   const sp = await query(props);
-  const { row, tender: t, changes, decisions, others, bid, pricing, viewer, me, edits, notes, tasks, products, matched, fits, activity, office, can = [] } = await load<TenderView>(`/tenders/${encodeURIComponent(id)}`);
+  const { row, tender: t, changes, decisions, others, bid, pricing, viewer, me, edits, notes, tasks, products, matched, fits, activity, office, after, needsTwoStep, can = [] } = await load<TenderView>(`/tenders/${encodeURIComponent(id)}`);
   const may = (x: string) => can.includes(x);
   const s = t.scorecard;
   const l = t.listing;
@@ -170,7 +175,10 @@ export default async function Route(props: PageProps<{ id: string }>) {
       {t.status === "updated" && <div className="notice warn"><Icon name="alert" /><span>This tender changed after it was first scored: {changes[0]?.summary ?? "new version"}. Check the reasons again.</span></div>}
       {problems.length > 0 && <div className="notice bad"><Icon name="alert" /><span>{problems.join("; ")}</span></div>}
 
-      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={!may("bids.edit")} admin={may("approve")} pricing={pricing} current={bid} />}
+      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={!may("bids.edit")} admin={may("approve")} needsTwoStep={needsTwoStep} pricing={pricing} current={bid} />}
+
+      {after && row.human_decision && row.human_decision !== "no_bid" && !row.deleted_at && dl && dl.text !== "closed" && <Watched tenderId={t.tenderId} portal={PORTAL_NAME[l.portal] ?? "The portal"} open={onPortal} closes={toIstInput(t.fields.bidEndAt ?? l.bidEndAt)} after={after} mayEdit={may("tenders.edit")} />}
+      {after && (bid?.bid.status === "submitted" || after.order || after.deposits.length > 0) && <OrderCard tenderId={t.tenderId} title={title} won={bid?.bid.outcome === "won"} emd={t.fields.emdAmountInr} after={after} mayEdit={may("orders.edit")} />}
 
       <div className="detail">
         <div className="rec-main">

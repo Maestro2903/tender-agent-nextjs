@@ -33,21 +33,25 @@
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "puppeteer-core": "^26.3.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "three": "^0.188.0",
     "tsx": "^4.23.16",
     "unpdf": "^3.1.0",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
+    "@types/web-push": "^3.6.4",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

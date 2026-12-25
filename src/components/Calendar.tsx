@@ -19,12 +19,16 @@ const KIND: Record<CalendarItem["kind"], { group: string; short: string; rank: n
   prebid: { group: "Pre-bid meetings", short: "Meeting", rank: 3 },
   closes: { group: "Closing", short: "Closes", rank: 4 },
   opens: { group: "Bids opened", short: "Opens", rank: 5 },
+  deliver: { group: "Deliveries", short: "Deliver", rank: 0 },
+  pay: { group: "Payments due", short: "Payment", rank: 1 },
+  deposit: { group: "Deposits", short: "", rank: 2 },
 };
 const SHOW: { id: string; label: string; dot?: string; has: (i: CalendarItem) => boolean }[] = [
   { id: "", label: "All", has: () => true },
   { id: "bids", label: "My bids", dot: "bid", has: (i) => !!i.bid },
   { id: "closing", label: "Closing", dot: "closes", has: (i) => i.kind === "closes" },
   { id: "opening", label: "Opening", dot: "opens", has: (i) => i.kind === "opens" || i.kind === "prebid" },
+  { id: "orders", label: "Orders", dot: "deliver", has: (i) => ["deliver", "pay", "deposit"].includes(i.kind) },
   { id: "reminders", label: "Reminders", dot: "reminder", has: (i) => i.kind === "reminder" || i.kind === "renew" },
 ];
 const VISIBLE = 3;

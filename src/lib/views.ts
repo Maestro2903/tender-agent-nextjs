@@ -1,6 +1,11 @@
 /** The JSON each page gets from the backend (server/pages.ts). Types only. */
 import type { Part } from "../agent/paperwork";
 import type { Check, Problem } from "../agent/problems";
+import type { Diff, Line } from "../agent/audit";
+import type { DepositRow, OrderRow } from "../agent/orders";
+import type { Device } from "../agent/push";
+import type { Watch } from "../agent/watch";
+import type { Order } from "./orders";
 import type { Person } from "../agent/people";
 import type { RoleDef } from "./access";
 import type { CostSheet } from "./cost";
@@ -95,6 +100,8 @@ export interface TenderView {
   viewer: boolean;
   can?: string[]; // what this person may do (access.ts)
   office?: OfficeView;
+  after?: AfterView;
+  needsTwoStep?: boolean; // before this person may approve a price
   pricing: Pricing | null; // only once the tender is marked Bid
 }
 export interface Award {
@@ -133,10 +140,19 @@ export interface OfficeView {
 export interface PeopleView {
   me: string | null;
   main: string;
-  people: Person[];
+  people: (Person & { two_step?: boolean })[];
   mine: string[]; // what the person looking may do, and so may hand out
   roles: RoleDef[];
+  main_two_step?: boolean;
 }
+/** What happened to a tender since we read it, and after we won it. */
+export interface AfterView { today: string; automatic: boolean; watch: Omit<Watch, "seen"> | null; order: Order | null; deposits: DepositRow[]; seen: boolean }
+export interface OrdersView { viewer: boolean; today: string; orders: OrderRow[]; deposits: DepositRow[]; tenders: { tender_id: string; title: string; ref_no: string }[] }
+export interface MeView {
+  kind: "person" | "main" | "local" | "demo"; user: string; twoStep: { on: boolean; since: string | null; left: number };
+  approves: boolean; rule: boolean; mayRule: boolean; devices: Device[]; pushKey: string | null;
+}
+export interface HistoryView { total: number; page: number; size: number; by: string; area: string; rows: (Omit<Line, "diff"> & { diff: Diff[] })[]; names: string[]; areas: string[] }
 export interface HealthView {
   checks: Check[];
   problems: Problem[];
@@ -202,7 +218,7 @@ export interface InboxView {
 }
 export interface CalendarItem {
   id: string;
-  kind: "closes" | "opens" | "prebid" | "renew" | "reminder";
+  kind: "closes" | "opens" | "prebid" | "renew" | "reminder" | "deliver" | "pay" | "deposit";
   day: string; // YYYY-MM-DD in India
   at: string; // the time, or the day alone
   title: string;

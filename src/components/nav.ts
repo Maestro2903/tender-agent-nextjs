@@ -22,6 +22,7 @@ export const NAV: { title?: string; items: NavItem[] }[] = [
       { href: "/", label: "Tenders", icon: "file", also: ["/tenders", "/compare"], count: (s) => s.waiting },
       { href: "/calendar", label: "Calendar", icon: "calendar", more: true },
       { href: "/bids", label: "Bids", icon: "gavel", needs: "bids.see", count: (s) => s.bids },
+      { href: "/orders", label: "Orders", icon: "truck", needs: "orders.see", more: true },
       { href: "/ask", label: "Assistant", icon: "message", needs: "assistant.edit" },
     ],
   },

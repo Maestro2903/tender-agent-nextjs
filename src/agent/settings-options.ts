@@ -70,6 +70,7 @@ export interface Settings {
   notifyWebhook: string; // optional: Slack-style incoming webhook for alerts and reminders
   alertEmails: string[]; // who gets urgent alerts and the morning summary
   digestTime: string; // "HH:MM" IST for the summary; empty: no summary
+  approveNeedsTwoStep: boolean; // approving a price asks for two-step sign-in
   calendarKey: string; // the secret part of the calendar address; empty: off
 }
 
@@ -158,6 +159,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyWebhook: "",
   alertEmails: [],
   digestTime: "09:00",
+  approveNeedsTwoStep: true,
   calendarKey: "",
 };
 

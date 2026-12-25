@@ -5,6 +5,7 @@
  */
 import { getDb } from "./db";
 import { sendMail } from "./mail";
+import { Devices } from "./push";
 import type { Settings } from "./settings";
 import { nowIso } from "./time";
 
@@ -33,6 +34,11 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
       body: JSON.stringify({ text: `${note.title}${note.body ? `\n${note.body}` : ""}${link}` }),
       signal: AbortSignal.timeout(10_000),
     }).catch(() => undefined);
+  }
+  const urgentNow = note.now || note.kind === "alert" || note.kind === "deadline" || note.kind === "reminder";
+  if (inserted && urgentNow && !note.quiet) {
+    const site = baseUrl || env.PUBLIC_URL?.split(",")[0].trim() || "";
+    await new Devices(env).send({ title: note.title, body: note.body, path: note.tenderId ? `/tenders/${encodeURIComponent(note.tenderId)}` : "/notifications" }, undefined, site.startsWith("https:") ? site : undefined).catch((e: Error) => console.error("phone alerts failed:", e.message));
   }
   // Email only what cannot wait; the morning summary covers reminders, unless it is switched off.
   const urgent = note.now || note.kind === "alert" || note.kind === "deadline" || (note.kind === "reminder" && !settings.digestTime);

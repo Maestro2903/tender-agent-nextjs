@@ -9,7 +9,7 @@ import { Readable } from "node:stream";
 import type { Database } from "./pg";
 
 const FORMAT = "tender-desk-backup";
-const SKIP = new Set(["login_failures"]); // addresses of failed sign-ins: of no use elsewhere
+const SKIP = new Set(["login_failures", "push_devices"]); // addresses of failed sign-ins and of phones: of no use elsewhere
 const PER_FETCH: Record<string, number> = { files: 4 }; // PDFs are megabytes each; everything else is small
 
 interface Header { format: string; version: number; schema: number; at: string; tables: string[] }

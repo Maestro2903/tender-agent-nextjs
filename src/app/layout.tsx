@@ -9,19 +9,23 @@ import "@/styles/settings.css";
 import "@/styles/touch.css";
 import "@/styles/motion.css";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Mukta } from "next/font/google";
+import { Geist, Geist_Mono, Mukta, Noto_Sans_Tamil } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { Translate } from "@/components/Translate";
+import { langOf } from "@/lib/i18n";
 
 // One family for everything, served from our own address; Mukta draws the Hindi in GeM's documents.
 const sans = Geist({ subsets: ["latin"], variable: "--f-sans" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--f-mono" });
+const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], weight: ["400", "500", "600"], variable: "--f-tamil", preload: false });
 const hindi = Mukta({ subsets: ["devanagari"], weight: ["400", "500", "600"], variable: "--f-hindi", preload: false });
 
 export const metadata: Metadata = {
   // no title here: each page writes its own <title> (Page.tsx), and the first one on the page wins
   description: "Government tenders, read and scored against your products",
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: "/favicon.svg", apple: "/apple-icon.png" },
+  appleWebApp: { capable: true, title: "Tender desk", statusBarStyle: "default" },
   robots: { index: false },
 };
 export const viewport: Viewport = {
@@ -43,13 +47,13 @@ const TABLET = `{const m=matchMedia("(min-width:768px) and (max-width:1100px)"),
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The sidebar can fold to icons; the choice is a cookie so the server draws it right on the first paint.
-  const folded = (await cookies()).get("td_side")?.value === "collapsed";
+  const jar = await cookies(), folded = jar.get("td_side")?.value === "collapsed", lang = langOf(jar.get("td_lang")?.value);
   return (
-    <html lang="en-IN" className={`${sans.variable} ${mono.variable} ${hindi.variable}`} data-side={folded ? "collapsed" : undefined} suppressHydrationWarning>
+    <html lang={lang === "en" ? "en-IN" : lang} className={`${sans.variable} ${mono.variable} ${hindi.variable} ${tamil.variable}`} data-side={folded ? "collapsed" : undefined} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `${THEME};${KEYS};${TABLET}` }} />
       </head>
-      <body>{children}</body>
+      <body>{children}<Translate lang={lang} /></body>
     </html>
   );
 }

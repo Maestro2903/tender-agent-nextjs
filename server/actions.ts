@@ -22,6 +22,8 @@ import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/li
 import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
 import { COOKIE_FLAGS, env, formOf, publicUrl, Refused, type App } from "./context";
+import { askForCode, mustHaveTwoStep, twoStep } from "./me";
+import { differences, record } from "../src/agent/audit";
 import { people } from "./office";
 import { shell } from "./pages";
 
@@ -42,6 +44,14 @@ actions.post("/api/login", async (c) => {
   if (await lockedOut(env, ip)) return back("locked");
   const role = id ? checkLogin(env, id, password) : null;
   const person = !role && id ? await people.signIn(id, password) : null;
+  // With two-step sign-in on, the password only opens the page that asks for the code.
+  const key = person ? `p:${person.id}` : role === "admin" ? "main" : null;
+  if (key && (await twoStep.on(key))) {
+    await clearFailures(env, ip);
+    c.header("set-cookie", askForCode({ k: key, name: person?.name ?? loginName(env, role!, id), role: person?.role ?? role!, person: person ? { id: person.id, version: person.version } : undefined, next: person?.must_change ? "/password?first=1" : safeNext }));
+    return c.redirect("/login/code", 303);
+  }
+  if (person || role) await record(env, person?.name ?? loginName(env, role!, id), { area: "Sign-in", what: "Signed in" });
   if (person) {
     await clearFailures(env, ip);
     c.header("set-cookie", `${COOKIE}=${await makeSession(env, person.name, person.role, { id: person.id, version: person.version })}; Max-Age=${MAX_AGE_S}; ${COOKIE_FLAGS}`);
@@ -248,11 +258,13 @@ actions.post("/api/tenders/:id/bid", async (c) => {
 /** The approval: this amount, for the tender as it is now. */
 actions.post("/api/bids/:id/approve", async (c) => {
   const { amount } = (await c.req.json().catch(() => ({}))) as { amount?: unknown };
+  await mustHaveTwoStep(c);
   return bidding(c, async (b) => {
     const bid = await b.get(c.req.param("id"));
     const t = bid && (await new TenderStore(env).get(bid.tender_id));
     if (!bid || !t) throw new BidError("That bid does not exist");
     await b.approve(bid.id, typeof amount === "number" ? amount : NaN, t, c.get("user"));
+    c.set("audit", { area: "Bids", what: "Approved a price", tenderId: t.tenderId, diff: [{ k: "Amount", from: bid.amount ? `₹${new Intl.NumberFormat("en-IN").format(bid.amount)}` : "empty", to: `₹${new Intl.NumberFormat("en-IN").format(amount as number)}` }] });
   });
 });
 actions.post("/api/bids/:id/withdraw", (c) => bidding(c, (b) => b.withdraw(c.req.param("id"), c.get("user"))));
@@ -382,6 +394,7 @@ const SAVES: Record<string, (keyof Settings)[]> = {
   models: ["models"],
   alerts: ["alertEmails", "digestTime", "notifyWebhook"],
 };
+const SETTING_NAMES: Record<string, string> = { runTime: "Morning run", runDays: "Days", reminders: "Reminders", deadlineReminderDays: "Bids about to close", keywords: "Keywords", browserBackend: "If a feed is down", budgetUsdPerRun: "Limit for one run", budgetUsdPerRead: "Limit for reading", autoRead: "Read automatically", maxTendersPerRun: "Tenders in one run", notifyWebhook: "Slack address", alertEmails: "Alert emails", digestTime: "Morning summary", shortlistScore: "Shortlist from", reviewScore: "Review from", cMin: "Confidence", expiringHours: "Expiring", spotCheckRate: "Spot check", maxEscalationShare: "Write-ups", minVerifiedRatio: "Hide a write-up" };
 actions.post("/api/settings/:section", async (c) => {
   const section = c.req.param("section"), saves = SAVES[section];
   if (!saves) return c.json({ error: "There is no such page of settings" }, 404);
@@ -444,7 +457,11 @@ actions.post("/api/settings/:section", async (c) => {
     digestTime: hmToMinutes(String(f.get("digestTime") ?? "")) === null ? "" : String(f.get("digestTime")),
   };
   if (section === "portals" && !next.keywords.length) return c.redirect(`${page}?error=keywords`, 303);
-  await saveSettings(env, { ...cur, ...Object.fromEntries(saves.map((k) => [k, next[k]])) } as Settings);
+  const saved = { ...cur, ...Object.fromEntries(saves.map((k) => [k, next[k]])) } as Settings;
+  await saveSettings(env, saved);
+  const plain = (s: Settings) => ({ ...s, portals: Object.fromEntries(s.portals.map((p) => [p.label, `${p.enabled ? "on" : "off"}, ${p.maxRequests} requests, ${p.maxPagesPerQuery} pages${p.keywords.length ? `, ${p.keywords.join(" ")}` : ""}`])) });
+  const diff = differences(plain(cur), plain(saved), SETTING_NAMES, ["notifyWebhook", "calendarKey", "alertEmails"]);
+  c.set("audit", diff.length ? { area: "Settings", what: `Changed ${section}`, diff } : null);
   return c.redirect(`${page}?saved=1${changed ? "&rescore=1" : ""}`, 303);
 });
 

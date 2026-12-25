@@ -79,12 +79,12 @@ data.get("/api/calendar/:file", async (c) => {
   const settings = await loadSettings(env);
   if (!settings.calendarKey || !sameSecret(key, settings.calendarKey)) return c.json({ error: "Not found" }, 404);
   const day = (n: number) => istDate(new Date(Date.now() + n * 86_400_000));
-  const items = (await calendarItems(day(-30), day(730))).filter((i) => i.bid || i.kind === "reminder" || i.kind === "renew");
-  const SAY = { closes: "Bid closes: ", opens: "Bids open: ", prebid: "Pre-bid meeting: ", renew: "", reminder: "" };
+  const items = (await calendarItems(day(-30), day(730))).filter((i) => i.bid || i.kind === "reminder" || ["renew", "deliver", "pay", "deposit"].includes(i.kind));
+  const SAY = { closes: "Bid closes: ", opens: "Bids open: ", prebid: "Pre-bid meeting: ", renew: "", reminder: "", deliver: "Deliver: ", pay: "Payment due: ", deposit: "" };
   return c.body(calendar("Tender desk", items.map((i): CalEvent => ({
     uid: i.id.replace(/[^\w-]+/g, "-"), start: i.kind === "closes" ? halfHourTo(i.at) : i.at, title: `${SAY[i.kind]}${i.title.slice(0, 90)}`,
     text: [i.ref, i.buyer, i.href && `${publicUrl}${i.href}`].filter(Boolean).join("\n") || undefined, url: i.href && `${publicUrl}${i.href}`,
-    alarms: i.kind === "closes" ? [24, 3] : i.kind === "renew" ? [24 * 30, 24 * 7] : [1],
+    alarms: i.kind === "closes" ? [24, 3] : i.kind === "renew" || i.kind === "deposit" ? [24 * 30, 24 * 7] : [1],
   }))), 200, ICS);
 });
 

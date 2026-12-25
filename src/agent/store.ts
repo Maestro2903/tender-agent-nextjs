@@ -181,7 +181,11 @@ export class TenderStore {
       return { tender: t, change: "new" };
     }
     const moved = (known.listing.bidEndAt ?? "") !== (l.bidEndAt ?? "") && !!l.bidEndAt;
-    if (!moved && !corrigendum) return { tender: known, change: "unchanged" };
+    if (!moved && !corrigendum) {
+      if (l.feedId && l.feedId !== known.listing.feedId) await this.save({ ...known, listing: { ...known.listing, feedId: l.feedId } });
+      return { tender: known, change: "unchanged" };
+    }
+    if (moved) await this.pinClosing(known, l.bidEndAt!, "Portal");
     const t: Tender = {
       ...known,
       listing: { ...known.listing, ...l, matchedTerms: [...new Set([...known.listing.matchedTerms, ...l.matchedTerms])] },
@@ -196,6 +200,25 @@ export class TenderStore {
     if (corrigendum) parts.push("Corrigendum published on the portal");
     await this.addChange(id, t.version, parts.join("; "));
     return { tender: t, change: "updated" };
+  }
+
+  /** A date a document once gave must not outlive the portal's new one, also when that document is read again. */
+  private async pinClosing(t: Tender, at: string, by: string): Promise<void> {
+    if (!t.fields.bidEndAt || t.fields.bidEndAt === at) return;
+    const edits = (await this.edits(t.tenderId)) ?? {};
+    edits.bidEndAt = { value: at, by, at: nowIso(), was: edits.bidEndAt?.was ?? { value: t.fields.bidEndAt, claim: t.fields.claimIds.bidEndAt } };
+    await this.saveEdits(t.tenderId, edits);
+  }
+
+  /** The buyer changed the tender after we stored it: a new version, so it is scored again and a price needs approving again. */
+  async portalChange(id: string, to: { bidEndAt?: string | null; bidOpenAt?: string | null }, summary: string, by: string): Promise<void> {
+    const t = await this.get(id);
+    if (!t) return;
+    if (to.bidEndAt) await this.pinClosing(t, to.bidEndAt, by);
+    if (to.bidOpenAt && t.fields.bidOpenAt) t.fields.bidOpenAt = to.bidOpenAt;
+    Object.assign(t, { version: t.version + 1, status: "updated", corrigenda: [...t.corrigenda, nowIso()], errors: [], listing: { ...t.listing, ...(to.bidEndAt ? { bidEndAt: to.bidEndAt } : {}), ...(to.bidOpenAt ? { bidOpenAt: to.bidOpenAt } : {}) } });
+    await this.save(t);
+    await this.addChange(id, t.version, by === "Portal" ? summary : `${summary} (found by ${by})`);
   }
 
   async addChange(tenderId: string, version: number, summary: string): Promise<void> {

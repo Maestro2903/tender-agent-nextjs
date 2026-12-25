@@ -20,7 +20,9 @@ import type * as V from "../src/lib/views";
 import { can, env, publicUrl, type App } from "./context";
 import { dataView } from "./data";
 import { inboxItems } from "./inbox";
+import { stepMissing } from "./me";
 import { officeView, roles } from "./office";
+import { afterView } from "./orders";
 import { TRASH } from "../src/lib/access";
 
 const OPEN = "duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)";
@@ -147,7 +149,7 @@ pages.get("/tenders/:id", async (c) => {
   const tender = JSON.parse(data) as Tender;
   if (tender.brief && !tender.brief.total) tender.brief = null; // read before quantities were checked: read it again
   const kb = getKb();
-  const more = await officeView(tender, c.get("perms"));
+  const more = await officeView(tender, c.get("perms")), after = await afterView(tender, c.get("perms"));
   const matched = (tender.scorecard?.matchedProducts ?? []).slice(0, 6).map((p) => kb.product(p)).filter((p) => !!p);
   return c.json({
     row: { ...rest, edits: null }, tender, changes, decisions: decisions.results, others: others.results,
@@ -164,6 +166,8 @@ pages.get("/tenders/:id", async (c) => {
     can: c.get("perms"),
     office: more,
     pricing: row.human_decision === "bid" && can(c, "bids.see") ? priceOptions(tender, getKb()) : null,
+    after,
+    needsTwoStep: can(c, "approve") && (await stepMissing(c)),
   } satisfies V.TenderView);
 });
 
@@ -291,13 +295,14 @@ pages.get("/products/:id", async (c) => {
 pages.get("/trash", async (c) => {
   const db = await getDb(env);
   type Item = V.TrashView["items"][number];
-  const [tenders, products, docs, prices, chats] = await Promise.all([
+  const [tenders, products, docs, prices, chats, deposits] = await Promise.all([
     db.prepare("SELECT 'tender' AS kind, tender_id AS id, title, ref_no AS note, deleted_at AS at FROM tenders WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'product' AS kind, id, json::json->>'name' AS title, json::json->>'category' AS note, deleted_at AS at FROM products WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'document' AS kind, id, name AS title, kind AS note, deleted_at AS at FROM company_docs WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'award' AS kind, id, item AS title, COALESCE(winner, '') AS note, deleted_at AS at FROM awards WHERE deleted_at IS NOT NULL").all<Item>(),
     db.prepare("SELECT 'chat' AS kind, thread AS id, (ARRAY_AGG(question ORDER BY created_at))[1] AS title, COUNT(*) || ' questions' AS note, MAX(deleted_at) AS at FROM asks WHERE deleted_at IS NOT NULL AND by = ?1 GROUP BY thread").bind(c.get("user")).all<Item>(),
+    db.prepare("SELECT 'deposit' AS kind, id, CASE kind WHEN 'emd' THEN 'EMD' ELSE 'Performance security' END || ' of ₹' || amount AS title, reference AS note, deleted_at AS at FROM deposits WHERE deleted_at IS NOT NULL").all<Item>(),
   ]);
-  const items = [tenders, products, docs, prices, chats].flatMap((r) => r.results).sort((a, b) => b.at.localeCompare(a.at));
+  const items = [tenders, products, docs, prices, chats, deposits].flatMap((r) => r.results).sort((a, b) => b.at.localeCompare(a.at));
   return c.json({ items: items.filter((i) => can(c, TRASH[i.kind])), viewer: false } satisfies V.TrashView);
 });
