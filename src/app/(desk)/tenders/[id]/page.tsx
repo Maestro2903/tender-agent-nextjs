@@ -60,7 +60,8 @@ function linkName(url: string): string {
 export default async function Route(props: PageProps<{ id: string }>) {
   const { id } = await props.params.then((p) => ({ id: decodeURIComponent(p.id) }));
   const sp = await query(props);
-  const { row, tender: t, changes, decisions, others, bid, pricing, viewer, me, edits, notes, tasks, products, matched, fits, activity, office, admin = true } = await load<TenderView>(`/tenders/${encodeURIComponent(id)}`);
+  const { row, tender: t, changes, decisions, others, bid, pricing, viewer, me, edits, notes, tasks, products, matched, fits, activity, office, can = [] } = await load<TenderView>(`/tenders/${encodeURIComponent(id)}`);
+  const may = (x: string) => can.includes(x);
   const s = t.scorecard;
   const l = t.listing;
   const e = t.explanation;
@@ -122,11 +123,11 @@ export default async function Route(props: PageProps<{ id: string }>) {
           </div>
         </div>
         <div className="rec-actions">
-          <Link className="btn" href={`/ask?t=${encodeURIComponent(id)}`}><Icon name="message" size={14} />Ask</Link>
+          {may("assistant.edit") && <Link className="btn" href={`/ask?t=${encodeURIComponent(id)}`}><Icon name="message" size={14} />Ask</Link>}
           {others.length > 0 && <TenderPicker label="Compare" icon="compare" className="btn" options={others} href={`/compare?a=${encodeURIComponent(id)}&b=`} />}
           {mainDoc && <Link transitionTypes={FORWARD} className="btn" href={docViewUrl(t.tenderId, mainDoc.fileId)} title="Read the bid document here, beside what the agent took from it"><Icon name="file" size={14} />Open PDF</Link>}
           {onPortal && <a className="btn" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note} title={`Opens ${PORTAL_NAME[l.portal] ?? "the portal"} and copies ${onPortal.copy} to search there`}><Icon name="external" size={14} />Open on {PORTAL_NAME[l.portal] ?? "the portal"}</a>}
-            <details className="pop" open={saved === "error" ? true : undefined}>
+            {may("decide") && <details className="pop" open={saved === "error" ? true : undefined}>
               <summary className="btn primary"><Icon name="check" size={15} />{row.human_decision ? "Change decision" : "Decide"}</summary>
               <div className="pop-body">
                 <form className="decide" method="post" action={`/api/tenders/${encodeURIComponent(id)}/decide`}>
@@ -146,7 +147,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
                   <button className="btn primary" type="submit"><span className="spin" aria-hidden="true"></span>Save decision</button>
                 </form>
               </div>
-            </details>
+            </details>}
           <TenderMenu tender={{ ...t, claims: [], brief: null, chunksRead: [] }} edits={edits} decided={!!row.human_decision} viewer={viewer} />
         </div>
       </header>
@@ -169,7 +170,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
       {t.status === "updated" && <div className="notice warn"><Icon name="alert" /><span>This tender changed after it was first scored: {changes[0]?.summary ?? "new version"}. Check the reasons again.</span></div>}
       {problems.length > 0 && <div className="notice bad"><Icon name="alert" /><span>{problems.join("; ")}</span></div>}
 
-      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={viewer} admin={admin} pricing={pricing} current={bid} />}
+      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={!may("bids.edit")} admin={may("approve")} pricing={pricing} current={bid} />}
 
       <div className="detail">
         <div className="rec-main">
@@ -254,8 +255,8 @@ export default async function Route(props: PageProps<{ id: string }>) {
               )
             }
           </section></> },
-              { id: "design", label: "Design", count: t.brief?.items.length, body: <Design tenderId={t.tenderId} brief={t.brief ?? null} problem={t.briefProblem} activity={activity} documents={t.documents.length} stale={!!t.brief && !!t.briefKey && t.briefKey !== docsKey(t)} fits={fits} viewer={viewer} /> },
-              { id: "terms", label: "Terms", count: t.brief?.terms.length, body: <Terms tenderId={t.tenderId} brief={t.brief ?? null} problem={t.briefProblem} activity={activity} documents={t.documents.length} stale={!!t.brief && !!t.briefKey && t.briefKey !== docsKey(t)} viewer={viewer} /> },
+              { id: "design", label: "Design", count: t.brief?.items.length, body: <Design tenderId={t.tenderId} brief={t.brief ?? null} problem={t.briefProblem} activity={activity} documents={t.documents.length} stale={!!t.brief && !!t.briefKey && t.briefKey !== docsKey(t)} fits={fits} viewer={!may("read")} /> },
+              { id: "terms", label: "Terms", count: t.brief?.terms.length, body: <Terms tenderId={t.tenderId} brief={t.brief ?? null} problem={t.briefProblem} activity={activity} documents={t.documents.length} stale={!!t.brief && !!t.briefKey && t.briefKey !== docsKey(t)} viewer={!may("read")} /> },
               { id: "details", label: "Details", count: fieldRows.length + t.fields.boq.length, body: <section className="card table-card">
             <div className="card-head">
               <div>
@@ -359,10 +360,10 @@ export default async function Route(props: PageProps<{ id: string }>) {
             }
           </section> },
               ...(office ? [
-                { id: "costs", label: "Costs", body: <Costs tenderId={t.tenderId} office={office} viewer={viewer} bidding={!!pricing} /> },
-                { id: "papers", label: "Papers", body: <Papers tenderId={t.tenderId} office={office} /> },
+                ...(may("costs.see") ? [{ id: "costs", label: "Costs", body: <Costs tenderId={t.tenderId} office={office} viewer={!may("costs.edit")} bidding={!!pricing && may("bids.edit")} prices={may("prices.see")} /> }] : []),
+                ...(may("bids.see") && may("company.see") ? [{ id: "papers", label: "Papers", body: <Papers tenderId={t.tenderId} office={office} /> }] : []),
               ] : []),
-              { id: "products", label: "Products", count: products.length, body: <section className="card">
+              ...(may("products.see") ? [{ id: "products", label: "Products", count: products.length, body: <section className="card">
             <div className="card-head">
               <div>
                 <h2>What we would supply</h2>
@@ -381,7 +382,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
                 )
               }
             </div>
-          </section> },
+          </section> }] : []),
             ]}
           />
         </div>
@@ -423,7 +424,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
                 </li>
               ))}
             </ul>
-            {!viewer && <ScoreAgain id={t.tenderId} first={activity} />}
+            {may("read") && <ScoreAgain id={t.tenderId} first={activity} />}
           </section>
         </aside>
       </div>

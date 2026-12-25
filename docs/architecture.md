@@ -178,7 +178,9 @@ Moves between pages use React's `ViewTransition` (`src/components/PageMotion.tsx
 
 A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at everything and ask 20 questions a day, but change nothing.
 
-Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time password they must replace, and a role. A member works on tenders but cannot approve a price or change settings, people or backups; the list of refused addresses is in `server/index.ts`. The session cookie carries the login's version, so a changed role or password, or a login switched off, ends it at once.
+Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time password they must replace, and a role. Four roles are ready-made and fixed in code; others are made in Settings and kept in the table `roles`.
+
+`src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see, so nothing hidden reaches the browser. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A changed role applies to the next request; a changed password, or a login switched off, ends the session.
 
 ## Working a bid
 

@@ -3,6 +3,7 @@
  * record and its documents, chats and notifications. Deleting only hides a row, so every delete can be undone;
  * "Delete forever" in Deleted items is the one place that removes it.
  */
+import { TRASH } from "../src/lib/access";
 import { awards, keepOwnPrice } from "./office";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -26,7 +27,7 @@ import { COMPANY, SEGMENTS, setPath, TENDER } from "../src/lib/company-schema";
 import { DECISION_LABEL, fmtIst, HUMAN_LABEL, PORTAL_NAME } from "../src/lib/format";
 import { LANES, type LaneId } from "../src/lib/lanes";
 import { snooze } from "./inbox";
-import { env, formOf, publicUrl, Refused, type App } from "./context";
+import { can, env, formOf, publicUrl, Refused, type App } from "./context";
 
 export const records = new Hono<App>();
 
@@ -377,8 +378,14 @@ records.delete("/api/notifications", async (c) => {
 const Kind = z.enum(["tender", "product", "document", "chat", "award"]);
 const Targets = z.object({ kind: Kind, ids: Ids });
 
+/** The gate cannot see what kind of thing a request is about, so it is checked here. */
+const allowed = (c: Context<App>, kind: string) => {
+  if (!can(c, TRASH[kind])) throw new Refused("Your role does not allow this", 403);
+};
+
 records.post("/api/delete", async (c) => {
   const { kind, ids } = await body(c, Targets);
+  allowed(c, kind);
   const db = await getDb(env);
   const by = c.get("user");
   const found = (r: { meta: { changes: number } }) => r.meta.changes || no(`That ${kind} does not exist`, 404);
@@ -407,6 +414,7 @@ records.post("/api/delete", async (c) => {
 
 records.post("/api/restore", async (c) => {
   const { kind, ids } = await body(c, Targets);
+  allowed(c, kind);
   const db = await getDb(env);
   const found = (r: { meta: { changes: number } }) => r.meta.changes || no(`That ${kind} does not exist`, 404);
   if (kind === "tender") await mustExist(ids);
@@ -426,6 +434,7 @@ records.post("/api/restore", async (c) => {
 /** Cannot be undone. Only what is already in Deleted items. */
 records.post("/api/purge", async (c) => {
   const { kind, ids } = await body(c, z.object({ kind: z.enum(["document", "chat"]), ids: Ids }));
+  allowed(c, kind);
   const db = await getDb(env);
   for (const id of ids) {
     if (kind === "document") {

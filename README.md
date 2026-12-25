@@ -71,7 +71,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 - **Works out your price.** Type what one unit costs you, with transport, overheads, profit and GST, and it shows the lowest price you can go to without losing money. The costs are remembered for the next tender.
 - **Remembers what others won with.** Past winning prices, by product and by competitor, next to your own price and beside each new tender for the same item.
 - **Prepares the paperwork.** A covering letter, bidder's details, compliance sheet, declarations, product sheets and your certificates, as one PDF. It is filled in only from your record; what is missing stays blank, and you sign it.
-- **Gives each person a login.** Admins, members who cannot approve a price, and viewers. Every tender can have an owner, and every decision carries a name.
+- **Gives each person a login and a role.** Four ready-made roles, or your own: for each area choose no access, see, or see and edit, and give sensitive actions such as approving a price one by one. Every tender can have an owner, and every decision carries a name.
 - **Answers questions** about one tender, or across all of them. It looks things up with tools (search tenders, read one, search its PDFs, your products, your documents, price options, bids) and cites the page. The tools only read; none of them can decide, approve or submit.
 - **Tracks model cost** for every run, per model.
 
@@ -91,6 +91,8 @@ So the agent does the boring part: search the portals every morning, read everyt
 | **Costs.** What the bid costs you, the lowest safe price, and what similar tenders were won with. | **Past prices.** What others won with, against your own price. Sample data. |
 | ![Papers](docs/screenshots/papers.webp) | ![Calendar](docs/screenshots/calendar.webp) |
 | **Papers.** The documents for a bid as one PDF, with what is still missing said first. | **Calendar.** Closing dates, openings, pre-bid meetings, licences and your reminders. |
+| ![Roles](docs/screenshots/roles.webp) | ![Settings](docs/screenshots/settings.webp) |
+| **Roles.** What each role can open, and the sensitive actions it is given. | **Settings.** A page for each part, grouped by what it is about. |
 | ![Activity](docs/screenshots/runs.webp) | ![A run](docs/screenshots/run-costs.webp) |
 | **Activity.** Every run, what it found and what it cost. | **A run.** The log, the portals, and what each model cost. |
 
@@ -100,7 +102,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 
 <p align="center"><b>On a phone.</b> Tenders, one tender, activity and the 3D view.</p>
 
-More in [`docs/screenshots`](docs/screenshots): company profile, settings, sign-in and the compact list.
+More in [`docs/screenshots`](docs/screenshots): company profile, sign-in and the compact list.
 
 ## How it works
 
@@ -297,7 +299,7 @@ Both deploy again on every push to `main`.
 - **Assistant:** a chat about any tender, or one to three you choose. It knows your company record and documents too, so "can we qualify?" gets a straight answer.
 - **Activity and Notifications:** every run with its log and cost, and the news from it.
 - **Products and Company profile:** what every tender is matched and checked against. Add, edit, paste rows from a spreadsheet, or fill it in from a certificate; anything deleted can be restored from Trash.
-- **Settings:** a page each for the schedule, portals, scoring and spending, models, people, alerts, API keys and data. Saving one page never changes another.
+- **Settings:** a page each for the schedule, portals, scoring and spending, models, people, roles, alerts, API keys and data. Saving one page never changes another.
 
 ## Known limits
 

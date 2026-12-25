@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { tidyTitle } from "@/lib/format";
 import { Icon, type IconName } from "./Icon";
-import { NAV } from "./nav";
+import { navFor } from "./nav";
 
 type Hit = { tender_id: string; title: string; ref_no: string; score: number | null };
 interface Row {
@@ -15,7 +15,7 @@ interface Row {
   group: string;
 }
 
-export function CommandMenu({ viewer, close }: { viewer: boolean; close: () => void }) {
+export function CommandMenu({ can, close }: { can: string[]; close: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
@@ -39,10 +39,10 @@ export function CommandMenu({ viewer, close }: { viewer: boolean; close: () => v
   }, [term]);
 
   const pages: Row[] = [
-    ...NAV.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, icon: i.icon, group: "Go to" }))),
+    ...navFor(can).flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, icon: i.icon, group: "Go to" }))),
     { href: "/settings", label: "Settings", icon: "settings", group: "Go to" },
     { href: "/trash", label: "Trash", icon: "trash", group: "Go to" },
-    ...(viewer ? [] : [{ href: "/add", label: "Add a tender", icon: "plus" as const, group: "Go to" }]),
+    ...(!can.includes("tenders.edit") ? [] : [{ href: "/add", label: "Add a tender", icon: "plus" as const, group: "Go to" }]),
   ];
   const rows: Row[] = [
     ...hits.map((h) => ({ href: `/tenders/${encodeURIComponent(h.tender_id)}`, label: tidyTitle(h.title) || h.ref_no, icon: "file" as const, note: h.score === null ? h.ref_no : `${h.ref_no} · ${h.score}`, group: "Tenders" })),

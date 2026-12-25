@@ -38,7 +38,7 @@ describe("staff logins", () => {
   it("carries the person and version in the session, and refuses a changed one", async () => {
     const env = { SESSION_SECRET: "test-secret-for-this-file-only" } as unknown as Env;
     const c = await makeSession(env, "Asha", "member", { id: "p1", version: 3 });
-    expect(await readSession(env, c)).toMatchObject({ name: "Asha", role: "member", person: { id: "p1", version: 3 } });
+    expect(await readSession(env, c)).toMatchObject({ name: "Asha", person: { id: "p1", version: 3 } });
     expect(await readSession(env, c.replace(/^./, "x"))).toBeNull();
   });
 });

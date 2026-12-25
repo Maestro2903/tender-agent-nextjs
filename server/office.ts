@@ -1,7 +1,7 @@
 /** Working a bid: who has it, what it costs, what others paid, its papers. And the logins of the people who do it. */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { priceOptions } from "../src/agent/bids/pricing";
 import { getDb } from "../src/agent/db";
@@ -9,17 +9,19 @@ import { files } from "../src/agent/files";
 import { getKb, type Product } from "../src/agent/kb";
 import { listCompanyDocs, loadCompany } from "../src/agent/kb/company";
 import { makePack, packName, parts } from "../src/agent/paperwork";
-import { People } from "../src/agent/people";
+import { People, Roles } from "../src/agent/people";
+import { covers, READY, tidy } from "../src/lib/access";
 import { TenderStore } from "../src/agent/store";
 import { nowIso } from "../src/agent/time";
 import type { Tender } from "../src/agent/types";
 import { COOKIE, makeSession, MAX_AGE_S, secret } from "../src/lib/auth";
 import type { CostSheet } from "../src/lib/cost";
-import type { Award, OfficeView, PriceWanted } from "../src/lib/views";
-import { COOKIE_FLAGS, env, publicUrl, Refused, type App } from "./context";
+import type { Award, OfficeView, PeopleView, PriceWanted } from "../src/lib/views";
+import { can, COOKIE_FLAGS, env, publicUrl, Refused, type App } from "./context";
 
 export const office = new Hono<App>();
 export const people = new People(env);
+export const roles = new Roles(env);
 
 const read = async <T>(c: { req: { json: () => Promise<unknown> } }, schema: z.ZodType<T>): Promise<T> => {
   const r = schema.safeParse(await c.req.json().catch(() => ({})));
@@ -38,7 +40,8 @@ const tenderOr404 = async (id: string): Promise<Tender> => {
 /** Everyone a tender can be given to. The main login counts too. */
 export async function names(): Promise<string[]> {
   const main = secret(env, "DASHBOARD_USER")?.trim();
-  return [...(main ? [main] : []), ...(await people.list()).filter((p) => !p.disabled_at && p.role !== "viewer").map((p) => p.name)];
+  const working = new Set((await roles.list()).filter((r) => r.perms.includes("tenders.edit")).map((r) => r.id));
+  return [...(main ? [main] : []), ...(await people.list()).filter((p) => !p.disabled_at && working.has(p.role)).map((p) => p.name)];
 }
 office.post("/api/tenders/assign", async (c) => {
   const { ids, to } = await read(c, z.object({ ids: z.array(z.string().max(120)).min(1).max(200), to: z.string().max(80).nullable() }));
@@ -83,7 +86,7 @@ office.get("/data/prices", async (c) => {
       const t = JSON.parse(data) as Tender, won = w.outcome === "won";
       return { ...w, item: (t.fields.itemsSummary || w.item).slice(0, 300), quantity: t.fields.totalQuantity ?? t.listing.quantity, amount: won ? w.amount : null, winner: won ? (getKb().client.profile?.legal_name ?? getKb().client.name) : null };
     });
-  return c.json({ viewer: c.get("role") === "viewer", wanted, awards: await awards(), products: getKb().products.map((p) => ({ id: p.id, name: p.name, price: p.unit_price_inr })) });
+  return c.json({ viewer: !can(c, "prices.edit"), wanted: can(c, "bids.see") ? wanted : [], awards: await awards(), products: (can(c, "products.see") ? getKb().products : []).map((p) => ({ id: p.id, name: p.name, price: p.unit_price_inr })) });
 });
 office.post("/api/awards", async (c) => {
   const { rows } = await read(c, z.object({ rows: z.array(NewAward).min(1, "Add at least one").max(500) }));
@@ -129,7 +132,8 @@ const matchedProducts = (t: Tender): Product[] => {
 };
 
 /** The parts of a tender's page this file looks after. */
-export async function officeView(t: Tender): Promise<OfficeView> {
+export async function officeView(t: Tender, perms: string[]): Promise<OfficeView> {
+  const see = (p: string) => perms.includes(p);
   const company = await loadCompany(env), kb = getKb(), db = await getDb(env);
   const [saved, sheets, docs, who] = await Promise.all([
     db.prepare("SELECT json, updated_at, by FROM costs WHERE tender_id = ?1").bind(t.tenderId).first<{ json: string; updated_at: string; by: string }>(),
@@ -151,17 +155,18 @@ export async function officeView(t: Tender): Promise<OfficeView> {
   const similar = products.length ? await awards("AND product_id = ANY(string_to_array(?1, chr(10)))", products.join("\n")) : [];
   return {
     people: who,
-    costs: saved ? { sheet: JSON.parse(saved.json) as CostSheet, at: saved.updated_at, by: saved.by } : null,
-    blank: { lines, freight: 0, installation: 0, other: 0, overheadPct: 10, profitPct: 12, gstPct: 18 },
-    ranges: products.map((id) => kb.product(id)!).map((p) => ({ id: p.id, name: p.name, price: p.unit_price_inr })),
-    estimate: pricing.estimate, similar: similar.slice(0, 60),
-    papers: parts(company, matchedProducts(t)), attachable: docs.map((d) => ({ id: d.id, name: d.name, kind: d.kind, pages: d.pages, pdf: d.mime === "application/pdf" })),
+    costs: saved && see("costs.see") ? { sheet: JSON.parse(saved.json) as CostSheet, at: saved.updated_at, by: saved.by } : null,
+    blank: { lines: see("costs.see") ? lines : [], freight: 0, installation: 0, other: 0, overheadPct: 10, profitPct: 12, gstPct: 18 },
+    ranges: (see("products.see") ? products : []).map((id) => kb.product(id)!).map((p) => ({ id: p.id, name: p.name, price: p.unit_price_inr })),
+    estimate: pricing.estimate, similar: see("prices.see") ? similar.slice(0, 60) : [],
+    papers: see("bids.see") ? parts(company, matchedProducts(t)) : [], attachable: (see("company.see") ? docs : []).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pages: d.pages, pdf: d.mime === "application/pdf" })),
   };
 }
 
 office.get("/api/tenders/:id/papers.pdf", async (c) => {
   const t = await tenderOr404(c.req.param("id")), company = await loadCompany(env);
   const want = new Set((c.req.query("parts") ?? "").split(",").filter(Boolean)), ids = (c.req.query("docs") ?? "").split(",").filter(Boolean).slice(0, 40);
+  if (!can(c, "company.see")) throw new Refused("The papers are made from the company profile, which your role cannot see", 403);
   const docs = (await listCompanyDocs(env)).filter((d) => ids.includes(d.id));
   if (!want.size && !docs.length) throw new Refused("Choose at least one paper");
   const attach = (await Promise.all(docs.map(async (d) => ({ name: d.name, mime: d.mime, bytes: await files(env).bytes(`company/${d.id}`) })))).filter((d): d is typeof d & { bytes: Uint8Array } => !!d.bytes);
@@ -177,11 +182,21 @@ office.get("/api/tenders/:id/papers.pdf", async (c) => {
 const Who = z.object({
   name: z.string({ error: "Write their name" }).trim().min(2, "Write their name").max(80),
   login: z.string({ error: "Write a login ID" }).trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._@-]{2,59}$/, "A login ID has 3 or more letters, numbers, dots or dashes"),
-  role: z.enum(["admin", "member", "viewer"]),
+  role: z.string({ error: "Choose a role" }).max(60),
 });
-office.get("/data/people", async (c) => c.json({ me: c.get("person") ?? null, main: secret(env, "DASHBOARD_USER")?.trim() || "Main login", people: c.get("role") === "admin" ? await people.list() : [] }));
+/** Nobody hands out, or takes over, more access than they have. */
+const within = async (c: Context<App>, id: string) => {
+  const r = await roles.get(id);
+  if (r && !covers(c.get("perms"), r.perms)) throw new Refused(`${r.name} can do things you cannot, so only someone with that access can manage it`, 403);
+  return r;
+};
+office.get("/data/people", async (c) => {
+  const manage = can(c, "people"), all = manage ? await people.list() : [];
+  return c.json({ me: c.get("person") ?? null, main: secret(env, "DASHBOARD_USER")?.trim() || "Main login", people: all, mine: c.get("perms"), roles: manage ? (await roles.list()).map((r) => ({ ...r, people: all.filter((p) => p.role === r.id && !p.disabled_at).length })) : [] } satisfies PeopleView);
+});
 office.post("/api/people", async (c) => {
   const p = await read(c, Who);
+  if (!(await within(c, p.role))) throw new Refused("Choose a role");
   const taken = [secret(env, "DASHBOARD_USER"), secret(env, "DEMO_USER")].some((x) => x && [p.login, p.name.toLowerCase()].includes(x.trim().toLowerCase()));
   if (taken || (await people.list()).some((x) => x.name.toLowerCase() === p.name.toLowerCase())) throw new Refused("Someone already has that name or login ID");
   const made = await people.add(p, c.get("user"));
@@ -189,20 +204,44 @@ office.post("/api/people", async (c) => {
   return c.json(made);
 });
 office.patch("/api/people/:id", async (c) => {
-  const { role, off, reset } = await read(c, z.object({ role: z.enum(["admin", "member", "viewer"]).optional(), off: z.boolean().optional(), reset: z.literal(true).optional() }));
-  const id = c.req.param("id");
+  const { role, off, reset } = await read(c, z.object({ role: z.string().max(60).optional(), off: z.boolean().optional(), reset: z.literal(true).optional() }));
+  const id = c.req.param("id"), who = await people.get(id);
   if (id === c.get("person")) throw new Refused("Ask another admin to change your own login");
-  if (reset) {
-    const password = await people.reset(id);
-    if (!password) throw new Refused("That person does not exist", 404);
-    return c.json({ password });
-  }
-  const ok = role ? await people.setRole(id, role) : off !== undefined ? await people.setOff(id, off) : false;
-  if (!ok) throw new Refused("That person does not exist", 404);
-  if (off) {
-    const gone = await people.get(id);
-    await (await getDb(env)).prepare("UPDATE tenders SET assigned_to = NULL WHERE assigned_to = ?1").bind(gone?.name ?? "").run();
-  }
+  if (!who) throw new Refused("That person does not exist", 404);
+  await within(c, who.role);
+  if (role && !(await within(c, role))) throw new Refused("That role does not exist");
+  if (reset) return c.json({ password: await people.reset(id) });
+  if (role) await people.setRole(id, role);
+  else if (off !== undefined) await people.setOff(id, off);
+  if (off) await (await getDb(env)).prepare("UPDATE tenders SET assigned_to = NULL WHERE assigned_to = ?1").bind(who.name).run();
+  return c.json({ ok: true });
+});
+
+const RoleBody = z.object({ name: z.string({ error: "Give the role a name" }).trim().min(2, "Give the role a name").max(40), about: z.string().trim().max(160).default(""), perms: z.array(z.string().max(40)).max(60) });
+const roleFrom = async (c: Context<App>, id?: string) => {
+  const r = await read(c, RoleBody), perms = tidy(r.perms);
+  const over = perms.filter((p) => !c.get("perms").includes(p));
+  if (over.length) throw new Refused("You cannot give access you do not have yourself", 403);
+  if ((await roles.list()).some((x) => x.id !== id && x.name.toLowerCase() === r.name.toLowerCase())) throw new Refused("There is already a role with that name");
+  return { ...r, perms };
+};
+office.post("/api/roles", async (c) => c.json({ id: await roles.save(await roleFrom(c), c.get("user")) }));
+office.patch("/api/roles/:id", async (c) => {
+  const id = c.req.param("id");
+  if (READY.some((r) => r.id === id)) throw new Refused("A ready-made role does not change. Make a copy and edit that");
+  if (!(await within(c, id))) throw new Refused("That role does not exist", 404);
+  const me = c.get("person") ? (await people.get(c.get("person")!))?.role : null;
+  if (me === id) throw new Refused("Ask another admin to change your own role");
+  await roles.save({ ...(await roleFrom(c, id)), id }, c.get("user"));
+  return c.json({ ok: true });
+});
+office.delete("/api/roles/:id", async (c) => {
+  const id = c.req.param("id");
+  if (READY.some((r) => r.id === id)) throw new Refused("A ready-made role cannot be deleted");
+  if (!(await within(c, id))) throw new Refused("That role does not exist", 404);
+  const n = (await people.list()).filter((p) => p.role === id).length;
+  if (n) throw new Refused(`${n} ${n === 1 ? "person has" : "people have"} this role. Give them another one first`);
+  await roles.remove(id);
   return c.json({ ok: true });
 });
 

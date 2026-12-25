@@ -15,13 +15,10 @@ import { env, publicUrl, Refused, type App } from "./context";
 import { pages } from "./pages";
 import { calendarRoutes } from "./calendar";
 import { data } from "./data";
-import { office, people } from "./office";
+import { needs, READY } from "../src/lib/access";
+import { office, people, roles } from "./office";
 import { records } from "./records";
 
-/** The only changes a read-only demo login may make: signing out, and Ask (which caps itself per day). */
-const VIEWER_MAY_POST = [/^\/api\/logout$/, /^\/api\/ask$/];
-/** What a member's login may not do: approve a price, or change settings, people, the calendar address or a backup. */
-const ADMIN_ONLY = [/^\/api\/settings(\/|$)/, /^\/api\/people(\/|$)/, /^\/api\/calendar$/, /^\/api\/mail\//, /^\/api\/purge$/, /^\/api\/bids\/[^/]+\/approve$/];
 const READ = ["GET", "HEAD", "OPTIONS"];
 const PUBLIC = [/^\/health$/, /^\/api\/login$/, /^\/api\/calendar\/[\w-]{32}\.ics$/]; // the calendar address carries its own key
 const ORIGINS = new Set((env.PUBLIC_URL ?? "http://localhost:3100").split(",").map((u) => new URL(u.trim()).origin));
@@ -47,6 +44,7 @@ app.use(async (c, next) => {
   if (c.req.path === "/api/backup" && bearer && env.BACKUP_TOKEN && sameSecret(bearer, env.BACKUP_TOKEN)) {
     c.set("user", "Backup job");
     c.set("role", "admin");
+    c.set("perms", READY[0].perms);
     return next();
   }
   // The bidding helper reaches only its own two addresses, and only with its token.
@@ -64,13 +62,13 @@ app.use(async (c, next) => {
   const who = session ?? (!passwordConfigured(env) && !env.RENDER ? { name: "Local developer", role: "admin" as const } : null);
   if (!who) return c.json({ error: "Sign in first" }, 401);
   const ownPassword = !!person && c.req.path === "/api/password";
-  if (who.role === "viewer" && !read && !ownPassword && !VIEWER_MAY_POST.some((re) => re.test(c.req.path))) {
-    return c.json({ error: "This is a read-only demo login, so changes are switched off." }, 403);
-  }
+  const role = await roles.get(person?.role ?? who.role);
   if (person?.must_change && !["/api/password", "/api/logout", "/data/people"].includes(c.req.path)) return c.json({ error: "Choose your own password first" }, 403, { "x-choose-password": "1" });
-  if (who.role !== "admin" && (c.req.path === "/api/backup" || (!read && !ownPassword && who.role === "member" && ADMIN_ONLY.some((re) => re.test(c.req.path))))) return c.json({ error: "Only an admin can do this" }, 403);
+  const perms = role?.perms ?? [], need = needs(c.req.method, c.req.path);
+  if (need === undefined || (need && !perms.includes(need))) return c.json({ error: role ? `Your role, ${role.name}, does not allow this` : "Your role was removed. Ask an admin for another" }, 403, { "x-no-access": "1" });
   c.set("user", who.name);
-  c.set("role", who.role);
+  c.set("role", role?.id ?? "none");
+  c.set("perms", perms);
   c.set("person", person?.id);
   return next();
 });

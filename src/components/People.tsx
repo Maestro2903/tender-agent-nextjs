@@ -2,6 +2,7 @@
 /** Settings, People: who can sign in and what they may do. A new password is shown once, here, and kept nowhere. */
 import { useState } from "react";
 import type { Person } from "@/agent/people";
+import { covers } from "@/lib/access";
 import { useAct } from "@/lib/act";
 import { confirmDialog } from "@/lib/confirm";
 import { since } from "@/lib/format";
@@ -12,30 +13,29 @@ import { Icon } from "./Icon";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 
-const ROLES = [
-  { value: "member", label: "Member", about: "Works on tenders and bids, but does not approve prices" },
-  { value: "admin", label: "Admin", about: "Everything: prices, settings, people and backups" },
-  { value: "viewer", label: "Viewer", about: "Looks, and changes nothing" },
-] as const;
 const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
-export function People({ me, main, people }: PeopleView) {
+export function People({ me, main, people, roles, mine }: PeopleView) {
   const { act, busy } = useAct();
+  const [giving, setGiving] = useState<Person | null>(null);
+  const roleOf = (id: string) => roles.find((r) => r.id === id);
+  const mayManage = (p: Person) => p.id !== me && covers(mine, roleOf(p.role)?.perms ?? []);
+  const offer = roles.filter((r) => covers(mine, r.perms));
   const [adding, setAdding] = useState(false);
   const [fresh, setFresh] = useState<{ name: string; login: string; password: string } | null>(null);
   const patch = (p: Person, body: object) => act<{ password?: string }>("PATCH", `/api/people/${p.id}`, body);
   return (
     <>
       <div className="scard">
-        <div className="srow person"><span className="avatar">{initials(main)}</span><div className="srow-l"><span className="slabel">{main}</span><span className="shint">The main login, set on the server</span></div><span className="pill">Admin</span></div>
+        <div className="srow person"><span className="avatar">{initials(main)}</span><div className="srow-l"><span className="slabel">{main}</span><span className="shint">The main login. It can always do everything</span></div><span className="pill">Owner</span></div>
         {people.map((p) => (
           <div key={p.id} className={`srow person${p.disabled_at ? " off" : ""}`}>
             <span className="avatar">{initials(p.name)}</span>
             <div className="srow-l"><span className="slabel">{p.name}{p.id === me && " (you)"}</span><span className="shint" suppressHydrationWarning>{p.login}{p.disabled_at ? ", switched off" : p.must_change ? ", has not signed in yet" : p.last_seen ? `, signed in ${since(p.last_seen)}` : ""}</span></div>
-            <span className={`pill ${p.disabled_at ? "" : p.role === "admin" ? "ok" : ""}`}>{ROLES.find((r) => r.value === p.role)?.label}</span>
-            {p.id !== me && <Menu label={`Actions for ${p.name}`} items={[
-              ...ROLES.filter((r) => r.value !== p.role && !p.disabled_at).map((r) => ({ label: `Make ${r.label.toLowerCase()}`, icon: "user" as const, run: async () => void ((await patch(p, { role: r.value })) && toast(`${p.name} is now ${r.label.toLowerCase()}`, { text: "They sign in again to start using it." })) })),
-              !p.disabled_at && { label: "New password", icon: "shield", run: async () => {
+            <span className="pill">{roleOf(p.role)?.name ?? "No role"}</span>
+            {mayManage(p) && <Menu label={`Actions for ${p.name}`} items={[
+              !p.disabled_at && { label: "Change role", icon: "shield", run: () => setGiving(p) },
+              !p.disabled_at && { label: "New password", icon: "key", run: async () => {
                 if (!(await confirmDialog({ title: `Give ${p.name} a new password?`, text: "The old one stops working at once.", action: "New password" }))) return;
                 const d = await patch(p, { reset: true });
                 if (d?.password) setFresh({ name: p.name, login: p.login, password: d.password });
@@ -53,7 +53,7 @@ export function People({ me, main, people }: PeopleView) {
       {adding && (
         <Sheet title="Add person" about="You get a one-time password to pass on. They choose their own when they first sign in." close={() => setAdding(false)}>
           <FieldForm label="Add" busy={busy} cancel={() => setAdding(false)} values={{ role: "member" }}
-            fields={[{ k: "name", label: "Name", type: "text", required: true, placeholder: "Asha Kumar" }, { k: "login", label: "Login ID", type: "text", required: true, placeholder: "asha", hint: "Small letters, numbers, dots or dashes" }, { k: "role", label: "What they may do", type: "select", required: true, options: ROLES.map((r) => ({ value: r.value, label: `${r.label}: ${r.about}` })) }]}
+            fields={[{ k: "name", label: "Name", type: "text", required: true, placeholder: "Asha Kumar" }, { k: "login", label: "Login ID", type: "text", required: true, placeholder: "asha", hint: "Small letters, numbers, dots or dashes" }, { k: "role", label: "Role", type: "select", required: true, options: offer.map((r) => ({ value: r.id, label: r.name })), hint: "What each role allows is under Roles" }]}
             save={async (_, v) => {
               const d = await act<{ password: string }>("POST", "/api/people", v);
               if (!d) return false;
@@ -61,6 +61,20 @@ export function People({ me, main, people }: PeopleView) {
               setFresh({ name: String(v.name), login: String(v.login).trim().toLowerCase(), password: d.password });
               return true;
             }} />
+        </Sheet>
+      )}
+      {giving && (
+        <Sheet title={`${giving.name}'s role`} about="It applies at once. They sign in again to start using it." close={() => setGiving(null)}>
+          <form className="fform" onSubmit={async (e) => {
+            e.preventDefault();
+            const role = String(new FormData(e.currentTarget).get("role"));
+            if (role !== giving.role && !(await patch(giving, { role }))) return;
+            toast(`${giving.name} is now ${roleOf(role)?.name}`);
+            setGiving(null);
+          }}>
+            <div className="fform-body rolepick" role="radiogroup" aria-label="Role">{offer.map((r) => <label key={r.id}><input type="radio" name="role" value={r.id} defaultChecked={r.id === giving.role} /><span><b>{r.name}</b><small>{r.about || "Made by you"}</small></span></label>)}</div>
+            <footer className="fform-foot"><button type="button" className="btn" onClick={() => setGiving(null)}>Cancel</button><button type="submit" className="btn primary" disabled={busy}>Give this role</button></footer>
+          </form>
         </Sheet>
       )}
       {fresh && (

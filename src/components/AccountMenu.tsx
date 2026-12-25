@@ -17,12 +17,11 @@ function setTheme(t: Theme) {
   } catch {} // private window: it lasts until the page is closed
 }
 
-export function AccountMenu({ user, role: may, own, shortcuts }: { user: string; role: "admin" | "member" | "viewer"; own?: boolean; shortcuts: () => void }) {
+export function AccountMenu({ user, role, own, shortcuts }: { user: string; role: string; own?: boolean; shortcuts: () => void }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [theme, show] = useState<Theme>("system");
-  const role = { admin: "Admin", member: "Member", viewer: "Can view" }[may];
   const close = () => box.current?.hidePopover();
   return (
     <>

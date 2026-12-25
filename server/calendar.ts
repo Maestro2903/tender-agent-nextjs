@@ -6,7 +6,7 @@ import { loadCompany } from "../src/agent/kb/company";
 import { istDate, nowIso } from "../src/agent/time";
 import { tidyTitle } from "../src/lib/format";
 import type { CalendarItem, CalendarView } from "../src/lib/views";
-import { env, Refused, type App } from "./context";
+import { can, env, Refused, type App } from "./context";
 
 /** Rejected tenders and the ones someone said no to would only bury the rest. */
 const RELEVANT = "duplicate_of IS NULL AND deleted_at IS NULL AND COALESCE(human_decision, '') != 'no_bid' AND (human_decision IS NOT NULL OR decision IN ('shortlist', 'review', 'expiring', 'spot_check'))";
@@ -48,8 +48,9 @@ calendarRoutes.get("/data/calendar", async (c) => {
   const from = c.req.query("from") ?? "", to = c.req.query("to") ?? "";
   if (!DAY.test(from) || !DAY.test(to) || from > to || Date.parse(to) - Date.parse(from) > 400 * 86_400_000) throw new Refused("Give the first and last day");
   const today = istDate();
-  const [items, ahead] = await Promise.all([calendarItems(from, to), calendarItems(today, istDate(new Date(Date.now() + 120 * 86_400_000)))]);
-  return c.json({ viewer: c.get("role") === "viewer", today, items, next: ahead.filter((i) => Date.parse(i.at) > Date.now() || i.at.length === 10).slice(0, 6) } satisfies CalendarView);
+  const mine = (list: CalendarItem[]) => list.filter((i) => !i.id.startsWith("renew:") || can(c, "company.see"));
+  const [items, ahead] = (await Promise.all([calendarItems(from, to), calendarItems(today, istDate(new Date(Date.now() + 120 * 86_400_000)))])).map(mine);
+  return c.json({ viewer: !can(c, "tenders.edit"), today, items, next: ahead.filter((i) => Date.parse(i.at) > Date.now() || i.at.length === 10).slice(0, 6) } satisfies CalendarView);
 });
 
 const Reminder = z.object({ title: z.string({ error: "Say what to remind you of" }).trim().min(1, "Say what to remind you of").max(200), at: z.iso.datetime({ offset: true, error: "Choose a day and a time" }), tenderId: z.string().max(120).nullish() });

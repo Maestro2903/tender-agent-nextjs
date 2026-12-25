@@ -26,7 +26,7 @@ function Num({ value, set, label, unit, disabled }: { value: number | null; set:
   );
 }
 
-export function Costs({ tenderId, office, viewer, bidding }: { tenderId: string; office: OfficeView; viewer: boolean; bidding: boolean }) {
+export function Costs({ tenderId, office, viewer, bidding, prices }: { prices: boolean; tenderId: string; office: OfficeView; viewer: boolean; bidding: boolean }) {
   const { act, busy } = useAct();
   const start = office.costs?.sheet ?? office.blank;
   const [s, setS] = useState<CostSheet>(start);
@@ -81,7 +81,7 @@ export function Costs({ tenderId, office, viewer, bidding }: { tenderId: string;
         </div>
         {office.estimate ? <p className="costnote">The buyer estimates {full(office.estimate)}{ready ? (r.floor > office.estimate ? ", which is below your lowest safe price." : `, ${full(office.estimate - r.floor)} above your lowest safe price.`) : "."}</p> : null}
       </section>
-      <Similar office={office} />
+      {prices && <Similar office={office} />}
     </>
   );
 }

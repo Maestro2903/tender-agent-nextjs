@@ -8,7 +8,7 @@ import { env } from "./context";
 const DECIDE_DAYS = 7;
 const RENEW_DAYS = 60;
 
-export async function inboxItems(user: string): Promise<InboxItem[]> {
+export async function inboxItems(user: string, perms: string[]): Promise<InboxItem[]> {
   const db = await getDb(env);
   const now = new Date();
   const from = now.toISOString();
@@ -54,7 +54,8 @@ export async function inboxItems(user: string): Promise<InboxItem[]> {
     const back = i.due && i.kind !== "renew" ? new Date(new Date(i.due).getTime() - 86_400_000).toISOString() : null;
     if (u && (!back || back > from)) i.snoozed = back && back < u ? back : u;
   }
-  return items;
+  const see = { fix: "activity.see", bid: "bids.see", decide: "tenders.see", renew: "company.see" };
+  return items.filter((i) => perms.includes(see[i.kind]));
 }
 
 /** Put items away until a time, or bring them back. Each person has their own. */

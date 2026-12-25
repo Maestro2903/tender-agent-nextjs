@@ -10,8 +10,8 @@ import { secret } from "../agent/settings";
 export { secret };
 
 export const COOKIE = "td_session";
-/** Admin: everything. Member: works on tenders, but does not approve prices or change settings, people or backups. Viewer: looks. */
-export type Role = "admin" | "member" | "viewer";
+/** The id of a role: a ready-made one, or one made in Settings (see access.ts). */
+export type Role = string;
 export interface Session {
   name: string;
   role: Role;
@@ -55,7 +55,8 @@ export async function readSession(env: Env, cookie: string | undefined): Promise
   try {
     const data = JSON.parse(new TextDecoder().decode(fromB64url(payload))) as { n: string; r?: Role; p?: string; v?: number; e: number };
     if (data.e <= Date.now() / 1000) return null;
-    const role = data.r === "viewer" || data.r === "member" ? data.r : "admin";
+    // A staff login's role is looked up on every request; the word in the cookie is never trusted for it.
+    const role = data.p ? "none" : data.r === "viewer" ? "viewer" : "admin";
     return { name: data.n, role, ...(data.p ? { person: { id: data.p, version: data.v ?? 0 } } : {}) };
   } catch {
     return null;

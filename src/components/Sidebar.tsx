@@ -14,7 +14,7 @@ import { AgentStatus } from "./AgentStatus";
 import { CommandMenu } from "./CommandMenu";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
-import { isActive, NAV, type NavItem } from "./nav";
+import { isActive, navFor, type NavItem } from "./nav";
 
 function fold() {
   const root = document.documentElement;
@@ -83,13 +83,13 @@ export function Sidebar({ initial }: { initial: Shell }) {
   const path = usePathname();
   // The item lights up at the click; if the page takes a moment, or the move is given up, `path` has the last word.
   const [at, go] = useOptimistic(path);
-  const nav = useGlide(NAV.flatMap((g) => g.items).find((l) => isActive(l, at))?.href);
+  const can = shell.can ?? [], viewer = !can.includes("tenders.edit"), menu = navFor(can);
+  const nav = useGlide(menu.flatMap((g) => g.items).find((l) => isActive(l, at))?.href);
   const head = (href: string) => startTransition(() => go(href));
   const [search, setSearch] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [warm, setWarm] = useState(false);
   const [keys, setKeys] = useState(false);
-  const viewer = shell.role === "viewer";
 
   // Once the first page has settled, fetch the others, so a click shows them at once.
   useEffect(() => {
@@ -139,7 +139,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
         <span className="phonebar-end">{!viewer && <Link className="iconbtn" href="/add" aria-label="Add a tender"><Icon name="plus" size={18} /></Link>}<button className="iconbtn" type="button" aria-label="Search" onClick={() => setSearch(true)}><Icon name="search" size={17} /></button></span>
       </header>
       <nav className="tabbar" aria-label="Main, short">
-        {NAV[0].items.filter((l) => !l.more).map((l) => {
+        {menu[0].items.filter((l) => !l.more).map((l) => {
           const n = l.count?.(shell) ?? 0;
           return (
             <Link key={l.href} href={l.href} prefetch={warm ? true : null} onNavigate={() => head(l.href)} aria-current={isActive(l, at) ? "page" : undefined}>
@@ -147,7 +147,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
             </Link>
           );
         })}
-        <button type="button" aria-expanded={drawer} aria-current={NAV.some((g, i) => g.items.some((l) => (i > 0 || l.more) && isActive(l, at))) ? "page" : undefined} onClick={() => setDrawer(true)}>
+        <button type="button" aria-expanded={drawer} aria-current={menu.some((g, i) => g.items.some((l) => (i > 0 || l.more) && isActive(l, at))) ? "page" : undefined} onClick={() => setDrawer(true)}>
           <span><Icon name="menu" size={20} />{shell.unread > 0 && <i aria-label="Unread notifications" />}</span>More
         </button>
       </nav>
@@ -169,7 +169,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
           {!viewer && <Link className="side-add" href="/add" aria-label="Add a tender" data-tip="Add a tender"><Icon name="plus" /></Link>}
         </div>
         <nav className="side-nav" aria-label="Main" ref={nav}>
-          {NAV.map((g, i) => (
+          {menu.map((g, i) => (
             <div className="nav-group" key={g.title ?? i} role="group" aria-label={g.title}>
               {g.title && <span className="nav-title">{g.title}</span>}
               {g.items.map(item)}
@@ -178,11 +178,11 @@ export function Sidebar({ initial }: { initial: Shell }) {
         </nav>
         <div className="side-foot">
           <AgentStatus shell={shell} refresh={refresh} />
-          <AccountMenu user={shell.user} role={shell.role} own={shell.own} shortcuts={() => setKeys(true)} />
+          <AccountMenu user={shell.user} role={shell.roleName} own={shell.own} shortcuts={() => setKeys(true)} />
         </div>
       </aside>
       {keys && <Shortcuts close={() => setKeys(false)} />}
-      {search && <CommandMenu viewer={viewer} close={() => setSearch(false)} />}
+      {search && <CommandMenu can={can} close={() => setSearch(false)} />}
     </>
   );
 }

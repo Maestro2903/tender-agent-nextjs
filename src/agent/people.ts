@@ -4,6 +4,7 @@
  * or changing its password or role, ends its open sessions (each session carries the login's version).
  */
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { READY, tidy, type RoleDef } from "../lib/access";
 import type { Role } from "../lib/auth";
 import { getDb } from "./db";
 import { nowIso } from "./time";
@@ -75,5 +76,30 @@ export class People {
     if (!row || !(await samePassword(current, row.hash))) return null;
     await this.change(id, "hash = ?2, must_change = 0", await hashPassword(next));
     return this.get(id);
+  }
+}
+
+/** Roles: the ready-made ones, which never change, and the ones people make. */
+export class Roles {
+  private known: { at: number; list: RoleDef[] } | null = null; // asked on every request, so remembered for a few seconds
+  constructor(private env: Env) {}
+
+  async list(): Promise<RoleDef[]> {
+    if (this.known && Date.now() - this.known.at < 5000) return this.known.list;
+    const r = await (await getDb(this.env)).prepare("SELECT id, name, about, perms FROM roles ORDER BY name").all<{ id: string; name: string; about: string; perms: string }>();
+    const list = [...READY, ...r.results.map((x) => ({ ...x, perms: tidy(JSON.parse(x.perms) as string[]), fixed: false }))];
+    this.known = { at: Date.now(), list };
+    return list;
+  }
+  get = async (id: string): Promise<RoleDef | null> => (await this.list()).find((r) => r.id === id) ?? null;
+  async save(r: { id?: string; name: string; about: string; perms: string[] }, by: string): Promise<string> {
+    const id = r.id ?? crypto.randomUUID(), now = nowIso();
+    await (await getDb(this.env)).prepare("INSERT INTO roles (id, name, about, perms, created_at, updated_at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6) ON CONFLICT (id) DO UPDATE SET name = ?2, about = ?3, perms = ?4, updated_at = ?5, by = ?6").bind(id, r.name, r.about, JSON.stringify(tidy(r.perms)), now, by).run();
+    this.known = null;
+    return id;
+  }
+  async remove(id: string): Promise<void> {
+    await (await getDb(this.env)).prepare("DELETE FROM roles WHERE id = ?1").bind(id).run();
+    this.known = null;
   }
 }

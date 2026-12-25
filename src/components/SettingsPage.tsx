@@ -4,10 +4,11 @@
  * menu and each section has a way back to it.
  */
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { DECISION_MODELS, MODEL_OPTIONS } from "@/agent/settings-options";
 import { fileSize, fmtIst, int } from "@/lib/format";
-import type { PeopleView, SettingsView } from "@/lib/views";
+import type { PeopleView, SettingsView, Shell } from "@/lib/views";
 import { load } from "@/web/backend";
 import { gmailReady } from "@/web/gmail";
 import { Behaviour } from "./Behaviour";
@@ -15,10 +16,11 @@ import { Flash } from "./Flash";
 import { Icon, type IconName } from "./Icon";
 import { Page } from "./Page";
 import { People } from "./People";
+import { Roles } from "./Roles";
 import { ScoreBands } from "./ScoreBands";
 import { CalendarFeed, TestMail } from "./SettingsActions";
 
-type Id = "schedule" | "portals" | "scoring" | "models" | "people" | "alerts" | "keys" | "data";
+type Id = "schedule" | "portals" | "scoring" | "models" | "people" | "roles" | "alerts" | "keys" | "data";
 const GROUPS: { label: string; items: { id: Id; label: string; icon: IconName; about: string }[] }[] = [
   { label: "Agent", items: [
     { id: "schedule", label: "Schedule", icon: "clock", about: "When the agent runs and reminds you. All times are IST." },
@@ -27,11 +29,12 @@ const GROUPS: { label: string; items: { id: Id; label: string; icon: IconName; a
     { id: "models", label: "Models", icon: "layers", about: "Which AI model does each job. Prices are per million tokens, in and out." },
   ] },
   { label: "Team", items: [
-    { id: "people", label: "People", icon: "user", about: "Who can sign in, and what they may do." },
+    { id: "people", label: "People", icon: "user", about: "Who can sign in, and the role each one has." },
+    { id: "roles", label: "Roles", icon: "shield", about: "What each role can see and do." },
     { id: "alerts", label: "Alerts", icon: "bell", about: "Bid deadlines and anything that needs a person go out at once. The rest waits for the morning summary." },
   ] },
   { label: "System", items: [
-    { id: "keys", label: "API keys", icon: "shield", about: "Keys are kept on the server and never shown here." },
+    { id: "keys", label: "API keys", icon: "key", about: "Keys are kept on the server and never shown here." },
     { id: "data", label: "Data", icon: "database", about: "Tenders, documents, decisions, products and the company profile, in one file." },
   ] },
 ];
@@ -66,16 +69,22 @@ const Pick = ({ id, name, value, role, prices = true }: { id: string; name: stri
 );
 
 export async function SettingsPage({ section, index, query: sp }: { section: Id; index?: boolean; query: URLSearchParams }) {
-  // Vercel can be a minute ahead of Render after a push, so the newer parts may not be there yet
-  const { admin = true, settings: s, keys, data, calendar = null } = await load<Omit<SettingsView, "data" | "calendar"> & Partial<SettingsView>>("/settings");
-  const staff = admin && section === "people" ? await load<PeopleView>("/people").catch(() => null) : null;
+  const team = section === "people" || section === "roles";
+  const { can: perms = [] } = await load<Shell>("/shell");
+  const may = (x: Id) => perms.includes(x === "people" || x === "roles" ? "people" : "settings.see");
+  // the first page this person may open, when Settings is opened without naming one
+  if (index && !may(section) && may("people")) redirect("/settings/people");
+  if (!may(section)) redirect("/no-access");
+  const staff = team ? await load<PeopleView>("/people") : null;
+  const all = team ? null : await load<SettingsView>("/settings");
   const mail = gmailReady();
   const now = ALL.find((x) => x.id === section)!;
   const error = sp.get("error");
-  const th = s.thresholds, whole = (n: number) => Math.round(n * 100);
-  const daysLeft = data?.expires ? Math.round((Date.parse(data.expires) - Date.now()) / 86_400_000) : null;
+  const whole = (n: number) => Math.round(n * 100);
 
-  const body: Partial<Record<Id, ReactNode>> = {
+  const pagesOf = ({ admin = false, settings: s, keys, data, calendar }: SettingsView): Partial<Record<Id, ReactNode>> => {
+    const th = s.thresholds, daysLeft = data.expires ? Math.round((Date.parse(data.expires) - Date.now()) / 86_400_000) : null;
+    return {
     schedule: <>
       <Card title="Runs" about="Checked every 10 minutes from 07:00 to 22:00, and about once an hour at night.">
         <Row id="runTime" label="Morning run"><input id="runTime" name="runTime" type="time" defaultValue={s.runTime} required className="sp-time" /></Row>
@@ -154,15 +163,17 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
     keys: <Card title="Services" about="Add or change one under Environment on the Render service.">
       {Object.entries({ ...keys, GMAIL_APP_PASSWORD: mail }).map(([k, ok]) => <Row key={k} label={KEYS[k]?.name ?? k} hint={<>{KEYS[k]?.use}<code>{k}</code></>}><span className={`pill ${ok ? "ok" : ""}`}>{ok ? "Connected" : "Not set"}</span></Row>)}
     </Card>,
-    data: data ? <>
+    data: <>
       {daysLeft !== null && daysLeft <= 45 && <div className="notice warn"><Icon name="alert" />{daysLeft < 0 ? "The free database has passed its last day." : `The free database is deleted on ${fmtIst(data.expires!, { time: false })}, in ${daysLeft} days. Download a backup, then move to another database.`}</div>}
       <Card title="Backup">
-        <Row label="Download everything" hint={`${data.lastBackup ? `Last one ${fmtIst(data.lastBackup.at)}, ${fileSize(data.lastBackup.bytes)}` : "None taken yet"}. Holds no API keys`}>{admin ? <a className="btn" href="/api/backup" download><Icon name="download" size={14} />Download backup</a> : <span className="muted">Admins only</span>}</Row>
+        <Row label="Download everything" hint={`${data.lastBackup ? `Last one ${fmtIst(data.lastBackup.at)}, ${fileSize(data.lastBackup.bytes)}` : "None taken yet"}. Holds no API keys`}>{perms.includes("backup") ? <a className="btn" href="/api/backup" download><Icon name="download" size={14} />Download backup</a> : <span className="muted">Not in your role</span>}</Row>
       </Card>
       <Card title="Stored"><Row label="Tenders"><span className="sp-value">{int(data.tenders)}</span></Row><Row label="Files"><span className="sp-value">{int(data.files)}, {fileSize(data.bytes)}</span></Row></Card>
-    </> : <p className="muted">The server is still starting. Try again in a minute.</p>,
-    people: staff ? <People {...staff} /> : <div className="notice"><Icon name="shield" />Only an admin can see and change who signs in.</div>,
+    </>,
+    };
   };
+  const body: ReactNode = staff ? (section === "roles" ? <Roles {...staff} /> : <People {...staff} />) : all && pagesOf(all)[section];
+  const admin = perms.includes("settings.edit");
   const form = ["schedule", "portals", "scoring", "models", "alerts"].includes(section);
 
   return (
@@ -170,7 +181,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
       <div className={`sp${index ? " index" : ""}`}>
         <nav className="sp-nav" aria-label="Settings">
           <h1>Settings</h1>
-          {GROUPS.map((g) => (
+          {GROUPS.map((g) => ({ ...g, items: g.items.filter((x) => may(x.id)) })).filter((g) => g.items.length).map((g) => (
             <div key={g.label}><h2>{g.label}</h2>{g.items.map((x) => <Link key={x.id} href={`/settings/${x.id}`} aria-current={x.id === section ? "page" : undefined}><Icon name={x.icon} size={16} />{x.label}<Icon name="chevronRight" size={14} className="sp-go" /></Link>)}</div>
           ))}
         </nav>
@@ -179,17 +190,17 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
           <header className="sp-head"><h2>{now.label}</h2><p>{now.about}</p></header>
           {sp.get("saved") && <Flash title="Settings saved" text={sp.get("rescore") ? "Open tenders are scored again in the next run." : undefined} />}
           {error && <div className="notice bad" role="alert"><Icon name="alert" />{error === "time" ? "Write the run time like 08:00." : "Keep at least one keyword."}</div>}
-          {!admin && form && <div className="notice"><Icon name="shield" />Only an admin can change these.</div>}
+          {!admin && form && <div className="notice"><Icon name="shield" />Your role can look here, but not change anything.</div>}
           {form ? (
             <form method="post" action={`/api/settings/${section}`} data-settings>
-              <fieldset disabled={!admin}>{body[section]}</fieldset>
+              <fieldset disabled={!admin}>{body}</fieldset>
               <div className="setbar" data-setbar>
                 <span className="setbar-msg" data-dirty-msg>All changes saved</span>
                 <button className="btn ghost" type="button" data-cancel hidden>Cancel</button>
                 <button className="btn primary" type="submit" data-save disabled><span className="spin" aria-hidden="true" />Save changes</button>
               </div>
             </form>
-          ) : body[section]}
+          ) : body}
           {form && <Behaviour key={section} name="settings" />}
         </div>
       </div>

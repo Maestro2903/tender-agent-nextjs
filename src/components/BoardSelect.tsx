@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAct } from "@/lib/act";
 import { toast } from "@/lib/toast";
+import { useCan } from "./Can";
 import { DecideSheet } from "./DecideSheet";
 import { Icon } from "./Icon";
 
@@ -10,6 +11,7 @@ const boxes = () => [...document.querySelectorAll<HTMLInputElement>(".rowpick")]
 
 export function BoardSelect({ decided }: { decided: boolean }) {
   const { act, remove, busy } = useAct();
+  const can = useCan();
   const [ids, setIds] = useState<string[]>([]);
   const [asking, setAsking] = useState<"no_bid" | "hold" | null>(null);
   const last = useRef<HTMLInputElement | null>(null);
@@ -59,7 +61,7 @@ export function BoardSelect({ decided }: { decided: boolean }) {
           sync();
         }}>{all ? "None" : "All on this page"}</button>
         <i />
-        {decided ? (
+        {!can("decide") ? null : decided ? (
           <button type="button" disabled={busy} onClick={async () => (await act("POST", "/api/tenders/undecide", { ids })) && (toast(`${what} back to undecided`), clear())}><Icon name="undo" size={14} />Clear decision</button>
         ) : (
           <>
@@ -68,8 +70,8 @@ export function BoardSelect({ decided }: { decided: boolean }) {
           </>
         )}
         {ids.length === 2 && <a href={`/compare?a=${encodeURIComponent(ids[0])}&b=${encodeURIComponent(ids[1])}`}><Icon name="compare" size={14} />Compare</a>}
-        {ids.length <= 3 && <a href={`/ask?${ids.map((x) => `t=${encodeURIComponent(x)}`).join("&")}`}><Icon name="message" size={14} />Ask</a>}
-        <button type="button" className="danger" disabled={busy} onClick={() => void remove("tender", ids, what, clear)}><Icon name="trash" size={14} />Delete</button>
+        {ids.length <= 3 && can("assistant.edit") && <a href={`/ask?${ids.map((x) => `t=${encodeURIComponent(x)}`).join("&")}`}><Icon name="message" size={14} />Ask</a>}
+        {can("delete") && <button type="button" className="danger" disabled={busy} onClick={() => void remove("tender", ids, what, clear)}><Icon name="trash" size={14} />Delete</button>}
         <button type="button" aria-label="Clear the selection" onClick={clear}><Icon name="x" size={14} /></button>
       </div>
       {asking && <DecideSheet ids={ids} decision={asking} close={() => setAsking(null)} done={clear} />}

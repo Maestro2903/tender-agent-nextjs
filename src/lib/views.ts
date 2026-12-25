@@ -1,6 +1,7 @@
 /** The JSON each page gets from the backend (server/pages.ts). Types only. */
 import type { Part } from "../agent/paperwork";
 import type { Person } from "../agent/people";
+import type { RoleDef } from "./access";
 import type { CostSheet } from "./cost";
 import type { Reading } from "@/agent/reading";
 import type { Pricing } from "../agent/bids/pricing";
@@ -24,6 +25,8 @@ export interface Activity {
 export interface Shell {
   user: string;
   role: Role;
+  roleName: string;
+  can: string[];
   own?: boolean; // a staff login, which can change its own password
   run: RunSummary | null;
   lastRun: RunSummary | null;
@@ -89,7 +92,7 @@ export interface TenderView {
   fits: (Product | null)[]; // our closest product for each item of the brief
   bid: { bid: Bid; events: BidEvent[] } | null;
   viewer: boolean;
-  admin?: boolean; // may approve a price
+  can?: string[]; // what this person may do (access.ts)
   office?: OfficeView;
   pricing: Pricing | null; // only once the tender is marked Bid
 }
@@ -130,6 +133,8 @@ export interface PeopleView {
   me: string | null;
   main: string;
   people: Person[];
+  mine: string[]; // what the person looking may do, and so may hand out
+  roles: RoleDef[];
 }
 export interface DocView {
   tender: Tender;

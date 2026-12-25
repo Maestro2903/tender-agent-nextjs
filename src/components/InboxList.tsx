@@ -11,6 +11,7 @@ import { deadline, fmtIst, tidyTitle } from "@/lib/format";
 import { typing } from "@/lib/keys";
 import { toast } from "@/lib/toast";
 import type { InboxItem } from "@/lib/views";
+import { useCan } from "./Can";
 import { DecideSheet } from "./DecideSheet";
 import { Icon, type IconName } from "./Icon";
 import { Menu } from "./Menu";
@@ -28,6 +29,7 @@ const tooSoon = (i: InboxItem) => !!i.due && i.kind !== "renew" && new Date(i.du
 
 export function InboxList({ groups, viewer, snoozed }: { groups: { label: string; items: InboxItem[] }[]; viewer: boolean; snoozed: boolean }) {
   const { act, busy } = useAct();
+  const can = useCan();
   const router = useRouter();
   const items = groups.flatMap((g) => g.items);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -85,8 +87,8 @@ export function InboxList({ groups, viewer, snoozed }: { groups: { label: string
     const soon = tooSoon(i) ? "It closes too soon to snooze" : undefined;
     return <Menu label={`Actions for ${tidyTitle(i.title)}`} items={[
       ...(snoozed ? [{ label: "Move back to inbox", icon: "undo" as const, run: () => void snooze([i], null) }] : SNOOZE.map((s) => ({ label: s.days === 1 ? "Snooze until tomorrow" : `Snooze ${s.label.toLowerCase()}`, icon: "clock" as const, off: soon, run: () => void snooze([i], morning(s.days)) }))),
-      i.kind === "decide" && { label: "No bid", icon: "x", run: () => setAsking({ ids: [i.ref_id!], decision: "no_bid" }) },
-      i.kind === "decide" && { label: "Hold", icon: "hourglass", run: () => setAsking({ ids: [i.ref_id!], decision: "hold" }) },
+      i.kind === "decide" && can("decide") && { label: "No bid", icon: "x", run: () => setAsking({ ids: [i.ref_id!], decision: "no_bid" }) },
+      i.kind === "decide" && can("decide") && { label: "Hold", icon: "hourglass", run: () => setAsking({ ids: [i.ref_id!], decision: "hold" }) },
     ]} />;
   };
   const deciding = chosen.length > 0 && chosen.every((i) => i.kind === "decide");
@@ -94,11 +96,13 @@ export function InboxList({ groups, viewer, snoozed }: { groups: { label: string
   let n = -1;
   return (
     <>
-      <div className={`scrollbody ilist${chosen.length ? " picking" : ""}`}>
+      <div className={`headwrap${chosen.length ? " picking" : ""}`}>
         <div className="irow ihead">
           {!viewer ? <input type="checkbox" aria-label="Select everything on this page" checked={every} ref={(b) => { if (b) b.indeterminate = chosen.length > 0 && !every; }} onChange={() => setPicked(every ? new Set() : new Set(items.map((i) => i.id)))} /> : <span />}
           <span /><span>What to do</span><span>Buyer</span><span>{snoozed ? "Back on" : "Due"}</span><span />
         </div>
+      </div>
+      <div className={`scrollbody ilist${chosen.length ? " picking" : ""}`}>
         {groups.map((g) => (
           <section key={g.label} aria-label={g.label}>
             <h2 className="iday">{g.label}<span>{g.items.length}</span></h2>
@@ -129,8 +133,8 @@ export function InboxList({ groups, viewer, snoozed }: { groups: { label: string
           {snoozed ? <button type="button" disabled={busy} onClick={() => snooze(chosen, null)}><Icon name="undo" size={14} />Move back</button>
             : <>
                 <button type="button" disabled={busy} onClick={() => snooze(chosen, morning(1))}><Icon name="clock" size={14} />Snooze until tomorrow</button>
-                {deciding && <button type="button" onClick={() => setAsking({ ids: chosen.map((i) => i.ref_id!), decision: "no_bid" })}><Icon name="x" size={14} />No bid</button>}
-                {deciding && <button type="button" onClick={() => setAsking({ ids: chosen.map((i) => i.ref_id!), decision: "hold" })}><Icon name="hourglass" size={14} />Hold</button>}
+                {deciding && can("decide") && <button type="button" onClick={() => setAsking({ ids: chosen.map((i) => i.ref_id!), decision: "no_bid" })}><Icon name="x" size={14} />No bid</button>}
+                {deciding && can("decide") && <button type="button" onClick={() => setAsking({ ids: chosen.map((i) => i.ref_id!), decision: "hold" })}><Icon name="hourglass" size={14} />Hold</button>}
               </>}
           <button type="button" aria-label="Clear the selection" onClick={clear}><Icon name="x" size={14} /></button>
         </div>

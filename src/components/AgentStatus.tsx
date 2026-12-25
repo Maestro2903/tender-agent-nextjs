@@ -23,7 +23,7 @@ function next(iso: string): string {
 export function AgentStatus({ shell, refresh }: { shell: Shell; refresh: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const { run, lastRun, nextRun } = shell;
-  const viewer = shell.role === "viewer";
+  const viewer = !(shell.can ?? []).includes("activity.edit");
   const failed = !run && lastRun?.status === "failed";
   const alerts = run ? 0 : lastRun?.alerts.length ?? 0;
 

@@ -15,6 +15,7 @@ import { FieldForm, type Values } from "./FieldForm";
 import { FileDrop } from "./FileDrop";
 import { Icon } from "./Icon";
 import { Menu } from "./Menu";
+import { useCan } from "./Can";
 import { Sheet } from "./Sheet";
 
 /** An instant as the date box wants it, in Indian time. */
@@ -22,6 +23,7 @@ const local = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 
 
 export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tender; edits: Edits; decided: boolean; viewer: boolean }) {
   const { act, remove, busy } = useAct();
+  const can = useCan();
   const router = useRouter();
   const [sheet, setSheet] = useState<"edit" | "files" | "remind" | null>(null);
   const dirty = useRef(false);
@@ -33,16 +35,16 @@ export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tend
     addEventListener("tender:add-files", open);
     return () => removeEventListener("tender:add-files", open);
   }, []);
-  if (viewer) return null;
+  if (viewer && !can("delete")) return null;
   return (
     <>
       <Menu label="More actions" className="btn icononly" items={[
-        { label: "Edit details", icon: "pencil", run: () => setSheet("edit") },
-        { label: "Add a document", icon: "upload", run: () => setSheet("files") },
-        { label: "Remind me", icon: "bell", run: () => setSheet("remind") },
+        !viewer && { label: "Edit details", icon: "pencil", run: () => setSheet("edit") },
+        !viewer && { label: "Add a document", icon: "upload", run: () => setSheet("files") },
+        !viewer && { label: "Remind me", icon: "bell", run: () => setSheet("remind") },
         !!t.fields.bidEndAt && { label: "Add closing time to calendar", icon: "calendar", href: `/api/tenders/${encodeURIComponent(t.tenderId)}/calendar.ics` },
-        decided && { label: "Clear the decision", icon: "undo", run: async () => void ((await act("POST", "/api/tenders/undecide", { ids: [t.tenderId] })) && toast("Decision cleared")) },
-        { label: "Delete tender", icon: "trash", danger: true, run: () => void remove("tender", [t.tenderId], "Tender", () => router.push("/")) },
+        decided && can("decide") && { label: "Clear the decision", icon: "undo", run: async () => void ((await act("POST", "/api/tenders/undecide", { ids: [t.tenderId] })) && toast("Decision cleared")) },
+        can("delete") && { label: "Delete tender", icon: "trash", danger: true, run: () => void remove("tender", [t.tenderId], "Tender", () => router.push("/")) },
       ]} />
       {sheet === "remind" && <ReminderSheet day={istDate()} tender={{ id: t.tenderId, title: tidyTitle(t.listing.title) || t.listing.refNo }} close={() => setSheet(null)} />}
       {sheet === "edit" && (

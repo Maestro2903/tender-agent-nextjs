@@ -5,7 +5,7 @@
 
 import { Database } from "./pg";
 
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT COLLATE "C" PRIMARY KEY, value TEXT COLLATE "C" NOT NULL)`,
@@ -200,6 +200,9 @@ const STATEMENTS = [
      hash TEXT COLLATE "C" NOT NULL, must_change INTEGER NOT NULL DEFAULT 1, version INTEGER NOT NULL DEFAULT 1, created_at TEXT COLLATE "C" NOT NULL, created_by TEXT COLLATE "C" NOT NULL,
      last_seen TEXT COLLATE "C", disabled_at TEXT COLLATE "C"
    )`,
+  // v12: roles people make themselves, beside the ready-made ones
+  `CREATE TABLE IF NOT EXISTS roles (id TEXT COLLATE "C" PRIMARY KEY, name TEXT COLLATE "C" NOT NULL, about TEXT COLLATE "C" NOT NULL DEFAULT '', perms TEXT COLLATE "C" NOT NULL, created_at TEXT COLLATE "C" NOT NULL, updated_at TEXT COLLATE "C" NOT NULL, by TEXT COLLATE "C" NOT NULL)`,
+  `ALTER TABLE people DROP CONSTRAINT IF EXISTS people_role_check`,
 ];
 
 let ready: Promise<Database> | null = null;

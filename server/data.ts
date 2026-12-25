@@ -30,7 +30,6 @@ export async function dataView(): Promise<DataView> {
 }
 
 data.get("/api/backup", async (c) => {
-  if (c.get("role") !== "admin") return c.json({ error: "Only the main login can download everything" }, 403);
   const db = await getDb(env);
   const by = c.get("user");
   const file = backup(db);

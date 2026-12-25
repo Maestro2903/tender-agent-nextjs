@@ -17,10 +17,11 @@ import { boardItems, laneCounts, portalsInUse } from "../src/lib/board";
 import { tidyTitle } from "../src/lib/format";
 import { defaultLane, LANES, pageSize, type LaneId } from "../src/lib/lanes";
 import type * as V from "../src/lib/views";
-import { env, publicUrl, type App } from "./context";
+import { can, env, publicUrl, type App } from "./context";
 import { dataView } from "./data";
 import { inboxItems } from "./inbox";
-import { officeView } from "./office";
+import { officeView, roles } from "./office";
+import { TRASH } from "../src/lib/access";
 
 const OPEN = "duplicate_of IS NULL AND deleted_at IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)";
 const WAITING = `${OPEN} AND human_decision IS NULL AND decision IN ('shortlist','review','expiring')`;
@@ -42,11 +43,13 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
       .bind(ahead(0))
       .first<{ n: number }>(),
     loadSettings(env),
-    inboxItems(c.get("user")),
+    inboxItems(c.get("user"), c.get("perms")),
   ]);
   return {
     user: c.get("user"),
     role: c.get("role"),
+    roleName: c.get("person") || c.get("role") !== "admin" ? (await roles.get(c.get("role")))?.name ?? "No role" : "Owner",
+    can: c.get("perms"),
     own: !!c.get("person"),
     run: running ? JSON.parse(running.data) : null,
     lastRun: last ? JSON.parse(last.data) : null,
@@ -54,7 +57,7 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
     waiting: waiting?.n ?? 0,
     unread,
     inbox: inbox.filter((i) => !i.snoozed).length,
-    bids: bids?.n ?? 0,
+    bids: can(c, "bids.see") ? bids?.n ?? 0 : 0,
     lastNote: note?.id ?? 0,
   };
 }
@@ -92,7 +95,7 @@ pages.get("/board", async (c) => {
     size: pageSize(c.req.query("size")),
   });
   return c.json({
-    viewer: c.get("role") === "viewer",
+    viewer: !can(c, "tenders.edit"),
     lane, counts, portals, page,
     items: items.map((i) => ({ ...i, tender: slim(i.tender) })),
     matching: total,
@@ -129,7 +132,7 @@ pages.get("/tenders/:id", async (c) => {
   const row = await store.row(id);
   if (!row) return c.json({ error: "Tender not found" }, 404);
   const db = await getDb(env);
-  if (!row.reviewed_at && c.get("role") !== "viewer") await db.prepare("UPDATE tenders SET reviewed_at = ?2 WHERE tender_id = ?1 AND reviewed_at IS NULL").bind(id, ahead(0)).run();
+  if (!row.reviewed_at && can(c, "tenders.edit")) await db.prepare("UPDATE tenders SET reviewed_at = ?2 WHERE tender_id = ?1 AND reviewed_at IS NULL").bind(id, ahead(0)).run();
   const bids = new Bids(env);
   const [changes, decisions, others, bid, notes, tasks] = await Promise.all([
     store.changes(id),
@@ -144,7 +147,7 @@ pages.get("/tenders/:id", async (c) => {
   const tender = JSON.parse(data) as Tender;
   if (tender.brief && !tender.brief.total) tender.brief = null; // read before quantities were checked: read it again
   const kb = getKb();
-  const more = await officeView(tender);
+  const more = await officeView(tender, c.get("perms"));
   const matched = (tender.scorecard?.matchedProducts ?? []).slice(0, 6).map((p) => kb.product(p)).filter((p) => !!p);
   return c.json({
     row: { ...rest, edits: null }, tender, changes, decisions: decisions.results, others: others.results,
@@ -154,13 +157,13 @@ pages.get("/tenders/:id", async (c) => {
     tasks: tasks.results,
     matched: matched.length > 0,
     activity: await activity(id),
-    fits: (tender.brief?.items ?? []).map((i) => kb.search(i.name, 1)[0]?.product ?? null),
-    products: matched.length ? matched : kb.search([tender.listing.title, tender.fields.itemsSummary, ...tender.fields.boq.slice(0, 40).map((b) => b.item)].join(", "), 4).map((m) => m.product),
-    bid: bid && { bid, events: await bids.events(bid.id) },
-    viewer: c.get("role") === "viewer",
-    admin: c.get("role") === "admin",
+    fits: (tender.brief?.items ?? []).map((i) => !can(c, "products.see") ? null : kb.search(i.name, 1)[0]?.product ?? null),
+    products: !can(c, "products.see") ? [] : matched.length ? matched : kb.search([tender.listing.title, tender.fields.itemsSummary, ...tender.fields.boq.slice(0, 40).map((b) => b.item)].join(", "), 4).map((m) => m.product),
+    bid: !can(c, "bids.see") ? null : bid && { bid, events: await bids.events(bid.id) },
+    viewer: !can(c, "tenders.edit"),
+    can: c.get("perms"),
     office: more,
-    pricing: row.human_decision === "bid" ? priceOptions(tender, getKb()) : null,
+    pricing: row.human_decision === "bid" && can(c, "bids.see") ? priceOptions(tender, getKb()) : null,
   } satisfies V.TenderView);
 });
 
@@ -220,24 +223,24 @@ pages.get("/notifications", async (c) => {
   const [notes] = await Promise.all([
     db.prepare("SELECT id, kind, title, body, tender_id, created_at, read_at FROM notifications ORDER BY id DESC LIMIT 100").all<V.NotificationsView["notes"][number]>(),
   ]);
-  return c.json({ viewer: c.get("role") === "viewer", notes: notes.results } satisfies V.NotificationsView);
+  return c.json({ viewer: !can(c, "tenders.edit"), notes: notes.results } satisfies V.NotificationsView);
 });
 
 pages.get("/settings", async (c) => {
   const settings = await loadSettings(env);
   // whoever holds the webhook address can post to the team's Slack
   // and the calendar's address, or people's email addresses, are not for the shared demo login either
-  const admin = c.get("role") === "admin";
+  const admin = can(c, "settings.edit");
   if (!admin) Object.assign(settings, { notifyWebhook: "", alertEmails: [], calendarKey: "" });
   return c.json({ admin, settings, keys: keyStatus(env), data: await dataView(), calendar: settings.calendarKey ? `${publicUrl}/api/calendar/${settings.calendarKey}.ics` : null } satisfies V.SettingsView);
 });
 
 pages.get("/company", async (c) => {
   const [company, updated, docs] = await Promise.all([loadCompany(env), companyUpdated(env), listCompanyDocs(env)]);
-  return c.json({ company, updated, docs, viewer: c.get("role") === "viewer" } satisfies V.CompanyView);
+  return c.json({ company, updated, docs, viewer: !can(c, "company.edit") } satisfies V.CompanyView);
 });
 
-pages.get("/inbox", async (c) => c.json({ items: await inboxItems(c.get("user")), viewer: c.get("role") === "viewer", me: c.get("user") } satisfies V.InboxView));
+pages.get("/inbox", async (c) => c.json({ items: await inboxItems(c.get("user"), c.get("perms")), viewer: !can(c, "tenders.edit"), me: c.get("user") } satisfies V.InboxView));
 
 pages.get("/bids", async (c) => {
   const db = await getDb(env);
@@ -248,7 +251,7 @@ pages.get("/bids", async (c) => {
       .bind(ahead(0))
       .all<V.BidsView["undecided"][number]>(),
   ]);
-  return c.json({ viewer: c.get("role") === "viewer", bids: bids.results, undecided: undecided.results } satisfies V.BidsView);
+  return c.json({ viewer: !can(c, "bids.edit"), bids: bids.results, undecided: undecided.results } satisfies V.BidsView);
 });
 
 /** Open tenders each product was matched to, best score first. */
@@ -276,13 +279,13 @@ pages.get("/products", async (c) => {
   await loadCompany(env);
   const wanted = await demand();
   const products = getKb().products;
-  return c.json({ products, tenders: Object.fromEntries(products.map((p) => [p.id, wanted.get(p.id)?.length ?? 0])), viewer: c.get("role") === "viewer" } satisfies V.ProductsView);
+  return c.json({ products, tenders: Object.fromEntries(products.map((p) => [p.id, wanted.get(p.id)?.length ?? 0])), viewer: !can(c, "products.edit") } satisfies V.ProductsView);
 });
 pages.get("/products/:id", async (c) => {
   await loadCompany(env);
   const product = getKb().product(c.req.param("id"));
   if (!product) return c.json({ error: "Product not found" }, 404);
-  return c.json({ product, standards: cover(product), tenders: (await demand()).get(product.id) ?? [], viewer: c.get("role") === "viewer" } satisfies V.ProductView);
+  return c.json({ product, standards: cover(product), tenders: (await demand()).get(product.id) ?? [], viewer: !can(c, "products.edit") } satisfies V.ProductView);
 });
 
 pages.get("/trash", async (c) => {
@@ -296,5 +299,5 @@ pages.get("/trash", async (c) => {
     db.prepare("SELECT 'chat' AS kind, thread AS id, (ARRAY_AGG(question ORDER BY created_at))[1] AS title, COUNT(*) || ' questions' AS note, MAX(deleted_at) AS at FROM asks WHERE deleted_at IS NOT NULL AND by = ?1 GROUP BY thread").bind(c.get("user")).all<Item>(),
   ]);
   const items = [tenders, products, docs, prices, chats].flatMap((r) => r.results).sort((a, b) => b.at.localeCompare(a.at));
-  return c.json({ items, viewer: c.get("role") === "viewer" } satisfies V.TrashView);
+  return c.json({ items: items.filter((i) => can(c, TRASH[i.kind])), viewer: false } satisfies V.TrashView);
 });
