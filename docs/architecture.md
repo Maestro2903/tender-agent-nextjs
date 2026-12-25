@@ -25,7 +25,7 @@ Reads `src/agent/memory/MAP.md` (where things are) and `RUNBOOK.md` (purpose and
 ### collect
 One portal per step, recall-first. No model drops anything here. Code keeps the titles that match the keywords in Settings, and leaves out duplicates, expired tenders and unchanged known ones.
 
-- **GeM** (`collect/gem.ts`): off by default, because it refuses Render and shows a CAPTCHA elsewhere, so its bids are uploaded as PDFs. Where it answers: `GET /all-bids` for the CSRF token, then `POST /all-bids-data` per keyword, a few pages each. The keyword cursor is saved in the graph state, so a long search spans several passes.
+- **GeM** (`collect/gem.ts`): off by default, because GeM refuses Render and, since late December 2026, shows a CAPTCHA to a home connection too, so its bids are uploaded as PDFs. It last worked from a person's own computer on 19 December 2026. Where it answers: `GET /all-bids` for the CSRF token, then `POST /all-bids-data` per keyword, a few pages each. The keyword cursor is saved in the graph state, so a long search spans several passes.
 - **CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry** (`collect/gepnic-feed.ts`): GePNIC moved to a Vue app over a JSON service at `/nggepnic_home_service`. Two calls are open with no CAPTCHA:
   - `POST /home/get-home-page-active-tenders` gives the 10 newest tenders;
   - `POST /home/tender-details {workItemId}` gives the full public record (organisation chain, dates, value, EMD, location, document list).

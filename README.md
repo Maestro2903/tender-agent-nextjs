@@ -53,7 +53,7 @@ So the agent does the boring part: search the portals every morning, read the do
 
 ### Find and read
 
-- **Collects tenders** from CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry, every morning or when you press Run now. It keeps the ones whose title matches your keywords. GeM bids go in as PDF uploads ([here is why](#known-limits)).
+- **Collects tenders** from CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry, every morning or when you press Run now. It keeps the ones whose title matches your keywords. It has a GeM search too, but GeM now shows a CAPTCHA, so GeM bids go in as PDF uploads ([more](#collecting-from-gem)).
 - **Scores every listing first.** A small decision model reads the title, buyer, place and quantity before anything is downloaded. Listings that aren't furniture are set aside; the rest wait in "To read", best fit first.
 - **Reads the documents.** Text is split into page-tagged chunks. Scanned pages are read by one model, then by a second one that has not seen the first text, up to 40 pages for each tender.
 - **Pulls out the hard facts:** closing date, EMD, turnover, experience, BIS, delivery, quantities and the BoQ. Every value carries a quote, and code checks that the quote is in the PDF and holds the number. A value that fails is left empty.
@@ -258,6 +258,18 @@ flowchart LR
 
 A person records the buyer's stages and the result, because the portals show them behind a sign-in or a CAPTCHA. Where an order stands is worked out from its dates each time, never stored.
 
+### Collecting from GeM
+
+The agent has its own GeM search: it looks up your keywords, downloads each bid PDF with its attachments, and scores them like any other tender. Whether it can run depends on GeM, not on this project:
+
+| Where the project runs | GeM search |
+|---|---|
+| Your own computer, 19 Dec 2026 | worked: 370 listings in one run |
+| Your own computer, 26 Dec 2026 | GeM shows a CAPTCHA |
+| Render | GeM refuses the connection |
+
+The agent never solves or gets around a CAPTCHA, so the search is switched off and a person uploads the PDFs. To try it again, run the project on your own computer ([Quickstart](#quickstart)), switch on GeM under Settings, Portals, and press Run now. If GeM still asks for a CAPTCHA, the run says so and carries on with the other portals.
+
 ### Bidding on GeM
 
 GeM blocks servers and needs a sign-in, so bids go out from a Chrome window on your own computer.
@@ -407,7 +419,7 @@ Being upfront about what doesn't work yet:
 
 - **Bidding is untested on GeM's real signed-in pages.** It works against a made-up form.
 - **Read documents costs about $0.15 to $1 for a tender** with the default models, so it starts when you ask. That is the step that lists the items, drawings and terms. A run already takes the hard facts from an uploaded PDF. Settings can make the reading automatic.
-- **GeM is not collected automatically.** Checked on 25 Dec 2026: GeM refuses connections from Render, and shows a CAPTCHA to a server in Mumbai and to a plain request from a home connection in India. The agent never solves or bypasses one. Download the bid PDF in a browser and upload it under Add a tender, together with the ATC and specification files it links to: links inside an uploaded PDF are not followed.
+- **GeM is not collected automatically at the moment.** The search is built in, but GeM refuses Render and shows a CAPTCHA elsewhere, a home connection in India included ([details](#collecting-from-gem)). Until that changes, download the bid PDF in a browser and upload it under Add a tender, together with the ATC and specification files it links to: links inside an uploaded PDF are not followed.
 - **The free Render plan.** While the server is awake it checks the schedule every 10 minutes, and it keeps itself awake from 07:00 to 22:00 IST. At night it sleeps and takes about a minute to wake. A Vercel cron calls it every hour, day and night. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database stops working 30 days after it is created,** and is deleted 14 days after that unless you upgrade it. Set `DATABASE_EXPIRES` and the app reminds you. To move, before it stops: Settings, Data, Download backup, then `DATABASE_URL=<the new one> npm run restore -- <file>`, and set that address on Render. Keep the same `SESSION_SECRET`, and turn phone alerts on again afterwards.
 - **CPPP and the state portals show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing. Their eligibility can't be checked without the documents, so they stay in Review until you download the files and add them to the tender.
