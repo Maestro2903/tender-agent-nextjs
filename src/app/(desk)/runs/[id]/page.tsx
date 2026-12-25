@@ -25,7 +25,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const maxCost = Math.max(...costs.map((m) => m.usd), 0.0001);
   return (
     <Page title={`Run ${fmtIst(run.startedAt)}`}>
-      <div className="crumbrow"><BackLink href="/runs" label="the list" list="/runs" /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav><RecordNav base="/runs" id={run.runId} ids={runs.map((r) => r.runId)} noun="run" /></div>
+      <div className="crumbrow"><BackLink href="/runs" label="the list" record={{ base: "/runs", id: run.runId }} /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav><RecordNav base="/runs" id={run.runId} ids={runs.map((r) => r.runId)} noun="run" /></div>
       <div className="head">
         <div>
           <h1>Run of {fmtIst(run.startedAt, { time: false })}</h1>

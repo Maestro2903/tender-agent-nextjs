@@ -95,7 +95,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
     <Page title={title}>
       <ActivityWatch id={t.tenderId} first={activity} />
       <div className="crumbrow">
-        <BackLink href="/" label="the list" list="/tenders" />
+        <BackLink href="/" label="the list" record={{ base: "/tenders", id: t.tenderId }} />
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link href="/">Tenders</Link><Icon name="chevronRight" size={13} /><Link href={`/?lane=${lane}`}>{laneLabel}</Link><Icon name="chevronRight" size={13} /><span className="mono">{l.refNo || t.tenderId}</span>
       </nav>

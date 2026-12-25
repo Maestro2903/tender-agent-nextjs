@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { typing } from "@/lib/keys";
 import { confirmDialog } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
+import { type Base, rememberPlace } from "@/lib/way-back";
 
 export function PageBehaviour() {
   const router = useRouter();
@@ -57,12 +58,7 @@ export function PageBehaviour() {
       const list = base && el.closest(".scrollbody, table, ul, .products");
       if (!list) return;
       const ids = [...list.querySelectorAll(`a[href^="/${base}/"]`)].map((a) => /^\/\w+\/([^/?#]+)(?=[?#]|$)/.exec(a.getAttribute("href")!)?.[1]).filter((x) => !!x).map((x) => decodeURIComponent(x!));
-      try {
-        sessionStorage.setItem(`list:/${base}`, JSON.stringify([...new Set(ids)]));
-        if (!(e.metaKey || e.ctrlKey)) sessionStorage.setItem(`from:/${base}`, JSON.stringify({ list: location.pathname + location.search + location.hash, opened: new URL(href, location.href).pathname }));
-      } catch {
-        // private mode: the record falls back to its own order
-      }
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey) rememberPlace(`/${base}` as Base, [...new Set(ids)]);
     });
     // A row that leads somewhere opens from anywhere on it; its link stays for the keyboard and screen readers.
     const openRow = (e: MouseEvent) => {

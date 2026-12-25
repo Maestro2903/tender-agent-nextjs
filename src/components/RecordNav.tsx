@@ -5,21 +5,16 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { typing } from "@/lib/keys";
+import { type Base, listed } from "@/lib/way-back";
 import { Icon } from "./Icon";
 
-export function RecordNav({ base, id, ids, noun }: { base: "/tenders" | "/products" | "/runs"; id: string; ids: string[]; noun: string }) {
+export function RecordNav({ base, id, ids, noun }: { base: Base; id: string; ids: string[]; noun: string }) {
   const router = useRouter();
   const [seen, setSeen] = useState<string[] | null>(null);
-  useEffect(() => {
-    try {
-      setSeen(JSON.parse(sessionStorage.getItem(`list:${base}`) ?? "null") as string[] | null);
-    } catch {
-      setSeen(null);
-    }
-  }, [base]);
-  const list = useMemo(() => (seen && seen.length > 1 && seen.includes(id) ? seen : ids), [seen, ids, id]);
+  useEffect(() => setSeen(listed(base, id)), [base, id]);
+  const list = seen?.includes(id) ? seen : ids;
   const at = list.indexOf(id);
   const to = (i: number) => (at >= 0 && list[i] ? `${base}/${encodeURIComponent(list[i])}` : null);
   const prev = to(at - 1), next = to(at + 1);

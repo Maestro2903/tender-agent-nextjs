@@ -5,17 +5,10 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { type Base, returnTo, wayBack } from "@/lib/way-back";
 import { Icon } from "./Icon";
 
-function cameFrom(list: string): { list: string; opened: string } | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(`from:${list}`) ?? "null") as { list: string; opened: string } | null;
-  } catch {
-    return null; // private mode: go to where the page belongs
-  }
-}
-
-export function BackLink({ href, label, list }: { href: string; label: string; list?: "/tenders" | "/products" | "/runs" }) {
+export function BackLink({ href, label, record }: { href: string; label: string; record?: { base: Base; id: string } }) {
   const router = useRouter();
   return (
     <Link
@@ -24,13 +17,12 @@ export function BackLink({ href, label, list }: { href: string; label: string; l
       aria-label={`Back to ${label}`}
       title={`Back to ${label}`}
       onClick={(e) => {
-        if (!list || e.metaKey || e.ctrlKey || e.shiftKey) return;
-        const from = cameFrom(list);
-        if (!from) return;
+        if (!record || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        const place = wayBack(record.base, record.id);
+        if (!place) return;
         e.preventDefault();
-        // straight from the list: the browser's own step back also restores the scroll position
-        if (from.opened === location.pathname) router.back();
-        else router.push(from.list);
+        router.push(place.url);
+        returnTo(place);
       }}>
       <Icon name="arrowLeft" size={16} />
     </Link>

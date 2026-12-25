@@ -24,7 +24,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const soon = Date.now() + 60 * 86_400_000;
   return (
     <Page title={p.name}>
-      <div className="crumbrow"><BackLink href="/products" label="the list" list="/products" /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/products">Products</Link><Icon name="chevronRight" size={13} /><span>{p.name}</span></nav><RecordNav base="/products" id={p.id} ids={all.map((x) => x.id)} noun="product" /></div>
+      <div className="crumbrow"><BackLink href="/products" label="the list" record={{ base: "/products", id: p.id }} /><nav className="crumbs" aria-label="Breadcrumb"><Link href="/products">Products</Link><Icon name="chevronRight" size={13} /><span>{p.name}</span></nav><RecordNav base="/products" id={p.id} ids={all.map((x) => x.id)} noun="product" /></div>
       <header className="rec-head">
         <div className="rec-title"><h1>{p.name}</h1><div className="rec-meta"><span className="tag">{seg}</span><span className="rec-fact">{p.category}</span></div></div>
         {!viewer && <ProductActions product={p} />}
