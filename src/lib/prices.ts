@@ -30,3 +30,7 @@ export function byWinner(awards: Award[], products: P[]): Winner[] {
     return { name: g[0].winner ?? "Your company", ours: !!g[0].ours, count: g.length, total: g.reduce((n, a) => n + a.amount, 0), products: [...new Set(g.map((a) => a.product).filter((x): x is string => !!x))], last: g.map((a) => a.awarded_on).filter((x): x is string => !!x).sort().at(-1) ?? null, against: middle(off) };
   }).sort((a, b) => b.count - a.count || b.total - a.total);
 }
+
+export const plain = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Whether a past price is one we won with. A lost bid keeps the winner's price here too, so its id says nothing: only a bid marked won, or our own name, does. */
+export const isOurs = (wonBid: boolean, winner: string | null, us: string[]): boolean => wonBid || (!!winner && us.includes(plain(winner)));

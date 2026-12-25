@@ -202,7 +202,7 @@ export interface ProductView {
   viewer: boolean;
 }
 export interface TrashView {
-  items: { kind: "tender" | "product" | "document" | "chat" | "award"; id: string; title: string; note: string; at: string }[];
+  items: { kind: "tender" | "product" | "document" | "chat" | "award" | "deposit"; id: string; title: string; note: string; at: string }[];
   viewer: boolean;
 }
 export interface InboxItem {

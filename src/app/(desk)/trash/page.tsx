@@ -11,6 +11,7 @@ const KIND: Record<TrashView["items"][number]["kind"], { label: string; icon: Ic
   document: { label: "Company document", icon: "file" },
   award: { label: "Past price", icon: "banknote" },
   chat: { label: "Chat", icon: "message" },
+  deposit: { label: "Deposit", icon: "shield" },
 };
 
 export default async function Route() {
@@ -23,7 +24,7 @@ export default async function Route() {
           <thead><tr><th>Item</th><th>Kind</th><th>Deleted</th>{!viewer && <th aria-label="Actions" />}</tr></thead>
           <tbody>{items.map((x) => <tr key={`${x.kind}${x.id}`}><td><b className="strong">{tidyTitle(x.title).slice(0, 110)}</b><div className="tiny faint">{x.kind === "document" ? "" : x.note}</div></td><td data-label="Kind"><span className="kindcell"><Icon name={KIND[x.kind].icon} size={14} />{KIND[x.kind].label}</span></td><td className="nowrap" data-label="Deleted">{since(x.at)}</td>{!viewer && <td className="num rowact"><TrashRow kind={x.kind} id={x.id} title={x.title} /></td>}</tr>)}</tbody>
         </table></div></div>
-      ) : <div className="card empty dotted"><span className="glyph"><Icon name="trash" size={20} /></span><h2>Nothing deleted</h2><p>Tenders, products, documents and chats you delete can be restored from here.</p></div>}
+      ) : <div className="card empty dotted"><span className="glyph"><Icon name="trash" size={20} /></span><h2>Nothing deleted</h2><p>Tenders, products, documents, past prices, deposits and chats you delete can be restored from here.</p></div>}
     </Page>
   );
 }

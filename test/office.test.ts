@@ -8,7 +8,7 @@ import { listingFromDetails } from "../src/agent/collect/gepnic-feed";
 import { mergeSettings } from "../src/agent/settings";
 import { emptyFields, type Tender } from "../src/agent/types";
 import { makeSession, readSession } from "../src/lib/auth";
-import { byProduct, byWinner } from "../src/lib/prices";
+import { byProduct, byWinner, isOurs, plain } from "../src/lib/prices";
 import type { Award } from "../src/lib/views";
 import { leaves, middle, work, type CostSheet } from "../src/lib/cost";
 
@@ -96,5 +96,17 @@ describe("past prices", () => {
     const w = byWinner(list, p);
     expect(w.map((x) => [x.name, x.count, x.ours])).toEqual([["ABC Pvt Ltd", 2, false], ["Us", 1, true]]);
     expect(w[0].last).toBe("2026-05-01");
+  });
+});
+
+describe("whose price a past price is", () => {
+  const us = [plain("Demo Furniture Works Pvt. Ltd.")];
+  it("is ours when the bid was won, or when our name is on it", () => {
+    expect(isOurs(true, null, us)).toBe(true);
+    expect(isOurs(false, "DEMO FURNITURE WORKS PVT LTD", us)).toBe(true);
+  });
+  it("is not ours for a bid we lost, whether the winner is known or not", () => {
+    expect(isOurs(false, "Northline Steelcraft", us)).toBe(false);
+    expect(isOurs(false, null, us)).toBe(false);
   });
 });

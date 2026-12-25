@@ -5,10 +5,10 @@ This is the long version of the "How it works" section in the README. It covers 
 ## A run, start to finish
 
 1. **Start.** Either the cron finds it's past the run time in Settings (`scheduler.ts`), or someone presses Run now (`POST /api/run`). Both call `TenderAgent.startRun()`. Only one run happens at a time; a second request gets the run already going.
-2. **Step.** The director runs graph steps one after another. LangGraph is compiled with `interruptAfter: "*"`, so every step ends at a checkpoint, saved to Postgres by `checkpointer.ts`. Then the alarm re-arms.
+2. **Step.** The director runs graph steps one after another. LangGraph is compiled with `interruptAfter: "*"`, so every step ends at a checkpoint, saved to Postgres by `checkpointer.ts`. The director works in passes of about 45 seconds and starts the next one itself.
 3. **Resume.** If a step throws (network blip, model timeout) it retries with backoff, up to a limit. If the server stops mid-run, the next start resumes from the last checkpoint. Nothing is redone that already finished.
 4. **Cancel.** Stop run sets a flag. The director then marks the run cancelled, but keeps the totals it reached (portals, new tenders, processed) from the last checkpoint.
-5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every slice, so the run's page shows a per-model breakdown. When the per-run budget is used up, the remaining tenders are queued for the next run, not skipped.
+5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every pass, so the run's page shows a per-model breakdown. When the per-run budget is used up, the remaining tenders are still processed, but without a model: they usually end in Review, and Score again reads them later. Tenders over the "Tenders per run" limit wait for the next run.
 
 ## The graph
 
@@ -20,22 +20,22 @@ START → load_memory → collect ⟲ (one portal per step) → triage ⟲ (8 li
 ```
 
 ### load_memory
-Reads `src/agent/memory/MAP.md` (where things are) and `RUNBOOK.md` (purpose and hard rules) into the run. It also works out "since when" from the last successful run.
+Reads `src/agent/memory/MAP.md` (where things are) and `RUNBOOK.md` (purpose and hard rules) and logs their size with the prompt version. It also works out "since when" from the last successful run, for the GeM search.
 
 ### collect
-One portal per step, recall-first. Nothing is dropped because a model thinks it won't fit; only duplicates, expired tenders and unchanged known tenders drop.
+One portal per step, recall-first. No model drops anything here. Code keeps the titles that match the keywords in Settings, and leaves out duplicates, expired tenders and unchanged known ones.
 
-- **GeM** (`collect/gem.ts`): off by default, because it refuses Render and shows a CAPTCHA elsewhere, so its bids are uploaded as PDFs. Where it answers: `GET /all-bids` for the CSRF token, then `POST /all-bids-data` per keyword, a few pages each. The keyword cursor is saved in the graph state, so a long search spans several slices.
+- **GeM** (`collect/gem.ts`): off by default, because it refuses Render and shows a CAPTCHA elsewhere, so its bids are uploaded as PDFs. Where it answers: `GET /all-bids` for the CSRF token, then `POST /all-bids-data` per keyword, a few pages each. The keyword cursor is saved in the graph state, so a long search spans several passes.
 - **CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry** (`collect/gepnic-feed.ts`): GePNIC moved to a Vue app over a JSON service at `/nggepnic_home_service`. Two calls are open with no CAPTCHA:
   - `POST /home/get-home-page-active-tenders` gives the 10 newest tenders;
   - `POST /home/tender-details {workItemId}` gives the full public record (organisation chain, dates, value, EMD, location, document list).
 
-  Titles are matched against the keywords, and only matches cost a detail call. If the feed changes shape, the old browser path (`collect/gepnic.ts`) takes over.
+  Titles are matched against the keywords, and only matches cost a detail call. If the feed changes shape, the old browser path (`collect/gepnic.ts`) takes over, if Browserbase keys are set.
 - **Pacing** (`collect/http.ts`): a cookie jar, at least 3 seconds between any two requests to a portal, a per-run request budget, and retries on dropped connections. A 403, a challenge page, a login wall or a maintenance page becomes a portal status (`challenged`, `login_required`, `down`) and an alert. It never shows up as "0 tenders".
 - **Dedupe**: same ref number on another portal, or same buyer plus a close title and the same closing day, means the tender joins the existing one.
 
 ### triage
-Scores every new or carried-over listing that has no score yet, so every open tender has one. It sends the same rubric as the full score to System 1, but the state holds only what the listing says (title, buyer, place, quantity, and the catalogue products the title matches), and no gates are checked.
+Scores every new or carried-over listing that has no score yet, so nearly every open tender has one. It sends the same rubric as the full score to System 1, but the state holds only what the listing says (title, buyer, place, quantity, and the catalogue products the title matches), and no gates are checked.
 
 What happens next is decided in code (`score/triage.ts`):
 
@@ -50,28 +50,29 @@ Triage runs 8 listings per step, 4 at a time. If the free decision model fails, 
 Picks what gets read in full this run. Tenders already read that only need a re-score or a write-up come first, then listing fits by score band (at or above the review score, then the rest), soonest deadline first within a band. Listings set aside in triage are skipped. It's capped by "Tenders per run" in Settings; what doesn't fit keeps its listing score and waits for the next run.
 
 ### download
-GeM: the bid PDF, plus ATC and spec attachments linked from it, saved to Postgres with their sha256. GePNIC documents sit behind a CAPTCHA, so they're listed for a person instead.
+GeM: the bid PDF, plus ATC and spec attachments linked from it, saved to Postgres with their sha256. GePNIC documents sit behind a CAPTCHA, so a link to the portal is kept for a person instead. Links inside a PDF that someone uploaded are not followed.
 
 ### read
 `read/pdf.ts` uses unpdf (pdf.js) to get per-page text and links. A page with almost no text is flagged as scanned. `read/gem.ts` strips GeM's unrelated "GeMARPTS" search block and parses the bid header (bid number, dates, turnover, experience, MSE and startup relaxations) with code. `read/chunker.ts` builds capped markdown chunks with `<!-- page: N -->` anchors.
 
-Scanned pages, and pages of the buyer's own documents that carry a drawing, go to `read/ocr.ts`. The first model turns the page upright if it must, transcribes it and boxes the drawings. A second model, by default from another company, transcribes the scan without seeing the first text. Both texts are stored. The verifier accepts a quote from a scan only when the second text has every number and nine in ten words of it; an empty text never agrees with a full one. The readers are set in Settings and go through OpenRouter; when it refuses (no credit, busy), Claude Sonnet and Haiku take over and the page says so. Scans may use half of a run's budget, so scoring always has the rest.
+Scanned pages, and pages of the buyer's own documents that carry a drawing, go to `read/ocr.ts`. The first model turns the page upright if it must and transcribes it; Claude Sonnet boxes the drawings. At most 40 pages are looked at for one tender. A second model, by default from another company, transcribes the scan without seeing the first text. Both texts are stored. The verifier accepts a quote from a scan only when the second text has every number and nine in ten words of it; an empty text never agrees with a full one. The readers are set in Settings and go through OpenRouter; when it refuses (no credit, busy), Claude Sonnet and Haiku take over. Read documents says so when the reason is credit or a key. Scans may use half of a run's budget, and 60% in Read documents, so scoring always has the rest.
 
 ### extract
-Header fields parsed by code are kept as-is. Claude (`extract/extractor.ts`) fills in the rest with structured output. Each field comes back as `{value, quote, file_id, page}`.
+Header fields parsed by code win when their quote verifies. Claude (`extract/extractor.ts`) fills in the rest with structured output. Each field comes back as `{value, quote, file_id, page}`.
 
 ### verify (inside extract and explain)
 `verify/verifier.ts` checks every quote against the page text:
 
-1. Normalise both sides (`normalise.ts`): NFKC, quotes and dashes, whitespace, ligatures, Hindi line noise.
+1. Normalise both sides (`normalise.ts`): NFKC, quotes and dashes, whitespace, ligatures, words split at a line end.
 2. Look for an exact substring on the cited page.
-3. If that fails, do a fuzzy match (Sellers' algorithm) above a similarity bar.
-4. If it's on a different page, it's marked `moved`. If nothing matches, it's `failed` and the claim is dropped.
+3. If it is on another page of the same file, it's marked `moved`, and counts.
+4. A near match (Sellers' algorithm) on the cited page or its neighbours is marked `fuzzy`, and never counts as verified.
+5. Otherwise it's `not_found`.
 
-The value must also appear inside its own quote, so a quote can't vouch for a number it doesn't contain.
+Every number in the value must also stand in its quote, so a quote can't vouch for a number it doesn't contain. Words and yes or no answers are not compared. So the check proves that the text is on the page, not that the model understood it.
 
 ### classify
-- **Gates** (`score/gates.ts`), in code only: turnover, experience, OEM, BIS/ISI, EMD (MSE exemption), bid deadline, delivery location, order value band. Each gate is `pass`, `pass_exempt`, `fail` or `unknown`, with the tender's ask, our value, and the claim that backs it.
+- **Gates** (`score/gates.ts`), in code only: turnover, experience, OEM, BIS/ISI, EMD (MSE exemption), bid deadline, delivery location, order value band. The values come from the step before; delivery place and order size can only send a tender to review, never rule it out. Each gate is `pass`, `pass_exempt`, `fail` or `unknown`, with the tender's ask, our value, and the claim that backs it.
 - **System 1** (`models/scorers.ts`): the rubric in `score/rubric.ts` (category, we make it, spec fit, quantity vs capacity, value band, geography) goes to a typed decision model. The default is Perplexity's free decider on OpenRouter, which returns a calibrated probability for each option. If it's rate-limited or down, an LLM scorer (Claude Haiku) answers instead, and the score names the model that answered.
 - **Score** (`score/scorer.ts`): weighted rubric answers make a score out of 100. A missing answer keeps the range open (`scoreMin`–`scoreMax`) instead of counting as zero.
 - **The lane**, decided in code:
@@ -90,22 +91,22 @@ The value must also appear inside its own quote, so a quote can't vouch for a nu
 Before the full read, a tender sits in **To read** (`queued`) with a listing score, or in reject or spot check if triage set it aside.
 
 ### explain
-Claude writes the "why" for escalated tenders only, in sections (what's asked, what fits, what doesn't, why this decision). Every sentence needs a quote. If less than the threshold share verifies (95% by default), the write-up is hidden and the tender still shows its gates and reasons.
+Claude writes the "why" for escalated tenders only (shortlisted, expiring, close calls and unanswered gates) whose documents are stored, and for at most half of a run's tenders, in sections (what's asked, what fits, what doesn't, why this decision). Every sentence needs a quote. If less than the threshold share verifies (95% by default), the write-up is hidden and the tender still shows its gates and reasons.
 
 ### brief
-Runs once every tender is scored. With "Read documents automatically" on in Settings, it hands every open tender that was never read, or whose files changed, to the document reader (see below). It is off by default.
+Runs once every tender is scored. With "Read documents automatically" on in Settings, it hands the open tenders in Shortlist, Review and Expiring whose documents were not read yet to the document reader (see below). It is off by default.
 
 ### publish / finalize
-Each tender is saved with its scorecard and a history entry. Finalize writes the run summary, per-portal status and alerts, sends notifications and stores the per-model cost.
+Each tender is saved with its scorecard. Finalize writes the run summary, per-portal status and alerts, sends notifications and stores the per-model cost.
 
 ## Assistant (the chat)
 
 `src/agent/assistant.ts` is a lead agent (Claude, with the SDK's tool runner) and `src/agent/tools.ts` is what it can do.
 
 - **Looking things up:** tenders, one tender, its pages, its history, the calendar, bids, orders and deposits, past prices, costs, our products and our documents. A tool the person's role may not use is not offered to the model.
-- **Readers.** For a question about several tenders the lead calls `study_tenders`: a separate reader goes through each tender's documents at the same time (`src/agent/space.ts`), sees only that tender and the question, and reports with quotes that code checks against the page. The lead writes one answer from the reports. This is the supervisor and researchers pattern of LangChain's Open Deep Research, with its rule of one agent unless the work splits. A reader that fails is reported and the others carry on. At most 4 at once and 6 for a question, 2 for the demo login.
-- **Limits:** 14 rounds, 24 look-ups and $1.50 for a question. Past them each tool answers "enough, write what you have", so there is still an answer.
-- **Actions** are only suggested. `suggest_action` makes a card (a reminder, a note, checklist items, or having documents read) whose address and body come from code, never the model. The person's click sends it with the person's own permissions, once. The assistant cannot decide, price or submit, so an instruction hidden in a tender has nothing to act with.
+- **Readers.** For a question about several tenders the lead calls `study_tenders`: a separate reader goes through each tender's documents at the same time (`src/agent/space.ts`), sees no other tender, and reports with quotes that code checks against the page. The lead writes one answer from the reports. This is the supervisor and researchers pattern of LangChain's Open Deep Research, with its rule of one agent unless the work splits. A reader that fails is reported and the others carry on. At most 4 at once and 6 for a question, 2 for the demo login.
+- **Limits:** 14 rounds, 24 look-ups and $1.50 for a question. After 24 look-ups or $1.50 each tool answers "enough, write what you have", so the total can end slightly above that. If it is still looking things up after 14 rounds, it stops and asks for a narrower question.
+- **Actions** are only suggested. `suggest_action` makes a card (a reminder, a note, checklist items, or having documents read) whose address and shape come from code. The model writes the words, and the person sees them before pressing. The person's click sends it with the person's own permissions, once. The assistant cannot decide, price or submit, so an instruction hidden in a tender has nothing to act with.
 - **Citations:** a page mark becomes a link only when that page was read during this answer. Anything else shows as unverified.
 - **On screen:** `/api/ask` answers with a line of JSON for each event (a step, words, the checked answer), so look-ups and the draft show as they happen. Page marks are left out of the draft and appear once checked. Stopping cuts the connection, which stops the lead agent. Rewording a question replaces it and what followed, once the new answer is in.
 
@@ -119,15 +120,15 @@ Once the pages are read, `extract/brief.ts` lists the products a few pages at a 
 
 ## Inbox and notifications
 
-`server/inbox.ts` works the inbox out on every request: bids to finish, undecided tenders closing within 7 days, licences and certificates that run out within 60, a failed last run. Only snoozes are stored, per person, and nothing stays snoozed past the last day before it closes. Notifications are a log of what happened; a finished run with nothing shortlisted is logged as read.
+`server/inbox.ts` works the inbox out on every request: bids to finish, undecided tenders in Shortlist, Review or Expiring that close within 7 days, licences and certificates that run out within 60, a failed last run. Only snoozes are stored, per person, and nothing stays snoozed past the last day before it closes. Notifications are a log of what happened; a finished run with nothing shortlisted is logged as read.
 
-`src/agent/notify.ts` is the one way out. Every notification is kept in the app. Alerts, deadlines and reminders also go to devices that turned them on, and to a Slack webhook if one is set. Email carries alerts and deadlines at once, and the morning summary the rest. In an open page new ones appear as toasts in one stack; several at once become one that says how many.
+`src/agent/notify.ts` is the one way out. Every notification is kept in the app. Alerts, deadlines and reminders also go to devices that turned them on, whoever they belong to. A Slack webhook, if set, gets every notification. Email carries alerts, deadlines and the reminders people set at once; the morning summary lists open bids and tenders to decide. In an open page new ones appear as toasts in one stack; several at once become one that says how many.
 
 ## Bids
 
 `src/agent/bids/` and `helper/`. A bid moves through price, approved, working, (needs a person), submitted, and then to its result ([after the documents are read](#after-the-documents-are-read)). The price options come from code: the product's price range times quantity, and none at all if any line has no price. An approval is for one amount and one version of the tender.
 
-The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match.
+The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match. It knows buttons by their names. The text of the pages goes to Claude, except what is in a password box.
 
 ## Company knowledge
 
@@ -138,11 +139,11 @@ The helper (`npm run bid`) runs on a person's computer with its own Chrome profi
 
 ## What's stored where
 
-Everything is in one Postgres database: tenders, version history, people's decisions, runs and their logs, the company record, staff logins, roles, bids, orders, deposits, costs, past prices, reminders, notifications, chats, the history of changes, faults, settings, checkpoints, and the files themselves (table `files`: PDFs, their read text, company documents). The schema is in `src/agent/db.ts` and applies itself.
+Everything is in one Postgres database: tenders, version history, people's decisions, runs and their logs, the company record, staff logins, roles, bids, orders, deposits, costs, past prices, products, document readings, reminders, notifications, chats, the history of changes, faults, settings, checkpoints, and the files themselves (table `files`: PDFs, their read text, company documents). The schema is in `src/agent/db.ts` and applies itself.
 
 ## Prompts and the prompt cache
 
-`src/agent/prompts/` holds every system prompt as markdown, with `index.ts` composing them:
+`src/agent/prompts/` holds the main system prompts as markdown (scans, items and terms, company files and the bidding helper keep theirs beside their code), with `index.ts` composing them:
 
 ```
 system prompt  =  agent.md            shared: identity, working rules, tender vocabulary
@@ -151,15 +152,15 @@ system prompt  =  agent.md            shared: identity, working rules, tender vo
 user turn      =  tender chunks, catalogue matches, the question   (changes every call)
 ```
 
-Everything in the system prompt is stable for a deployment, so the Anthropic call marks it `cache_control: ephemeral`. In a run of 60 tenders, the extraction prompt (shared part plus the field glossary) is written to the cache once and read back for every other tender, at a tenth of the input price. The same goes for System 2. Ask also caches its first turn, so follow-up questions on the same tenders reuse the documents too.
+The system prompt stays the same until someone edits the company profile, so the Anthropic call marks it `cache_control: ephemeral`. In a run of 60 tenders, the extraction prompt (shared part plus the field glossary) is written to the cache once and read back for every other tender, at a tenth of the input price. The same goes for System 2.
 
-Each call reports `cache_read_input_tokens`. The router prices cache reads at 0.1× and cache writes at 1.25×, records the cached tokens per model on the run, and Activity shows them. `PROMPT_VERSION` goes into every run's log, so a result can be traced back to the prompt that produced it.
+Each call reports `cache_read_input_tokens`. The router prices cache reads at 0.1× and cache writes at 1.25×, records the cached tokens per model on the run, and Activity shows them. `PROMPT_VERSION` goes into every run's log, so a run's results can be traced back to the prompts behind them. Read documents and the Assistant do not log one.
 
-The rules inside each task prompt are enforced by code, not trusted. Quotes are verified against the page, numbers must appear inside their quote, and System 1's probabilities are renormalised. So a prompt change can make the model better or worse at the job, but it can't make unverified facts reach the dashboard.
+Code does not trust the prompts for what matters most: quotes are verified against the page, numbers must appear inside their quote, and System 1's probabilities are renormalised. A hard fact that fails is left empty; an item or a term that is doubtful is shown marked Check.
 
 ## Models
 
-Each job's model is a setting. By default Claude Sonnet 5.5 extracts, writes and answers, Perplexity's free decider scores (System 1), and Claude Haiku 5.5 steps in when the decider is down or a key is missing.
+Most jobs' models are settings. By default Claude Sonnet 5.5 extracts, writes and answers, Perplexity's free decider scores (System 1), Gemini 3.8 Flash and GPT-5.6 Luna read scans, and Claude Haiku 5.5 steps in when the decider is down or its key is missing. The Assistant's lead agent is always a Claude model.
 
 ## 3D products
 
@@ -167,33 +168,33 @@ Each job's model is a setting. By default Claude Sonnet 5.5 extracts, writes and
 
 ## Screens
 
-One set of pages for every width. `src/styles/touch.css` holds what changes: up to 767 px a bar at the bottom and tables as cards, from 768 to 1100 px the sidebar as icons, and on any touch screen 44 px to tap and 16 px in fields. Opening a record from a list stores that list's address and order for the tab, which is what the back arrow and the `‹ ›` buttons use.
+One set of pages for every width. `src/styles/touch.css` holds what changes: up to 767 px a bar at the bottom and most tables as cards, from 768 to 1100 px the sidebar as icons, and on any touch screen about 40 to 44 px to tap and 16 px in fields. Opening a record from a list stores that list's address and order for the tab, which is what the back arrow and the `‹ ›` buttons use.
 
-**Lists.** Inbox, Tenders, Bids, Orders, Products, Past prices, Activity and Trash share one frame: `<Page fill>` makes the page as tall as the window, `.boardbar` holds the tabs and the search, and only `.scrollbody` inside the card scrolls, so the column names and the paging stay put. `ListPager.tsx` pages lists that are already in the browser, `Pager.tsx` those the server pages. `Ticks.tsx` gives the tick boxes, with Shift for a range, and the bar that acts on the ticked rows. Up to 900 px wide the page itself scrolls.
+**Lists.** Inbox, Tenders, Bids, Orders, Products, Past prices, Activity and Trash share one frame: `<Page fill>` makes the page as tall as the window, `.boardbar` holds the tabs and the search (Activity and Trash have none), and only `.scrollbody` inside the card scrolls, so the column names and the paging stay put. `ListPager.tsx` pages lists that are already in the browser, `Pager.tsx` those the server pages. `Ticks.tsx` gives Bids, Orders, Products and Past prices their tick boxes, with Shift for a range, and the bar that acts on the ticked rows; Inbox and Tenders have their own. The ones from `Ticks.tsx` are hidden up to 767 px. Up to 900 px wide the page itself scrolls.
 
-**Assistant on a phone.** The chat fills the screen under its own bar, with past chats and tenders in side drawers. Its height follows the visible part of the screen, so the keyboard never covers the question box.
+**Assistant on a phone.** The chat fills the screen under its own bar, with past chats and tenders in side drawers. Its height follows the visible part of the screen, so that the keyboard does not cover the question box.
 
 Moves between pages use React's `ViewTransition` (`src/components/PageMotion.tsx`, `src/styles/motion.css`): into a record from the right, back from the left, and a plain fade between sidebar pages. Links say which with `transitionTypes`. Products load when the pointer reaches them, so their picture can travel to the page; tenders do not, because loading one marks it as opened.
 
 ## Backups and alerts
 
-`src/agent/backup.ts` writes every table, at one moment in time, as compressed lines of JSON with a count at the end; a file without that count is refused. A restore goes into an empty database in one transaction. `src/agent/mail.ts` writes the emails and `src/web/gmail.ts` sends them from Vercel. The calendar feed (`server/data.ts`) is public but its address holds a random key, which Settings can replace.
+`src/agent/backup.ts` writes every table except failed sign-ins and the devices that get alerts, at one moment in time, as compressed lines of JSON with a count at the end; a file without that count is refused. A restore goes into an empty database in one transaction. `src/agent/mail.ts` writes the emails and `src/web/gmail.ts` sends them from Vercel. The calendar feed (`server/data.ts`) is public but its address holds a random key, which Settings can replace.
 
 ## Sign-in
 
-A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at everything and ask 20 questions a day, but change nothing.
+A login ID and password, checked on the backend, with a signed cookie that lasts 30 days. Eight failed tries from one address, or 60 in total, lock the form for 15 minutes. The optional demo login can look at almost everything (not people, roles, history, backups or alert addresses) and ask 20 questions a day, but change nothing.
 
 Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time password they must replace, and a role. Four roles are ready-made and fixed in code; others are made in Settings and kept in the table `roles`.
 
-`src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see, so nothing hidden reaches the browser. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A changed role applies to the next request; a changed password, or a login switched off, ends the session.
+`src/lib/access.ts` is the one list of permissions. The gate in `server/index.ts` looks up what each address needs before the route runs, and refuses any change that is not listed there; a test checks that every route that changes something has a rule. Pages that mix areas, such as a tender or the inbox, leave out the parts a role cannot see. Notifications, phone alerts and the state of a run are the exception: everyone who signs in gets them, whatever their role. The Assistant can read out bids, products and the company record, so a role that may use it sees those too. Nobody can give, edit or take over access they do not have themselves. A change to what a role allows applies to the next request. Giving someone another role or a new password, or switching the login off, ends their session.
 
 **Two steps.** `src/agent/two-step.ts` is TOTP (RFC 6238). With it on, the right password only sets a sealed cookie good for 5 minutes, and `/login/code` asks for the code. A code works once, and wrong ones are counted like wrong passwords. The app's secret is encrypted with a key made from `SESSION_SECRET`; recovery codes are kept as hashes, so they still work if that secret changes. An admin can turn it off for someone who lost a phone; for the main login, start the server once with `TWO_STEP_RESET=main`. Approving a price needs it unless that rule is switched off in Settings, Sign-in.
 
-**History.** `server/index.ts` writes a line to `audit` for every change that went through. A route can describe itself with `c.set("audit", …)`, with old and new values; otherwise `src/agent/audit.ts` has words for its address. Addresses that hold a secret are written only as changed. The newest 20,000 lines are kept.
+**History.** `server/index.ts` writes a line to `audit` for the changes people make, except personal ones such as reminders, snoozes and chats, and edits to notes and checklists. A route can describe itself with `c.set("audit", …)`, with old and new values; otherwise `src/agent/audit.ts` has words for its address. Addresses that hold a secret are written only as changed. The newest 20,000 lines are kept.
 
 ## After the documents are read
 
-**Changes by the buyer** (`src/agent/watch.ts`). The 10-minute check asks CPPP and the state portals about up to six tenders at a time: every 3 hours when one closes within 3 days, every 6 when someone chose Bid or Hold, daily otherwise, and never during a run. The answer is compared with the last one. A difference makes a new version, pins the new closing date over the one in the old PDF, and raises an alert. An answer about another tender is thrown away. Tenders only a person can check bring a reminder after 3 days, or 1 day when closing is near.
+**Changes by the buyer** (`src/agent/watch.ts`). The 10-minute check asks CPPP and the state portals about up to six tenders at a time: every 3 hours when one closes within 3 days, every 6 when someone chose Bid or Hold, daily for the undecided ones in Shortlist, Review and Expiring, and never during a run. The answer is compared with the last one. A difference makes a new version, pins the new closing date over the one in the old PDF, and raises an alert. An answer about another tender is thrown away. Tenders marked Bid or Hold that only a person can check bring a reminder after 3 days, or 1 day when closing is near.
 
 **Bids** (`src/lib/bids.ts`, `src/agent/bids/store.ts`). Each bid has a page, `/bids/:tenderId`. `bidState()` works out where it stands from what is stored: waiting for a person, ongoing, won, lost or closed. A submitted bid can carry the buyer's stage and our position by price (L1 is the lowest). A lost one takes a reason from a fixed list, a note, and the winner's price, which is kept under Past prices as well. A cancelled tender is not counted in the win rate, and a bid that was never sent before the closing time shows as missed.
 
@@ -203,14 +204,14 @@ Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time p
 
 ## When something breaks
 
-`src/agent/problems.ts` keeps faults in the table `problems`: errors a route did not expect, the 10-minute check failing, and pages that broke in someone's browser (`src/lib/report.ts`). The same fault is one row with a count, whatever tender it happened on. A new one, or one that returns after being marked fixed, raises an alert. Passwords, keys, email addresses and query strings are removed before anything is stored.
+`src/agent/problems.ts` keeps faults in the table `problems`: errors a route did not expect, the 10-minute check failing, and pages that broke in someone's browser (`src/lib/report.ts`). The same fault is one row with a count, whatever tender it happened on. A new one, or one that returns after being marked fixed, raises an alert. Email addresses, query strings and the usual shapes of keys and passwords are removed before anything is stored.
 
 If the day's run has not started three hours after its time, that is an alert too. `/health` answers while the server is up and is what Render asks; `/health/deep` also checks the database and the schedule, says only working or not, and is asked hourly from 07:15 to 21:15 IST by `.github/workflows/monitor.yml`. When that fails, GitHub emails the owner.
 
 ## Working a bid
 
 - **Costs** (`src/lib/cost.ts`): plain sums, the same on the page and the server. A line without a cost keeps the result blank rather than counting as free.
-- **Past prices** (`src/lib/prices.ts`, table `awards`): typed or pasted by people. A bid marked won adds its own price, and undoing that removes it. Portals show prices with GST, so our range is compared with GST added.
+- **Past prices** (`src/lib/prices.ts`, table `awards`): typed or pasted by people. A bid marked won adds its own price, a lost one the winner's when it is known, and undoing the result removes it. Portals show prices with GST, so our range is compared with GST added.
 - **Papers** (`src/agent/paperwork.ts`): `pdf-lib` draws them from the company record and the verified fields. Our own notes, such as the states we serve, never go in, and neither does the price.
 
 ## Hard rules the agent follows
@@ -219,6 +220,6 @@ Straight from `RUNBOOK.md`:
 
 - A CAPTCHA, bot challenge, login page or maintenance page stops the portal and alerts a person. Never solve it, bypass it or retry around it.
 - At most one request every 3 seconds per portal, inside a per-run budget.
-- No claim without a quote, no quote without a page, no page without a file hash. Unverified means unknown, which means review, never reject.
+- No claim without a quote, no quote without a page, no page without a file hash. Unverified means unknown, which means review, not reject. The one exception: turnover and experience pass when a confirmed MSE or startup relaxation covers them.
 - GeM dates carry a wrong "Z"; they're IST.
 - The agent never writes the decision fields. Only a person sets Bid / No bid / Hold.

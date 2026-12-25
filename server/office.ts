@@ -1,4 +1,5 @@
 /** Working a bid: who has it, what it costs, what others paid, its papers. And the logins of the people who do it. */
+import { isOurs, plain } from "../src/lib/prices";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono, type Context } from "hono";
@@ -67,17 +68,16 @@ office.put("/api/tenders/:id/costs", async (c) => {
   return c.json({ ok: true });
 });
 
-const AWARD = "id, item, product_id, quantity, amount, winner, buyer, ref_no, awarded_on, by, created_at";
+const AWARD = "id, item, product_id, quantity, amount, winner, buyer, ref_no, awarded_on, by, created_at, EXISTS (SELECT 1 FROM bids b WHERE 'bid-' || b.id = awards.id AND b.outcome = 'won') AS own";
 const NewAward = z.object({
   item: z.string({ error: "Write what was bought" }).trim().min(1, "Write what was bought").max(300), quantity: z.number({ error: "Write the quantity" }).finite().positive("Write the quantity").max(1e7),
   amount: z.number({ error: "Write the winning amount" }).finite().positive("Write the winning amount").max(1e10), winner: z.string().trim().max(200).nullish(), buyer: z.string().trim().max(300).nullish(),
   ref_no: z.string().trim().max(120).nullish(), awarded_on: z.iso.date("Write the date as 2026-12-31").nullish(), product_id: z.string().max(120).nullish(),
 });
-const plain = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-const shape = (a: Award, us: string[]): Award => ({ ...a, ours: a.id.startsWith("bid-") || (!!a.winner && us.includes(plain(a.winner))), product: a.product_id ? getKb().product(a.product_id)?.name ?? null : null });
+const shape = ({ own, ...a }: Award & { own: boolean }, us: string[]): Award => ({ ...a, ours: isOurs(own, a.winner, us), product: a.product_id ? getKb().product(a.product_id)?.name ?? null : null });
 export async function awards(where = "", ...args: unknown[]): Promise<Award[]> {
   const c = await loadCompany(env), us = [plain(c.name), plain(c.profile?.legal_name)].filter(Boolean);
-  return (await (await getDb(env)).prepare(`SELECT ${AWARD} FROM awards WHERE deleted_at IS NULL ${where} ORDER BY COALESCE(awarded_on, created_at) DESC LIMIT 2000`).bind(...args).all<Award>()).results.map((a) => shape(a, us));
+  return (await (await getDb(env)).prepare(`SELECT ${AWARD} FROM awards WHERE deleted_at IS NULL ${where} ORDER BY COALESCE(awarded_on, created_at) DESC LIMIT 2000`).bind(...args).all<Award & { own: boolean }>()).results.map((a) => shape(a, us));
 }
 office.get("/data/prices", async (c) => {
   await loadCompany(env);
