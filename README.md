@@ -144,7 +144,7 @@ flowchart LR
     chat["Assistant<br/>lead agent and tender readers"]
     pg[("Postgres<br/>tenders, bids, orders,<br/>runs, checkpoints, PDFs")]
   end
-  subgraph pc["Your computer"]
+  subgraph pc["Your computer, only to submit GeM bids"]
     helper["Bidding helper<br/>npm run bid"]
   end
   claude["Claude"]
@@ -153,6 +153,7 @@ flowchart LR
   gem["GeM"]
   devices["Phones and computers<br/>that turned alerts on"]
   person --> web
+  person -- "uploads GeM bid PDFs" --> web
   web -- "/api and /files passed through" --> api
   cron -- "wakes it" --> api
   api --> agent
@@ -173,6 +174,8 @@ flowchart LR
   helper -- "approved bids only" --> api
   helper -- "you sign in" --> gem
 ```
+
+Everything runs on Vercel and Render, so no computer of yours has to stay on. GeM is the exception: a person downloads its bid PDFs and uploads them, and the bidding helper runs on your computer only while it submits a bid you approved. You can also submit on GeM yourself and skip the helper.
 
 The browser only talks to the Vercel address. `/api/*` and `/files/*` are rewritten straight to Render, so large PDFs never pass through a Vercel function and the session cookie stays first-party. Pages are server-rendered from the backend's `/data/*` endpoints (`server/pages.ts`). Sign-in and permissions are enforced on the backend.
 
