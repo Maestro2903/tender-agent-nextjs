@@ -25,8 +25,8 @@ Reads `src/agent/memory/MAP.md` (where things are) and `RUNBOOK.md` (purpose and
 ### collect
 One portal per step, recall-first. Nothing is dropped because a model thinks it won't fit; only duplicates, expired tenders and unchanged known tenders drop.
 
-- **GeM** (`collect/gem.ts`): `GET /all-bids` for the CSRF token, then `POST /all-bids-data` per keyword, a few pages each. The keyword cursor is saved in the graph state, so a long search spans several slices.
-- **CPPP and Tamil Nadu** (`collect/gepnic-feed.ts`): GePNIC moved to a Vue app over a JSON service at `/nggepnic_home_service`. Two calls are open with no CAPTCHA:
+- **GeM** (`collect/gem.ts`): off by default, because it refuses Render and shows a CAPTCHA elsewhere, so its bids are uploaded as PDFs. Where it answers: `GET /all-bids` for the CSRF token, then `POST /all-bids-data` per keyword, a few pages each. The keyword cursor is saved in the graph state, so a long search spans several slices.
+- **CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry** (`collect/gepnic-feed.ts`): GePNIC moved to a Vue app over a JSON service at `/nggepnic_home_service`. Two calls are open with no CAPTCHA:
   - `POST /home/get-home-page-active-tenders` gives the 10 newest tenders;
   - `POST /home/tender-details {workItemId}` gives the full public record (organisation chain, dates, value, EMD, location, document list).
 
@@ -96,7 +96,7 @@ Claude writes the "why" for escalated tenders only, in sections (what's asked, w
 Runs once every tender is scored. With "Read documents automatically" on in Settings, it hands every open tender that was never read, or whose files changed, to the document reader (see below). It is off by default.
 
 ### publish / finalize
-Each tender is saved with its scorecard and a history entry. Finalize writes the run summary, per-portal status and alerts, sends notifications (in-app, plus a Slack webhook if one is set) and stores the per-model cost.
+Each tender is saved with its scorecard and a history entry. Finalize writes the run summary, per-portal status and alerts, sends notifications and stores the per-model cost.
 
 ## Assistant (the chat)
 
@@ -121,9 +121,11 @@ Once the pages are read, `extract/brief.ts` lists the products a few pages at a 
 
 `server/inbox.ts` works the inbox out on every request: bids to finish, undecided tenders closing within 7 days, licences and certificates that run out within 60, a failed last run. Only snoozes are stored, per person, and nothing stays snoozed past the last day before it closes. Notifications are a log of what happened; a finished run with nothing shortlisted is logged as read.
 
+`src/agent/notify.ts` is the one way out. Every notification is kept in the app. Alerts, deadlines and reminders also go to devices that turned them on, and to a Slack webhook if one is set. Email carries alerts and deadlines at once, and the morning summary the rest. In an open page new ones appear as toasts in one stack; several at once become one that says how many.
+
 ## Bids
 
-`src/agent/bids/` and `helper/`. A bid moves through price, approved, working, (needs a person), submitted. The price options come from code: the product's price range times quantity, and none at all if any line has no price. An approval is for one amount and one version of the tender.
+`src/agent/bids/` and `helper/`. A bid moves through price, approved, working, (needs a person), submitted, and then to its result ([after the documents are read](#after-the-documents-are-read)). The price options come from code: the product's price range times quantity, and none at all if any line has no price. An approval is for one amount and one version of the tender.
 
 The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match.
 
@@ -136,7 +138,7 @@ The helper (`npm run bid`) runs on a person's computer with its own Chrome profi
 
 ## What's stored where
 
-Everything is in one Postgres database: tenders, version history, people's decisions, runs and their logs, the company record, staff logins, costs, past prices, notifications, chats, settings, checkpoints, and the files themselves (table `files`: PDFs, their read text, company documents). The schema is in `src/agent/db.ts` and applies itself.
+Everything is in one Postgres database: tenders, version history, people's decisions, runs and their logs, the company record, staff logins, roles, bids, orders, deposits, costs, past prices, reminders, notifications, chats, the history of changes, faults, settings, checkpoints, and the files themselves (table `files`: PDFs, their read text, company documents). The schema is in `src/agent/db.ts` and applies itself.
 
 ## Prompts and the prompt cache
 
@@ -144,8 +146,8 @@ Everything is in one Postgres database: tenders, version history, people's decis
 
 ```
 system prompt  =  agent.md            shared: identity, working rules, tender vocabulary
-               +  company profile     only for explain and Ask
-               +  <task>.md           extract | explain | ask | score | browser
+               +  company profile     only for the jobs that need it: write-ups and the Assistant
+               +  <task>.md           extract | explain | assist | ask | score | browser
 user turn      =  tender chunks, catalogue matches, the question   (changes every call)
 ```
 
@@ -166,6 +168,10 @@ Each job's model is a setting. By default Claude Sonnet 5.5 extracts, writes and
 ## Screens
 
 One set of pages for every width. `src/styles/touch.css` holds what changes: up to 767 px a bar at the bottom and tables as cards, from 768 to 1100 px the sidebar as icons, and on any touch screen 44 px to tap and 16 px in fields. Opening a record from a list stores that list's address and order for the tab, which is what the back arrow and the `‹ ›` buttons use.
+
+**Lists.** Inbox, Tenders, Bids, Orders, Products, Past prices, Activity and Trash share one frame: `<Page fill>` makes the page as tall as the window, `.boardbar` holds the tabs and the search, and only `.scrollbody` inside the card scrolls, so the column names and the paging stay put. `ListPager.tsx` pages lists that are already in the browser, `Pager.tsx` those the server pages. `Ticks.tsx` gives the tick boxes, with Shift for a range, and the bar that acts on the ticked rows. Up to 900 px wide the page itself scrolls.
+
+**Assistant on a phone.** The chat fills the screen under its own bar, with past chats and tenders in side drawers. Its height follows the visible part of the screen, so the keyboard never covers the question box.
 
 Moves between pages use React's `ViewTransition` (`src/components/PageMotion.tsx`, `src/styles/motion.css`): into a record from the right, back from the left, and a plain fade between sidebar pages. Links say which with `transitionTypes`. Products load when the pointer reaches them, so their picture can travel to the page; tenders do not, because loading one marks it as opened.
 

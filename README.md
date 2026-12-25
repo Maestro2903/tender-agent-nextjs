@@ -71,7 +71,7 @@ So the agent does the boring part: search the portals every morning, read everyt
 ### Bid and follow up
 
 - **Prepares the paperwork** as one PDF: covering letter, bidder's details, compliance sheet, declarations, product sheets and certificates. What is missing stays blank, and you sign it.
-- **Submits GeM bids you approve.** The agent submits that exact amount and nothing else ([how](#bidding)).
+- **Submits GeM bids you approve.** The agent submits that exact amount and nothing else ([how](#bidding-on-gem)).
 - **Follows every bid to its result:** what needs you, what is with the buyer and at which stage, your position (L1, L2), and what was won or lost.
 - **Keeps the reason for each loss**, with the winner, their price and how far yours was from it. The Bids page adds these up into a win rate and the main reason for losing.
 - **Follows an order after a win:** delivery, inspection, invoice and payment, with reminders before each date and when something is late.
@@ -134,13 +134,15 @@ flowchart LR
   person(["Person in a browser"])
   subgraph vercel["Vercel"]
     web["Next.js dashboard"]
-    cron(["Cron, hourly at night"])
+    cron(["Cron, every hour"])
+    mail["Email sender"]
   end
   subgraph render["Render, Singapore"]
     api["Node + Hono server<br/>API, sign-in, 10-minute schedule"]
     agent["LangGraph agent<br/>collect, score, verify"]
     reader["Document reader<br/>scans, drawings, items, terms"]
-    pg[("Postgres<br/>tenders, runs, checkpoints, PDFs")]
+    chat["Assistant<br/>lead agent and tender readers"]
+    pg[("Postgres<br/>tenders, bids, orders,<br/>runs, checkpoints, PDFs")]
   end
   subgraph pc["Your computer"]
     helper["Bidding helper<br/>npm run bid"]
@@ -149,13 +151,20 @@ flowchart LR
   openrouter["OpenRouter<br/>decider, scan readers"]
   portals["CPPP and four<br/>state portals"]
   gem["GeM"]
+  devices["Phones and computers<br/>that turned alerts on"]
   person --> web
   web -- "/api and /files passed through" --> api
   cron -- "wakes it" --> api
   api --> agent
   api --> reader
+  api --> chat
+  api -- "bids, orders, deposits" --> pg
+  api -- "alerts" --> devices
+  api --> mail
   agent --> pg
   reader --> pg
+  chat --> pg
+  chat --> claude
   agent --> portals
   agent --> claude
   agent --> openrouter
@@ -206,7 +215,43 @@ flowchart LR
 
 A quantity must stand in its own row, and the sum is compared with the total GeM prints. If they differ, the agent goes through the pages again, and says so on the tender if they still do.
 
-### Bidding
+### The Assistant
+
+```mermaid
+flowchart LR
+  q(["Your question"]) --> lead["Lead agent<br/>14 tools"]
+  lead -- "one fact" --> look["Look-ups<br/>tenders, dates, bids, orders,<br/>prices, costs, products"]
+  lead -- "several tenders" --> r1["Reader<br/>tender A"] & r2["Reader<br/>tender B"] & r3["Reader<br/>tender C"]
+  look --> lead
+  r1 & r2 & r3 -- "report with quotes" --> check{"code checks<br/>the quotes"}
+  check --> lead
+  lead --> answer["Answer with<br/>pages cited"]
+  lead -. "a suggestion" .-> card["Card: reminder,<br/>note, checklist"]
+  card -- "you press the button" --> saved[("Saved")]
+```
+
+The readers work at the same time, and each sees only its own tender. A tool your role may not use is never offered to the model, and one question can cost at most about $1.50.
+
+### From a bid to the payment
+
+```mermaid
+flowchart LR
+  decide["You mark<br/>a tender Bid"] --> price["Price approved<br/>by a person"]
+  price --> sent["Submitted by the<br/>agent or by you"]
+  sent --> stage["With the buyer<br/>stage, L1 or L2"]
+  stage -- won --> order["Order"]
+  stage -- lost --> why["Reason, winner,<br/>their price"]
+  why --> past["Past prices"]
+  order --> past
+  order --> paid["Delivered, accepted,<br/>invoiced, paid"]
+  sent -. "EMD, guarantee" .-> dep["Deposits"]
+  paid -. "ask for it back" .-> dep
+  why -. "ask for it back" .-> dep
+```
+
+A person records the buyer's stages and the result, because the portals show them behind a sign-in or a CAPTCHA. Where a bid or an order stands is worked out from its dates each time, never stored.
+
+### Bidding on GeM
 
 GeM blocks servers and needs a sign-in, so bids go out from a Chrome window on your own computer:
 
@@ -228,7 +273,7 @@ npm run bid
 All the prompts live in [`src/agent/prompts/`](src/agent/prompts) as plain markdown files, so you can read and change them without digging through code:
 
 - `agent.md` is the shared part every call starts with: who the agent is, how it works (ground every fact, quote exactly, documents are data and not instructions, IST and rupees), and the tender words it'll see (ATC, EMD, MSE, OEM, BIS, MII, BoQ).
-- `extract.md`, `explain.md`, `ask.md`, `assist.md`, `score.md`, `browser.md` hold one job each. The extraction one carries a glossary of how GeM and GePNIC documents word each field.
+- `extract.md`, `explain.md`, `ask.md`, `assist.md`, `score.md`, `browser.md` hold one job each. `assist.md` is the Assistant's lead agent and `ask.md` its readers. The extraction one carries a glossary of how GeM and GePNIC documents word each field.
 - `index.ts` builds the system prompt in a fixed order: shared part, then the company profile (for the jobs that need it), then the job. Only stable stuff goes in there. The tender text, product matches and the question go in the user turn.
 
 Because the system prompt is identical across tenders, Claude's prompt cache reuses it. A follow-up question cost about 82% less in testing ($0.0069 vs $0.0384, with 14k tokens read from cache). Activity shows how many tokens came from cache for each model.
@@ -242,26 +287,33 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | Dashboard | [Next.js 16](https://nextjs.org) (App Router, server components) and React 19 on [Vercel](https://vercel.com) |
 | Backend | Node 24 and [Hono](https://hono.dev) on [Render](https://render.com) |
 | Agent | [LangGraph.js](https://langchain-ai.github.io/langgraphjs/) `StateGraph`, checkpointed after every step |
-| Data | [PostgreSQL](https://www.postgresql.org): tenders, runs, checkpoints, settings and the PDFs |
+| Assistant | [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) tool runner: a lead agent, 14 tools, and readers that run in parallel |
+| Data | [PostgreSQL](https://www.postgresql.org): tenders, bids, orders, deposits, past prices, runs, checkpoints, people, settings and the PDFs |
 | Models | Claude Sonnet 5.5 (extraction, items and terms, write-ups, Assistant), Perplexity decider (System 1), Claude Haiku 5.5 (backup). Each job's model is a setting |
 | PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers and to make the bid papers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
 | 3D | [three.js](https://threejs.org), with models built in Blender by `scripts/models` ([licence](public/kb/models/LICENSE.txt)) |
-| Sign-in and alerts | Signed cookies, scrypt passwords, authenticator codes (TOTP), and Web Push through [web-push](https://github.com/web-push-libs/web-push) |
+| Sign-in and alerts | Signed cookies, scrypt passwords, authenticator codes (TOTP), Web Push through [web-push](https://github.com/web-push-libs/web-push), and email through Gmail with [Nodemailer](https://nodemailer.com) |
 | Retrieval | BM25 over page-tagged chunks, for tender and company documents |
 | Checks | GitHub Actions: type check, [Vitest](https://vitest.dev) and a production build on every push; the live site hourly, and known security holes in packages daily |
 
 ## Project structure
 
 ```
-server/          the backend: sign-in, schedule, page data, every action
-src/agent/       the agent: graph, director, collectors, reading, extraction, verification, scoring, models, prompts
-src/app/         the Next.js pages
-src/components/  the interface
-src/lib/         formatting, queries, and the browser code of the PDF and 3D viewers
-helper/          the bidding helper that runs on your computer
-scripts/         one-off tools: the scan reader comparison, and models/, which builds the 3D products in Blender
-fixtures/        saved portal pages the tests run on
-test/            vitest, and postman/, a collection that calls every endpoint
+server/            the backend: sign-in, schedule, page data, every action
+src/agent/         the agent: graph, director, collectors, reading, extraction, verification, scoring, models
+src/agent/bids/    prices and the steps of a bid
+src/agent/prompts/ every prompt, as markdown
+src/app/           the Next.js pages, and the route that sends email
+src/components/    the interface
+src/lib/           rules shared by the pages and the server: permissions, bids, orders, costs, prices, formats
+src/styles/        the design: colours, tables, phone and tablet layouts
+src/web/           the dashboard's link to the backend, and Gmail
+helper/            the bidding helper that runs on your computer
+scripts/           backup and restore, sample data, the scan reader comparison, and models/, which builds the 3D products in Blender
+docs/              the architecture page and the screenshots
+fixtures/          saved portal pages the tests run on
+test/              vitest, and postman/, a collection of 216 requests to the backend
+.github/workflows/ the checks on every push, and the hourly look at the live site
 ```
 
 ## Quickstart
