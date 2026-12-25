@@ -8,8 +8,9 @@
 .k-reminder { --k: #d6409f; }
 
 .calbar { display: flex; flex: none; align-items: center; gap: 10px; margin-bottom: 12px; }
+.calbar { min-height: 40px; } .calbar .tabs.intool { margin-left: auto; } .main .calbar .tabs.intool > button { min-height: 40px; } .calbar .tabs i { background: var(--k); }
 .calbar h2 { min-width: 148px; font: 600 16px/24px var(--font); letter-spacing: -0.01em; }
-.calbar .pseg { margin-left: auto; }
+
 .main.fill > .content > .cal { display: grid; flex: 1 1 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 320px; min-height: 420px; overflow: hidden; }
 .cal :is(section, h3, h4, ul) { margin: 0; }
 .cal-month { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
@@ -61,7 +62,7 @@
 .cal-list li > .iconbtn { position: absolute; top: 4px; right: 8px; }
 @media (hover: hover) { .cal-day:not(.on):hover { background: var(--hover); } }
 
-@media (max-width: 1240px) { .main.fill > .content > .cal { grid-template-columns: minmax(0, 1fr) 272px; } .calbar { flex-wrap: wrap; } .calbar .pseg { order: 3; width: 100%; margin: 0; } }
+@media (max-width: 1240px) { .main.fill > .content > .cal { grid-template-columns: minmax(0, 1fr) 272px; } .calbar { flex-wrap: wrap; } }
 @media (max-width: 900px) {
   .main.fill > .content > .cal { display: block; min-height: 0; overflow: visible; }
   .cal-month { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -75,5 +76,6 @@
   .cal-list { overflow: visible; }
   .calbar h2 { flex: 1; min-width: 0; }
 }
-.calbar .pseg i { width: 6px; height: 6px; border-radius: 50%; background: var(--k); }
+
 .sheet .fform input:is([type="date"], [type="time"]) { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: 400 13px var(--font); }
+@media (max-width: 1240px) { .main .calbar .tabs.intool { order: 3; width: 100%; margin: 0; } }

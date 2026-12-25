@@ -16,6 +16,7 @@ import { People, Roles } from "../src/agent/people";
 import { covers, READY, tidy } from "../src/lib/access";
 import { TenderStore } from "../src/agent/store";
 import { nowIso } from "../src/agent/time";
+import { itemLine } from "../src/lib/format";
 import type { Tender } from "../src/agent/types";
 import { COOKIE, makeSession, MAX_AGE_S, secret } from "../src/lib/auth";
 import type { CostSheet } from "../src/lib/cost";
@@ -81,10 +82,10 @@ export async function awards(where = "", ...args: unknown[]): Promise<Award[]> {
 office.get("/data/prices", async (c) => {
   await loadCompany(env);
   const wanted = (await (await getDb(env)).prepare(`SELECT t.tender_id, t.title AS item, t.ref_no, t.buyer_org AS buyer, b.outcome, b.amount, t.data FROM bids b JOIN tenders t ON t.tender_id = b.tender_id
-    WHERE b.outcome IS NOT NULL AND t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM awards a WHERE a.deleted_at IS NULL AND (a.id = 'bid-' || b.id OR (a.ref_no <> '' AND a.ref_no = t.ref_no))) ORDER BY b.updated_at DESC LIMIT 50`).all<PriceWanted & { data: string }>()).results
+    WHERE b.outcome IS NOT NULL AND COALESCE(b.lost_reason, '') <> 'cancelled' AND t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM awards a WHERE a.deleted_at IS NULL AND (a.id = 'bid-' || b.id OR (a.ref_no <> '' AND a.ref_no = t.ref_no))) ORDER BY b.updated_at DESC LIMIT 50`).all<PriceWanted & { data: string }>()).results
     .map(({ data, ...w }) => {
       const t = JSON.parse(data) as Tender, won = w.outcome === "won";
-      return { ...w, item: (t.fields.itemsSummary || w.item).slice(0, 300), quantity: t.fields.totalQuantity ?? t.listing.quantity, amount: won ? w.amount : null, winner: won ? (getKb().client.profile?.legal_name ?? getKb().client.name) : null };
+      return { ...w, item: itemLine(t.fields.itemsSummary, w.item).slice(0, 300), quantity: t.fields.totalQuantity ?? t.listing.quantity, amount: won ? w.amount : null, winner: won ? (getKb().client.profile?.legal_name ?? getKb().client.name) : null };
     });
   return c.json({ viewer: !can(c, "prices.edit"), wanted: can(c, "bids.see") ? wanted : [], awards: await awards(), products: (can(c, "products.see") ? getKb().products : []).map((p) => ({ id: p.id, name: p.name, price: p.unit_price_inr })) });
 });
@@ -106,20 +107,21 @@ office.patch("/api/awards/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-/** A bid we won is a past price too: kept when it is marked won, taken away when that is undone. */
+/** The price a bid was decided at is a past price: ours when we won, the winner's when it is known. Taken away when the result is undone. */
 export async function keepOwnPrice(bidId: string, outcome: "won" | "lost" | null, by: string): Promise<boolean> {
   const db = await getDb(env), id = `bid-${bidId}`;
   await db.prepare("DELETE FROM awards WHERE id = ?1").bind(id).run();
-  if (outcome !== "won") return false;
-  const b = await db.prepare("SELECT b.amount, t.data FROM bids b JOIN tenders t ON t.tender_id = b.tender_id WHERE b.id = ?1").bind(bidId).first<{ amount: number | null; data: string }>();
-  if (!b?.amount) return false;
+  if (!outcome) return false;
+  const b = await db.prepare("SELECT b.amount, b.winner, b.winning_amount, t.data FROM bids b JOIN tenders t ON t.tender_id = b.tender_id WHERE b.id = ?1").bind(bidId).first<{ amount: number | null; winner: string; winning_amount: number | null; data: string }>();
+  const price = outcome === "won" ? b?.amount : b?.winning_amount;
+  if (!b || !price) return false;
   const t = JSON.parse(b.data) as Tender, quantity = t.fields.totalQuantity ?? t.listing.quantity;
   if (!quantity) return false; // asked for on the Past prices page instead
-  const company = await loadCompany(env), item = (t.fields.itemsSummary || t.listing.title).slice(0, 300);
+  const company = await loadCompany(env), item = itemLine(t.fields.itemsSummary, t.listing.title).slice(0, 300);
   // the price of one unit means something only when one kind of thing was bought
   const product = Math.max(t.fields.boq.length, t.brief?.items.length ?? 0) > 1 ? null : getKb().search(item, 1)[0]?.product.id ?? null;
   await db.prepare("INSERT INTO awards (id, item, product_id, quantity, amount, winner, buyer, ref_no, awarded_on, by, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")
-    .bind(id, item, product, quantity, Number(b.amount), company.profile?.legal_name ?? company.name, t.listing.buyerOrg || null, t.listing.refNo || null, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), by, nowIso()).run();
+    .bind(id, item, product, quantity, Number(price), outcome === "won" ? company.profile?.legal_name ?? company.name : b.winner || null, t.listing.buyerOrg || null, t.listing.refNo || null, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), by, nowIso()).run();
   return true;
 }
 
@@ -146,7 +148,7 @@ export async function officeView(t: Tender, perms: string[]): Promise<OfficeView
   for (const s of sheets.results) for (const l of (JSON.parse(s.json) as CostSheet).lines) if (l.productId && l.unitCost !== null) known[l.productId] ??= l.unitCost;
   // the items read from the documents, then the BoQ, then the tender as one line
   const items = t.brief?.total ? t.brief.items : [];
-  const wanted = items.length ? items.map((b) => ({ item: b.name, quantity: b.quantity ?? 0 })) : t.fields.boq.length ? t.fields.boq.map((b) => ({ item: b.item, quantity: b.quantity ?? 0 })) : [{ item: t.fields.itemsSummary || t.listing.title, quantity: t.fields.totalQuantity ?? t.listing.quantity ?? 0 }];
+  const wanted = items.length ? items.map((b) => ({ item: b.name, quantity: b.quantity ?? 0 })) : t.fields.boq.length ? t.fields.boq.map((b) => ({ item: b.item, quantity: b.quantity ?? 0 })) : [{ item: itemLine(t.fields.itemsSummary, t.listing.title), quantity: t.fields.totalQuantity ?? t.listing.quantity ?? 0 }];
   const lines = wanted.slice(0, 300).map((w) => {
     const p = kb.search(w.item, 1)[0]?.product;
     return { item: w.item, productId: p?.id ?? null, quantity: w.quantity, unitCost: p ? known[p.id] ?? null : null };

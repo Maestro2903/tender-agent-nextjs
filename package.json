@@ -14,6 +14,7 @@
     "bid": "node --env-file=.env helper/index.ts",
     "import": "node --env-file=.env --import tsx scripts/import-local.ts",
     "backup": "node --env-file=.env --import tsx scripts/backup.ts",
+    "samples": "node --env-file=.env --import tsx scripts/samples.mts",
     "restore": "node --import tsx scripts/restore.ts",
     "ocr:bench": "node --env-file=.env --import tsx scripts/ocr-bench.mts"
   },

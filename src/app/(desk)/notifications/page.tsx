@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { ClearRead, NoteMenu } from "@/components/ListActions";
 import { Page } from "@/components/Page";
 import { since } from "@/lib/format";
+import { alertHref } from "@/lib/orders";
 import type { NotificationsView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { query, type PageProps } from "@/web/page";
@@ -20,7 +21,7 @@ function dayName(day: string): string {
   return new Date(`${day}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
 }
 const target = (n: NotificationsView["notes"][number]) =>
-  n.tender_id ? `/tenders/${encodeURIComponent(n.tender_id)}` : /expire/i.test(n.title) ? "/company#licences" : /\brun\b/i.test(n.title) ? "/runs" : null;
+  n.tender_id ? alertHref(n.key ?? "", n.tender_id) : /expire/i.test(n.title) ? "/company#licences" : /\brun\b/i.test(n.title) ? "/runs" : null;
 
 export default async function Route(props: PageProps) {
   const { notes, viewer } = await load<NotificationsView>("/notifications");

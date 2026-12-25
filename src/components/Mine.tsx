@@ -1,5 +1,5 @@
 "use client";
-/** Settings, You: two-step sign-in, alerts on this device, language. */
+/** Settings, You: two-step sign-in, and alerts on this device. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAct } from "@/lib/act";
@@ -33,7 +33,7 @@ export function SignIn({ kind, twoStep: t, approves, rule, mayRule }: MeView) {
       {setup && (
         <Sheet title="Set up two-step sign-in" about="Scan this with your authenticator app, then type the code it shows." close={() => setSetup(null)}>
           <FieldForm label="Turn on" busy={busy} cancel={() => setSetup(null)} values={{ code: "" }} fields={[{ k: "code", label: "Code from the app", type: "text", required: true, placeholder: "123 456", check: (v) => (/^\d{6}$/.test(v.replace(/\s/g, "")) ? "" : "It has 6 digits") }]}
-            extra={<div className="qrbox"><div dangerouslySetInnerHTML={{ __html: setup.qr }} role="img" aria-label="Code to scan" /><p>Cannot scan it? Type this key into the app instead:<code data-raw>{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code></p></div>}
+            extra={<div className="qrbox"><div dangerouslySetInnerHTML={{ __html: setup.qr }} role="img" aria-label="Code to scan" /><p>Cannot scan it? Type this key into the app instead:<code>{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code></p></div>}
             save={async (_, v) => {
               const d = await act<{ codes: string[] }>("POST", "/api/me/two-step/confirm", { code: String(v.code) });
               if (d) { setSetup(null); setCodes(d.codes); }
@@ -43,7 +43,7 @@ export function SignIn({ kind, twoStep: t, approves, rule, mayRule }: MeView) {
       )}
       {codes && (
         <Sheet title="Keep these recovery codes" about="Each one signs you in once if you lose your phone. They are shown only now." close={() => setCodes(null)}>
-          <div className="fform"><div className="fform-body"><ol className="recodes" data-raw>{codes.map((c) => <li key={c}>{c}</li>)}</ol></div>
+          <div className="fform"><div className="fform-body"><ol className="recodes">{codes.map((c) => <li key={c}>{c}</li>)}</ol></div>
             <footer className="fform-foot"><button className="btn" type="button" data-copy={codes.join("\n")} data-copy-note="Paste them somewhere safe"><Icon name="copy" size={14} />Copy all</button><button className="btn primary" type="button" onClick={() => setCodes(null)}>I have kept them</button></footer></div>
         </Sheet>
       )}

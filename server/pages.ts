@@ -3,7 +3,7 @@ import { activity } from "./activity";
 import { Hono, type Context } from "hono";
 import { priceOptions } from "../src/agent/bids/pricing";
 import { nextRunAt } from "../src/agent/scheduler";
-import { Bids } from "../src/agent/bids/store";
+import { type Bid, Bids } from "../src/agent/bids/store";
 import { getDb } from "../src/agent/db";
 import { getKb, type Product } from "../src/agent/kb";
 import { companyUpdated, listCompanyDocs, loadCompany } from "../src/agent/kb/company";
@@ -14,7 +14,8 @@ import type { SpaceResult } from "../src/agent/space";
 import { TenderStore } from "../src/agent/store";
 import type { Tender } from "../src/agent/types";
 import { boardItems, laneCounts, portalsInUse } from "../src/lib/board";
-import { tidyTitle } from "../src/lib/format";
+import { bidState, GROUPS } from "../src/lib/bids";
+import { buyerLine, DOC_LABEL, tidyTitle, titleLine } from "../src/lib/format";
 import { defaultLane, LANES, pageSize, type LaneId } from "../src/lib/lanes";
 import type * as V from "../src/lib/views";
 import { can, env, publicUrl, type App } from "./context";
@@ -225,7 +226,7 @@ pages.get("/ask", async (c) => {
 pages.get("/notifications", async (c) => {
   const db = await getDb(env);
   const [notes] = await Promise.all([
-    db.prepare("SELECT id, kind, title, body, tender_id, created_at, read_at FROM notifications ORDER BY id DESC LIMIT 100").all<V.NotificationsView["notes"][number]>(),
+    db.prepare("SELECT id, key, kind, title, body, tender_id, created_at, read_at FROM notifications ORDER BY id DESC LIMIT 100").all<V.NotificationsView["notes"][number]>(),
   ]);
   return c.json({ viewer: !can(c, "tenders.edit"), notes: notes.results } satisfies V.NotificationsView);
 });
@@ -246,16 +247,39 @@ pages.get("/company", async (c) => {
 
 pages.get("/inbox", async (c) => c.json({ items: await inboxItems(c.get("user"), c.get("perms")), viewer: !can(c, "tenders.edit"), me: c.get("user") } satisfies V.InboxView));
 
-pages.get("/bids", async (c) => {
+/** Every bid, what needs someone first, then the newest result. Tenders marked Bid that nobody took are apart. */
+async function bidList(): Promise<Pick<V.BidsView, "bids" | "undecided" | "now">> {
   const db = await getDb(env);
   const [bids, undecided] = await Promise.all([
-    db.prepare("SELECT b.*, t.title, t.ref_no, t.portal, t.bid_end_at, t.version FROM bids b JOIN tenders t ON t.tender_id = b.tender_id WHERE b.status != 'withdrawn' ORDER BY b.status = 'submitted', t.bid_end_at LIMIT 200").all<V.BidsView["bids"][number]>(),
+    db.prepare("SELECT b.*, t.title, t.ref_no, t.portal, t.bid_end_at, t.version, t.buyer_org AS buyer FROM bids b JOIN tenders t ON t.tender_id = b.tender_id WHERE t.deleted_at IS NULL ORDER BY b.updated_at DESC LIMIT 500").all<V.BidsView["bids"][number]>(),
     db
-      .prepare("SELECT tender_id, title, ref_no, bid_end_at FROM tenders t WHERE human_decision = 'bid' AND deleted_at IS NULL AND bid_end_at > ?1 AND NOT EXISTS (SELECT 1 FROM bids b WHERE b.tender_id = t.tender_id AND b.status != 'withdrawn') ORDER BY bid_end_at")
+      .prepare("SELECT tender_id, title, ref_no, bid_end_at, buyer_org AS buyer FROM tenders t WHERE human_decision = 'bid' AND deleted_at IS NULL AND bid_end_at > ?1 AND NOT EXISTS (SELECT 1 FROM bids b WHERE b.tender_id = t.tender_id) ORDER BY bid_end_at")
       .bind(ahead(0))
       .all<V.BidsView["undecided"][number]>(),
   ]);
-  return c.json({ viewer: !can(c, "bids.edit"), bids: bids.results, undecided: undecided.results } satisfies V.BidsView);
+  const now = Date.now(), seen = new Set<string>();
+  // the latest bid of each tender: an earlier one that was withdrawn is part of its history
+  const live = bids.results.sort((a, b) => +(a.status === "withdrawn") - +(b.status === "withdrawn")).filter((b) => !seen.has(b.tender_id) && seen.add(b.tender_id));
+  const order = GROUPS.map((g) => g.id), at = (b: (typeof live)[number]) => order.indexOf(bidState(b, b.version, b.bid_end_at, now).group), soon = (b: (typeof live)[number]) => (at(b) === 0 ? b.bid_end_at ?? "9999" : "");
+  live.sort((a, b) => at(a) - at(b) || soon(a).localeCompare(soon(b)) || b.updated_at.localeCompare(a.updated_at));
+  return { bids: live, undecided: undecided.results, now };
+}
+pages.get("/bids", async (c) => c.json({ viewer: !can(c, "bids.edit"), ...(await bidList()) } satisfies V.BidsView));
+pages.get("/bids/:id", async (c) => {
+  const id = c.req.param("id"), db = await getDb(env), store = new Bids(env);
+  const row = await db.prepare("SELECT data, human_decision, version, bid_end_at, score FROM tenders WHERE tender_id = ?1 AND deleted_at IS NULL").bind(id).first<{ data: string; human_decision: string | null; version: number; bid_end_at: string | null; score: number | null }>();
+  const bid = row && ((await store.forTender(id)) ?? (await db.prepare("SELECT * FROM bids WHERE tender_id = ?1 ORDER BY updated_at DESC LIMIT 1").bind(id).first<Bid>()));
+  if (!row || (!bid && row.human_decision !== "bid")) return c.json({ error: "There is no bid here" }, 404);
+  await loadCompany(env);
+  const t = JSON.parse(row.data) as Tender, l = t.listing, list = await bidList();
+  return c.json({
+    viewer: !can(c, "bids.edit"), admin: can(c, "approve"), needsTwoStep: can(c, "approve") && (await stepMissing(c)), now: list.now, ids: [...list.undecided, ...list.bids].map((x) => x.tender_id),
+    bid, events: bid ? await store.events(bid.id) : [], pricing: row.human_decision === "bid" ? priceOptions(t, getKb()) : null, order: bid?.outcome === "won" && can(c, "orders.see"),
+    tender: {
+      id, title: titleLine(l.title) || l.refNo, ref: l.refNo, gem: /^GEM\//.test(l.refNo), version: row.version, ends: row.bid_end_at, buyer: buyerLine(l.buyerOrg), dept: [l.buyerDept, l.buyerOffice].filter((x) => x && x !== l.buyerOrg).join(", "),
+      place: t.fields.deliveryLocation || l.location, estimate: t.fields.estimatedValueInr, emd: t.fields.emdAmountInr, quantity: t.fields.totalQuantity ?? l.quantity, score: row.score, docs: t.documents.slice(0, 6).map((d) => ({ id: d.fileId, label: DOC_LABEL[d.kind] ?? "Document" })),
+    },
+  } satisfies V.BidView);
 });
 
 /** Open tenders each product was matched to, best score first. */

@@ -14,6 +14,7 @@ import { AgentStatus } from "./AgentStatus";
 import { CommandMenu } from "./CommandMenu";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { alertHref } from "@/lib/orders";
 import { isActive, navFor, type NavItem } from "./nav";
 
 function fold() {
@@ -41,14 +42,19 @@ function useShell(initial: Shell) {
     if (now.lastNote <= before.lastNote) return;
     const n = await fetch(`/api/notifications?after=${before.lastNote}`).catch(() => null);
     if (!n?.ok) return;
-    type Note = { kind: string; title: string; body: string; tender_id: string | null };
-    for (const x of ((await n.json()) as { items: Note[] }).items) {
-      // the page someone is on already shows its own news
-      if (x.tender_id && location.pathname === `/tenders/${encodeURIComponent(x.tender_id)}`) continue;
+    type Note = { key: string | null; kind: string; title: string; body: string; tender_id: string | null };
+    // the page someone is on already shows its own news
+    const fresh = ((await n.json()) as { items: Note[] }).items.filter((x) => !x.tender_id || location.pathname !== alertHref(x.key ?? "", x.tender_id));
+    // several at once are one message: a corner full of cards is read by nobody
+    if (fresh.length > 1) {
+      const first = fresh.slice(0, 2).map((x) => x.title.split(":")[0]).join(", "), more = fresh.length - 2;
+      return toast(`${fresh.length} new notifications`, { text: more > 0 ? `${first} and ${more} more` : first, tone: fresh.some((x) => x.kind === "alert" || x.kind === "deadline") ? "warn" : "info", action: { label: "See all", href: "/notifications" }, ms: 8000 });
+    }
+    for (const x of fresh) {
       toast(x.title, {
         text: x.body ? x.body.slice(0, 140) : undefined,
         tone: x.kind === "alert" || x.kind === "deadline" ? "warn" : "info",
-        action: x.tender_id ? { label: "Open", href: `/tenders/${encodeURIComponent(x.tender_id)}` } : { label: "View", href: "/notifications" },
+        action: x.tender_id ? { label: "Open", href: alertHref(x.key ?? "", x.tender_id) } : { label: "View", href: "/notifications" },
         ms: 8000,
       });
     }

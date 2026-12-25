@@ -61,12 +61,11 @@
 .papernone { padding: 6px 20px 18px; font-size: 13px; }
 
 .pricetable td :is(b, small) { display: block; }
-.pricetable td:first-child { max-width: 380px; }
-.pricetable td:first-child :is(b, small) { overflow: hidden; text-overflow: ellipsis; }
+.pricetable td:nth-child(1 of :not(.tick)) { max-width: 380px; }
+.pricetable td:nth-child(1 of :not(.tick)) :is(b, small) { overflow: hidden; text-overflow: ellipsis; }
 .pricetable b { font-weight: 500; }
 .pricetable small { color: var(--ink-3); font-size: 12px; line-height: 17px; }
 .ptable.pricetable tbody tr { cursor: auto; }
-.ptable.pricetable :is(th, td):is(:nth-child(2), :nth-child(3)) { display: table-cell; }
 .pbar select { width: auto; max-width: 240px; height: 32px; font-size: 13px; }
 .pricenote { margin-left: auto; color: var(--ink-3); font-size: 12.5px; }
 .pricenote b { color: var(--ink); font-weight: 600; }
@@ -98,8 +97,8 @@
   .simhead small { margin: 0; width: 100%; }
   .simgroup li { grid-template-columns: minmax(0, 1fr) auto; } .simgroup li > span:nth-child(2) { display: none; }
   .ptable.pricetable tbody tr { display: block; padding: 12px 16px; }
-  .ptable.pricetable tbody td, .ptable.pricetable tbody td:is(:nth-child(2), :nth-child(3)) { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: auto; max-width: none; height: auto; min-height: 30px; padding: 2px 0; border: 0; text-align: right; }
-  .ptable.pricetable tbody td:first-child { display: block; padding: 0 44px 6px 0; text-align: left; }
+  .ptable.pricetable tbody td, .ptable.pricetable tbody td:is(:nth-child(2 of :not(.tick)), :nth-child(3 of :not(.tick))) { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: auto; max-width: none; height: auto; min-height: 30px; padding: 2px 0; border: 0; text-align: right; }
+  .ptable.pricetable tbody td:nth-child(1 of :not(.tick)) { display: block; padding: 0 44px 6px 0; text-align: left; }
   .ptable.pricetable tbody td[data-label]::before { content: attr(data-label); flex: none; color: var(--ink-3); font-weight: 400; }
   .ptable.pricetable tbody td.rowmenu { position: absolute; top: 8px; right: 8px; }
   .ptable.pricetable tbody tr { position: relative; }
@@ -108,18 +107,8 @@
 @media (max-width: 640px) { .srow:not(.person):has(> .srow-r.end) { grid-template-columns: minmax(0, 1fr); } }
 
 /* past prices */
-.ptabs button { position: relative; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border: 0; background: none; color: var(--ink-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
-.ptabs button:first-child { margin-left: -10px; }
-.ptabs button[aria-selected="true"] { color: var(--ink); }
-.ptabs button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 10px -1px; height: 2px; border-radius: 2px; background: var(--ink); }
+
 .statstrip .value.named { display: block; overflow: hidden; font-size: 17px; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
-.wantlist { margin-bottom: 20px; overflow: clip; }
-.wantlist ul { margin: 14px 0 0; padding: 0; list-style: none; }
-.wantlist li { display: flex; align-items: center; gap: 14px; padding: 10px 20px; border-top: 1px solid var(--line); }
-.wantlist li > span:nth-child(2) { flex: 1; min-width: 0; }
-.wantlist li :is(b, small) { display: block; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.wantlist li b { font-weight: 500; } .wantlist li small { color: var(--ink-3); font-size: 12px; }
-.ptable.pricetable.all :is(th, td) { display: table-cell; }
 .rowlink { max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 500 13px/20px var(--font); text-align: left; cursor: pointer; }
 .rowlink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pricetable .clip { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,8 +136,6 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); fon
 .watched > .icon { flex: none; color: var(--ink-3); }
 .watched > span { flex: 1; min-width: 0; } .watched :is(b, small) { display: block; } .watched b { font: 500 13.5px/20px var(--font); } .watched small { color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
 .watched .actions { flex: none; }
-.ordercard { margin-bottom: 16px; }
-.ordercard > .card-body + .odep-head { border-top: 1px solid var(--line); }
 .osteps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 4px 0 20px; padding: 0; list-style: none; }
 .osteps li { position: relative; display: grid; gap: 8px; }
 .osteps li:not(:last-child)::after { content: ""; position: absolute; top: 10px; left: 28px; right: 6px; height: 1px; background: var(--line-2); }
@@ -157,16 +144,75 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); fon
 .osteps .done i { border-color: var(--ok); background: var(--ok); } .osteps .now i { border: 6px solid var(--accent); }
 .osteps :is(b, small) { display: block; } .osteps b { font: 500 13px/18px var(--font); } .osteps small { min-height: 18px; color: var(--ink-3); font-size: 12px; line-height: 18px; }
 .osteps li:not(.done, .now) b { color: var(--ink-3); }
-.ofacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0 0 18px; } .ofacts dt { color: var(--ink-3); font-size: 12.5px; } .ofacts dd { margin: 0; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; }
 .odeps { margin: 0; padding: 0; list-style: none; } .odeps li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 20px; border-top: 1px solid var(--line); }
 .odeps li > span:first-child { flex: 1; min-width: 0; } .odeps :is(b, small) { display: block; } .odeps b { font: 500 13.5px/20px var(--font); } .odeps small { color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
-.otools { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line); }
-.otools .ptabs { display: flex; } .osearch { display: flex; align-items: center; gap: 8px; color: var(--ink-3); } .main .osearch input:not(.x) { width: 220px; height: 30px; }
 @media (max-width: 767px) {
   .watched { flex-wrap: wrap; } .watched .actions { width: 100%; padding-left: 28px; }
   .osteps { grid-template-columns: minmax(0, 1fr); gap: 0; } .osteps li { grid-template-columns: 21px minmax(0, 1fr); gap: 12px; padding-bottom: 14px; } .osteps li:not(:last-child)::after { top: 25px; bottom: 4px; left: 10px; right: auto; width: 1px; height: auto; } .osteps small:empty { display: none; }
   .osteps li > span { display: flex; justify-content: space-between; gap: 12px; }
-  .otools { flex-wrap: wrap; gap: 0; padding-bottom: 10px; } .osearch { width: 100%; } .main .osearch input:not(.x) { flex: 1; width: auto; }
 }
-.otools + .table-wrap td:not(:first-child) { white-space: nowrap; }
-@media (max-width: 767px) { .otools + .table-wrap td:not(:first-child) { white-space: normal; } }
+
+/* an order's own page */
+.orderlink { scroll-margin-top: 72px; }
+.main .factstrip.ostrip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ostack { display: grid; gap: 16px; }
+.ostack .osteps { margin: 0; } .ostack .odeps { margin-top: 16px; }
+.oitems, .olinks { margin: 14px 0 0; padding: 0; list-style: none; }
+.oitems li { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 11px 20px; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 20px; }
+.oitems li > span:first-child { min-width: 0; } .oitems li > span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+.oitems b { display: block; font-weight: 500; } .oitems small { color: var(--ink-3); font-size: 12.5px; }
+.omore { width: 100%; min-height: 40px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; background: none; color: var(--ink-2); font: 500 13px var(--font); cursor: pointer; } .omore:hover { background: var(--hover); color: var(--ink); }
+.olines { margin: 14px 0 0; } .olines > div { display: flex; justify-content: space-between; gap: 24px; padding: 11px 20px; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 20px; }
+.olines dt { color: var(--ink-2); } .olines dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; } .olines small { display: block; color: var(--ink-3); font-size: 12.5px; }
+.olines .total :is(dt, dd) { color: var(--ink); font-weight: 600; }
+.opad { height: 18px; } .onone { margin: 14px 0 0; padding: 14px 20px 16px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+.oside { display: grid; gap: 12px; margin: 0; padding: 14px 20px 18px; } .oside dt { color: var(--ink-3); font-size: 12.5px; line-height: 18px; } .oside dd { margin: 0; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; } .oside small { display: block; color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+.olinks a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 16px 0 20px; border-top: 1px solid var(--line); font-size: 13.5px; } .olinks a:hover { background: var(--hover); } .olinks li:last-child a { border-radius: 0 0 12px 12px; }
+.olinks .icon { flex: none; color: var(--ink-3); } .olinks .icon:last-child { margin-left: auto; }
+.ohist :is(b, small) { display: block; } .ohist b { font: 500 13px/20px var(--font); } .ohist small { color: var(--ink-3); font-size: 12px; line-height: 18px; }
+.ohist summary { width: fit-content; color: var(--ink-2); font-size: 12px; line-height: 22px; cursor: pointer; } .ohist summary:hover { color: var(--ink); }
+.ohist dl { margin: 2px 0 4px; } .ohist dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 20px; } .ohist dt { flex: none; color: var(--ink-3); } .ohist dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 1200px) { .main .factstrip.ostrip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .main .factstrip.ostrip { grid-template-columns: 1fr 1fr; } .main .ostrip > div:first-child { grid-column: 1 / -1; } .main .ostrip > div:nth-child(even) { border-left: 0; } .main .ostrip > div:nth-child(odd):not(:first-child) { border-left: 1px solid var(--line); } .main .ostrip > div:nth-child(n + 2) { border-top: 1px solid var(--line); } }
+.watched > .pill { flex: none; }
+@media (max-width: 640px) { .odeps li { flex-wrap: wrap; gap: 6px 10px; padding-block: 12px; } .odeps li > span:first-child { flex: 1 0 100%; } .odeps li > .rowmenu, .odeps li > button { margin-left: auto; } }
+
+/* bids */
+.osteps.btrack { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.osteps .fail i { border-color: var(--bad); background: var(--bad); } .osteps li.fail b { color: var(--ink); }
+.osteps.btrack li > span { padding-right: 10px; }
+.bwhy { padding: 12px 20px 16px; } .bwhy b { font: 500 15px/22px var(--font); } .bwhy p { max-width: 68ch; margin-top: 4px; color: var(--ink-2); font-size: 13.5px; line-height: 21px; white-space: pre-line; }
+.bwhy + .olines { margin-top: 0; } .bnote { margin: 0; color: var(--ink-2); }
+.blinks { margin-top: 0; } .ostack .bid { margin-bottom: 0; }
+.main .statstrip .small-value { display: flex; align-items: center; min-height: 32px; font-size: 16px; line-height: 22px; letter-spacing: -0.01em; }
+@media (max-width: 767px) { .osteps.btrack { grid-template-columns: minmax(0, 1fr); } }
+
+/* the table of bids, orders and deposits: one line to a value, everything on the same middle line (Dub, Midday, Medusa) */
+.rowtable small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 400; line-height: 18px; }
+@media (min-width: 768px) {
+  .main .table-card table.rowtable :is(th, td) { padding-inline: 12px; } .main .table-card table.rowtable :is(th, td):first-child { padding-left: 20px; }
+  .table-card table.rowtable { width: 100%; min-width: 1040px; table-layout: fixed; }
+  .table-card table.rowtable tbody td { height: 64px; padding-block: 8px; vertical-align: middle; }
+  .rowtable :is(td, td > a.strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rowtable td > a.strong { display: block; width: fit-content; max-width: 100%; }
+  .rowtable td.rowmenu { overflow: visible; padding-inline: 0 14px !important; }
+  .rowtable .wrap2 { display: -webkit-box; overflow: hidden; color: var(--ink-2); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .rowtable .pill + small { margin-top: 3px; }
+}
+
+/* tables that fill the page: the head, tabs and paging stay, the rows scroll */
+
+.main .scrollcard > .pager { margin: 0; padding: 8px 12px 8px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+.scrollcard .table-wrap { margin: 0; border: 0; }
+@media (min-width: 768px) {
+  .main .scrollcard :is(.rowtable, .ptable) tbody td { border-bottom: 1px solid var(--line); }
+  .main .scrollcard:not(:has(> .pager)) tbody tr:last-child td { border-bottom: 0; }
+  .main .scrollcard .ptable tbody tr { border-top: 0; }
+  .main .scrollcard .ptable :is(th, td):first-child { padding-left: 20px; } .main .scrollcard .ptable tbody td { height: 64px; }
+  .main .scrollcard :is(.rowtable, .ptable) .tick { width: 44px; padding: 0 0 0 20px; overflow: visible; } .main .scrollcard .tick + :is(th, td) { padding-left: 12px; }
+}
+.tick input { display: block; width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.main .scrollcard tbody tr.on td { background: var(--accent-soft); }
+@media (max-width: 767px) { .main .scrollcard .tick { display: none; } }
+/* below 901px the page scrolls; a table wider than the card still moves sideways inside it */
+@media (min-width: 768px) and (max-width: 900px) { .main .scrollcard > .scrollbody:has(> table) { overflow-x: auto; } }

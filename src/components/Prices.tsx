@@ -10,9 +10,12 @@ import { toast } from "@/lib/toast";
 import type { Award, PricesView, PriceWanted } from "@/lib/views";
 import { FieldForm, type Values } from "./FieldForm";
 import { Icon } from "./Icon";
+import { ListPager, usePages } from "./ListPager";
 import { Menu } from "./Menu";
 import { PriceChart } from "./PriceChart";
 import { Sheet } from "./Sheet";
+import { saveCsv } from "@/lib/csv";
+import { BulkBar, useTicks } from "./Ticks";
 
 const full = (n: number) => `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(n)}`;
 const ROW: Field[] = [
@@ -25,19 +28,18 @@ const ROW: Field[] = [
   { k: "ref_no", label: "Bid number", type: "text" },
 ];
 const clean = (v: Record<string, unknown>) => Object.fromEntries([...ROW.map((f) => f.k), "product_id"].filter((k) => k in v).map((k) => [k, v[k]] as const).map(([k, x]) => [k, x === "" || x === undefined ? null : x]));
-const PAGE = 25;
 
-type Tab = "prices" | "products" | "winners";
+type Tab = "prices" | "products" | "winners" | "missing";
 const day = (d: string | null) => (d ? fmtIst(`${d}T12:00:00+05:30`, { time: false, year: true }) : "–");
 const near = (n: number) => `${Math.abs(n).toFixed(Math.abs(n) < 10 ? 1 : 0)}%`;
 
 export function Prices({ awards, products, viewer, wanted, add, of }: PricesView & { add: string | null; of: string | null }) {
   const { act, busy, remove } = useAct();
+  const missing = viewer ? [] : wanted;
   const ask = add ? wanted.find((w) => w.tender_id === add) : undefined;
   const [tab, setTab] = useState<Tab>("prices");
   const [q, setQ] = useState("");
   const [product, setProduct] = useState(of ?? "");
-  const [page, setPage] = useState(1);
   const [sheet, setSheet] = useState<"add" | "paste" | Award | PriceWanted | null>(ask && !viewer ? ask : null);
   const editing = sheet && typeof sheet === "object" && "id" in sheet ? sheet : null;
   const groups = useMemo(() => byProduct(awards, products), [awards, products]);
@@ -45,11 +47,11 @@ export function Prices({ awards, products, viewer, wanted, add, of }: PricesView
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const has = (...t: (string | null | undefined)[]) => words.every((w) => t.join(" ").toLowerCase().includes(w));
   const found = awards.filter((a) => (!product || a.product_id === product) && has(a.item, a.product, a.winner, a.buyer, a.ref_no));
-  const pages = Math.max(1, Math.ceil(found.length / PAGE)), at = Math.min(page, pages);
+  const { rows: inView, reset, pager } = usePages(found), ticks = useTicks(inView.map((a) => a.id)), picked = awards.filter((a) => ticks.picked.has(a.id));
   const chosen = groups.find((g) => g.product.id === product);
   const high = groups.filter((g) => g.gap > 0), top = winners.find((w) => !w.ours), us = winners.find((w) => w.ours);
   const latest = awards.map((a) => a.awarded_on).filter((x) => !!x).sort().at(-1) ?? null;
-  const show = (id: string) => { setProduct(id); setPage(1); setTab("prices"); };
+  const show = (id: string) => { setProduct(id); reset(); setTab("prices"); };
   const save = async (v: Values) => {
     const ok = editing ? await act("PATCH", `/api/awards/${editing.id}`, clean(v)) : await act("POST", "/api/awards", { rows: [clean(v)] });
     if (!ok) return false;
@@ -63,13 +65,7 @@ export function Prices({ awards, products, viewer, wanted, add, of }: PricesView
       <div className="head"><div><h1>Past prices</h1><p>What tenders like yours were won with, to price the next one.</p></div>
         {awards.length > 0 && <div className="actions"><a className="btn" href="/api/export/prices"><Icon name="download" size={14} />Export</a>{buttons}</div>}
       </div>
-      {!viewer && wanted.length > 0 && (
-        <section className="card wantlist">
-          <div className="card-head"><div><h2>Results without a price</h2><p>These bids are decided. The winning amount is on the bid&apos;s result page on the portal.</p></div></div>
-          <ul>{wanted.slice(0, 5).map((w) => <li key={w.tender_id}><span className={`pill ${w.outcome === "won" ? "ok" : ""}`}>{w.outcome === "won" ? "Won" : "Lost"}</span><span><b>{w.item}</b><small>{w.ref_no}</small></span><button className="btn sm" type="button" onClick={() => setSheet(w)}>Add price</button></li>)}</ul>
-        </section>
-      )}
-      {!awards.length ? (
+      {!awards.length && !missing.length ? (
         <div className="card empty dotted"><span className="glyph"><Icon name="banknote" size={20} /></span><h2>No prices yet</h2><p>GeM and the state portals show who won each bid, and for how much. Add them one by one, or paste rows from Excel. Bids you mark as won are added for you.</p><div className="actions">{buttons}</div></div>
       ) : (
         <>
@@ -79,22 +75,24 @@ export function Prices({ awards, products, viewer, wanted, add, of }: PricesView
             <div className="stat"><span className="label">Wins most against you</span><span className="value named" title={top?.name}>{top?.name ?? "–"}</span><span className="sub">{top ? `${top.count} of ${awards.length} tenders` : "Add who won to see this"}</span></div>
             <div className="stat"><span className="label">Won by you</span><span className="value">{us?.count ?? 0}<small>of {awards.length}</small></span><span className="sub">Latest result {day(latest)}</span></div>
           </section>
-          <div className="tabs ptabs" role="tablist" aria-label="Past prices">
-            {([["prices", "Prices", awards.length], ["products", "By product", groups.length], ["winners", "Winners", winners.length]] as const).map(([id, label, n]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setQ(""); }}>{label}<span className="count">{n}</span></button>)}
+          <div className="boardbar">
+            <div className="tabs" role="tablist" aria-label="Past prices">
+              {([["prices", "Prices", awards.length], ["products", "By product", groups.length], ["winners", "Winners", winners.length], ...(missing.length ? [["missing", "Without a price", missing.length] as const] : [])] as const).map(([id, label, n]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setQ(""); reset(); ticks.clear(); }}>{label}<span className="count">{n}</span></button>)}
+            </div>
+            {tab === "prices" && <div className="toolbar">
+              <label className="inputicon"><span className="visually-hidden">Search prices</span><Icon name="search" size={15} /><input type="search" value={q} placeholder="Search item, winner, buyer" onChange={(e) => { setQ(e.target.value); reset(); }} /></label>
+              <label className="visually-hidden" htmlFor="p-of">Product</label>
+              <select id="p-of" value={product} onChange={(e) => { setProduct(e.target.value); reset(); }}><option value="">All products</option>{groups.map((g) => <option key={g.product.id} value={g.product.id}>{g.product.name}</option>)}</select>
+            </div>}
           </div>
           {tab === "prices" && (
-            <section className="card plist">
-              <div className="pbar">
-                <label className="inputicon"><span className="visually-hidden">Search prices</span><Icon name="search" size={15} /><input type="search" value={q} placeholder="Search item, winner, buyer" onChange={(e) => { setQ(e.target.value); setPage(1); }} /></label>
-                <label className="visually-hidden" htmlFor="p-of">Product</label>
-                <select id="p-of" value={product} onChange={(e) => { setProduct(e.target.value); setPage(1); }}><option value="">All products</option>{groups.map((g) => <option key={g.product.id} value={g.product.id}>{g.product.name}</option>)}</select>
-              </div>
-              {chosen && <div className="pfocus"><p><b>{full(chosen.usual)}</b> is the usual winning price of one, GST included. {chosen.gap > 0 ? `Your lowest is ${full(chosen.ours[0])}, ${near(chosen.gap)} above it.` : `Your lowest is ${full(chosen.ours[0])}, so you can match it.`}</p><PriceChart rows={awards.filter((a) => a.product_id === product)} ours={chosen.ours} /></div>}
+            <section className="card scrollcard">
               {!found.length ? <div className="empty"><span className="glyph"><Icon name="search" size={20} /></span><h2>No prices match</h2><p><button className="link" type="button" onClick={() => { setQ(""); setProduct(""); }}>Clear the filters</button></p></div> : (
-                <div className="pscroll"><table className="ptable pricetable cards">
-                  <thead><tr><th>Item</th><th className="num">Quantity</th><th className="num">Winning amount</th><th className="num">Each</th><th>Won by</th><th>Decided</th>{!viewer && <th><span className="visually-hidden">Actions</span></th>}</tr></thead>
-                  <tbody>{found.slice((at - 1) * PAGE, at * PAGE).map((a) => (
-                    <tr key={a.id}>
+                <div className="scrollbody">{chosen && <div className="pfocus"><p><b>{full(chosen.usual)}</b> is the usual winning price of one, GST included. {chosen.gap > 0 ? `Your lowest is ${full(chosen.ours[0])}, ${near(chosen.gap)} above it.` : `Your lowest is ${full(chosen.ours[0])}, so you can match it.`}</p><PriceChart rows={awards.filter((a) => a.product_id === product)} ours={chosen.ours} /></div>}<table className="ptable pricetable cards">
+                  <thead><tr>{ticks.head}<th>Item</th><th className="num">Quantity</th><th className="num">Winning amount</th><th className="num">Each</th><th>Won by</th><th>Decided</th>{!viewer && <th><span className="visually-hidden">Actions</span></th>}</tr></thead>
+                  <tbody>{inView.map((a, i) => (
+                    <tr key={a.id} className={ticks.picked.has(a.id) ? "on" : undefined}>
+                      {ticks.cell(i, a.item)}
                       <td><b title={a.item}>{a.item}</b><small>{[a.product ?? "No product of yours matches", a.ref_no].filter(Boolean).join(", ")}</small></td>
                       <td className="num" data-label="Quantity">{new Intl.NumberFormat("en-IN").format(a.quantity)}</td>
                       <td className="num" data-label="Winning amount">{full(a.amount)}</td>
@@ -106,11 +104,15 @@ export function Prices({ awards, products, viewer, wanted, add, of }: PricesView
                   ))}</tbody>
                 </table></div>
               )}
-              {pages > 1 && <nav className="pager pager2" aria-label="Pages"><span className="small muted pager-info">Viewing <b className="mono">{(at - 1) * PAGE + 1}–{Math.min(found.length, at * PAGE)}</b> of <b className="mono">{found.length}</b> prices</span><div className="pager-nav"><span className="small muted pager-of">Page <b className="mono">{at}</b> of <b className="mono">{pages}</b></span><button className="pbtn" type="button" aria-label="Previous page" disabled={at === 1} onClick={() => setPage(at - 1)}><Icon name="chevronLeft" size={14} /></button><button className="pbtn" type="button" aria-label="Next page" disabled={at === pages} onClick={() => setPage(at + 1)}><Icon name="chevronRight" size={14} /></button></div></nav>}
+              <ListPager {...pager} noun="prices" />
             </section>
           )}
+          <BulkBar ticks={ticks} count={tab === "prices" ? picked.length : 0}>
+            <button type="button" onClick={() => saveCsv("past-prices", ["Item", "Product", "Bid number", "Buyer", "Quantity", "Winning amount (INR)", "Each (INR)", "Won by", "Decided"], picked.map((a) => [a.item, a.product, a.ref_no, a.buyer, a.quantity, a.amount, each(a), a.ours ? "You" : a.winner, a.awarded_on]))}><Icon name="download" size={14} />Export</button>
+            {!viewer && <button type="button" className="danger" disabled={busy} onClick={() => void remove("award", picked.map((a) => a.id), picked.length === 1 ? "Price" : `${picked.length} prices`, ticks.clear)}><Icon name="trash" size={14} />Delete</button>}
+          </BulkBar>
           {tab === "products" && (
-            <section className="card plist">{!groups.length ? <div className="empty"><h2>No price matches a product of yours</h2><p>Edit a price and choose your product on it.</p></div> : <div className="pscroll"><table className="ptable pricetable all cards">
+            <section className="card scrollcard">{!groups.length ? <div className="empty"><h2>No price matches a product of yours</h2><p>Edit a price and choose your product on it.</p></div> : <div className="scrollbody"><table className="ptable pricetable all cards">
               <thead><tr><th>Product</th><th className="num">Tenders</th><th className="num">Usual price</th><th className="num">Lowest to highest</th><th className="num">Yours, with GST</th><th>Against the usual</th></tr></thead>
               <tbody>{groups.map((g) => (
                 <tr key={g.product.id}>
@@ -123,12 +125,20 @@ export function Prices({ awards, products, viewer, wanted, add, of }: PricesView
               ))}</tbody>
             </table></div>}</section>
           )}
+          {tab === "missing" && (
+            <section className="card scrollcard"><div className="scrollbody"><table className="ptable pricetable all cards">
+              <thead><tr><th>Bid</th><th>Result</th><th>Buyer</th><th className="num" /></tr></thead>
+              <tbody>{missing.map((w) => (
+                <tr key={w.tender_id}><td><b title={w.item}>{w.item}</b><small>{w.ref_no}</small></td><td data-label="Result"><span className={`pill ${w.outcome === "won" ? "ok" : "bad"}`}>{w.outcome === "won" ? "Won" : "Lost"}</span></td><td data-label="Buyer"><span className="clip">{w.buyer ?? "–"}</span></td><td className="num"><button className="btn sm" type="button" onClick={() => setSheet(w)}>Add price</button></td></tr>
+              ))}</tbody>
+            </table></div></section>
+          )}
           {tab === "winners" && (
-            <section className="card plist">{!winners.length ? <div className="empty"><h2>No winners noted</h2><p>Add who won to a price to see who you are up against.</p></div> : <div className="pscroll"><table className="ptable pricetable all cards">
+            <section className="card scrollcard">{!winners.length ? <div className="empty"><h2>No winners noted</h2><p>Add who won to a price to see who you are up against.</p></div> : <div className="scrollbody"><table className="ptable pricetable all cards">
               <thead><tr><th>Company</th><th className="num">Tenders won</th><th className="num">In all</th><th>Price against the usual</th><th>Products</th><th>Last win</th></tr></thead>
               <tbody>{winners.map((w) => (
                 <tr key={w.name}>
-                  <td>{w.ours ? <b>{w.name} <span className="pill ok">You</span></b> : <button type="button" className="rowlink" onClick={() => { setProduct(""); setPage(1); setTab("prices"); setQ(w.name); }}>{w.name}</button>}</td>
+                  <td>{w.ours ? <b>{w.name} <span className="pill ok">You</span></b> : <button type="button" className="rowlink" onClick={() => { setProduct(""); reset(); setTab("prices"); setQ(w.name); }}>{w.name}</button>}</td>
                   <td className="num" data-label="Tenders won">{w.count}</td><td className="num" data-label="In all">{full(w.total)}</td>
                   <td data-label="Price against the usual">{w.against === null ? <span className="faint">–</span> : Math.abs(w.against) < 0.5 ? "The same" : `${near(w.against)} ${w.against < 0 ? "lower" : "higher"}`}</td>
                   <td data-label="Products"><span className="clip" title={w.products.join(", ")}>{w.products.join(", ") || "–"}</span></td><td data-label="Last win">{day(w.last)}</td>

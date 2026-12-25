@@ -2,6 +2,8 @@
 import { reader } from "../src/agent/reading";
 import { activity } from "./activity";
 import { Hono, type Context } from "hono";
+import { stream } from "hono/streaming";
+import { z } from "zod";
 import { assist } from "../src/agent/assistant";
 import { BidError, Bids } from "../src/agent/bids/store";
 import { getDb } from "../src/agent/db";
@@ -13,18 +15,19 @@ import type { ChatTurn } from "../src/agent/models/router";
 import { notify } from "../src/agent/notify";
 import { isPdf, readPdf, sha256Hex } from "../src/agent/read/pdf";
 import { director, tick } from "../src/agent/scheduler";
-import { DECISION_MODELS, loadSettings, MODEL_OPTIONS, saveSettings, type Settings } from "../src/agent/settings";
-import { ask } from "../src/agent/space";
+import { DECISION_MODELS, loadSettings, MODEL_OPTIONS, saveSettings, secret, type Settings } from "../src/agent/settings";
+import { ask, type SpaceResult } from "../src/agent/space";
 import { newTender, TenderStore } from "../src/agent/store";
 import { hmToMinutes, nowIso } from "../src/agent/time";
 import type { Listing } from "../src/agent/types";
 import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/lib/auth";
 import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
-import { COOKIE_FLAGS, env, formOf, publicUrl, Refused, type App } from "./context";
+import { COOKIE_FLAGS, env, formOf, publicUrl, read, Refused, type App } from "./context";
 import { askForCode, mustHaveTwoStep, twoStep } from "./me";
 import { differences, record } from "../src/agent/audit";
-import { people } from "./office";
+import { calendarItems, seenBy } from "./calendar";
+import { awards, people } from "./office";
 import { shell } from "./pages";
 
 export const actions = new Hono<App>();
@@ -198,7 +201,7 @@ actions.post("/api/tenders/:id/decide", async (c) => {
   const bids = new Bids(env);
   const open = decision !== "bid" ? await bids.forTender(id) : null;
   if (open && open.status !== "submitted") await bids.withdraw(open.id, c.get("user")).catch(() => undefined);
-  return c.redirect(`/tenders/${encodeURIComponent(id)}?saved=1${decision === "bid" ? "#bid" : ""}`, 303);
+  return c.redirect(`/tenders/${encodeURIComponent(id)}?saved=1`, 303);
 });
 
 actions.get("/api/tenders/:id/activity", async (c) => {
@@ -295,40 +298,71 @@ actions.post("/api/helper/bids/:id", async (c) => {
 /** Questions a day the read-only demo login can ask (each one is a Claude call). */
 const DEMO_ASKS_PER_DAY = 20;
 
-/** Agent space: answer a question about one to three tenders, with verified citations. */
+/** What the page needs to show an answer: the same for a new one and one from an old chat. */
+const reply = (id: string, res: SpaceResult, one: boolean) => ({
+  id, ...res, html: renderAnswer(res.answer, res.claims, !one), sources: answerSources(res.answer, res.claims).map((s) => ({ ...s, href: docViewUrl(s.tenderId, s.fileId, s.page) })),
+  meta: `${modelLabel(res.model)}${res.costUsd ? `, ${usd(res.costUsd)}` : ""}`,
+});
+
+/**
+ * Ask the assistant. The answer comes as lines of JSON while it is made: each look-up, the words as they are
+ * written, then the finished answer with its checked citations. A question can replace an earlier one.
+ */
 actions.post("/api/ask", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { thread?: string; tenderIds?: string[]; question?: string; history?: ChatTurn[] } | null;
+  const body = (await c.req.json().catch(() => null)) as { thread?: string; tenderIds?: string[]; question?: string; history?: ChatTurn[]; replaces?: string } | null;
   const ids = (Array.isArray(body?.tenderIds) ? body.tenderIds : []).filter((x) => typeof x === "string").slice(0, 3);
-  const question = String(body?.question ?? "").trim().slice(0, 2000);
+  const question = String(body?.question ?? "").trim().slice(0, 2000), by = c.get("user"), perms = c.get("perms"), demo = c.get("role") === "viewer" && !c.get("person");
   if (!question) return c.json({ error: "Ask a question" }, 400);
+  const db = await getDb(env);
   if (c.get("role") === "viewer") {
-    const db = await getDb(env);
     const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
-    const used = await db.prepare("SELECT COUNT(*) AS n FROM asks WHERE by = ?1 AND created_at > ?2").bind(c.get("user"), since).first<{ n: number }>();
+    const used = await db.prepare("SELECT COUNT(*) AS n FROM asks WHERE by = ?1 AND created_at > ?2").bind(by, since).first<{ n: number }>();
     if ((used?.n ?? 0) >= DEMO_ASKS_PER_DAY) {
       return c.json({ error: `The demo login can ask ${DEMO_ASKS_PER_DAY} questions a day, and today's are used up. Try again tomorrow.` }, 429);
     }
   }
-  try {
-    const settings = await loadSettings(env);
-    const history = (Array.isArray(body?.history) ? body.history : []).slice(-8);
-    const res = ids.length ? await ask(env, settings, ids, question, history) : await assist(env, settings, question, history);
-    const db = await getDb(env);
-    const id = crypto.randomUUID();
-    await db.prepare("INSERT INTO asks (id, tender_ids, question, answer, by, created_at, thread) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-      .bind(id, ids.slice().sort().join(","), question, JSON.stringify(res), c.get("user"), new Date().toISOString(), /^[\w-]{8,64}$/.test(body?.thread ?? "") ? body!.thread! : id)
-      .run();
-    const sources = answerSources(res.answer, res.claims).map((s) => ({ ...s, href: docViewUrl(s.tenderId, s.fileId, s.page) }));
-    return c.json({
-      id,
-      ...res,
-      html: renderAnswer(res.answer, res.claims, ids.length !== 1),
-      sources,
-      meta: `${modelLabel(res.model)} · ${ids.length ? `read ${res.chunksRead.length} part${res.chunksRead.length === 1 ? "" : "s"}` : `${res.chunksRead.length} lookup${res.chunksRead.length === 1 ? "" : "s"}`}${res.costUsd ? ` · ${usd(res.costUsd)}` : ""}`,
-    });
-  } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : String(e) }, 502);
-  }
+  const settings = await loadSettings(env), history = (Array.isArray(body?.history) ? body.history : []).filter((h) => (h?.role === "user" || h?.role === "assistant") && typeof h.content === "string").slice(-8);
+  const thread = /^[\w-]{8,64}$/.test(body?.thread ?? "") ? body!.thread! : null, replaces = String(body?.replaces ?? "").slice(0, 64);
+  c.header("content-type", "application/x-ndjson; charset=utf-8");
+  c.header("cache-control", "private, no-store, no-transform"); // passed on line by line, not held back to be compressed
+  c.header("x-accel-buffering", "no");
+  return stream(c, async (out) => {
+    const gone = new AbortController();
+    out.onAbort(() => gone.abort());
+    const send = (v: unknown) => void out.write(`${JSON.stringify(v)}\n`).catch(() => undefined);
+    const beat = setInterval(() => send({ t: "ping" }), 8000); // a quiet line gets cut off by the hosts in between
+    try {
+      const desk = { env, settings, perms, readers: demo ? 2 : 6, awards: () => awards(), calendar: async (from: string, to: string) => seenBy(perms, await calendarItems(from, to)) };
+      const res = ids.length && !secret(env, "ANTHROPIC_API_KEY") ? await ask(env, settings, ids, question, history) : await assist(desk, question, history, ids, send, gone.signal);
+      const id = crypto.randomUUID();
+      await db.batch([
+        // asked again or reworded: what came after it was about the old answer
+        ...(replaces && thread ? [db.prepare("DELETE FROM asks WHERE thread = ?1 AND by = ?2 AND created_at >= (SELECT created_at FROM asks WHERE id = ?3 AND thread = ?1 AND by = ?2)").bind(thread, by, replaces)] : []),
+        db.prepare("INSERT INTO asks (id, tender_ids, question, answer, by, created_at, thread) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(id, ids.slice().sort().join(","), question, JSON.stringify(res), by, new Date().toISOString(), thread ?? id),
+      ]);
+      send({ t: "done", ...reply(id, res, ids.length === 1) });
+    } catch (e) {
+      if (!gone.signal.aborted) {
+        console.error("ask failed", e);
+        send({ t: "error", error: e instanceof Error ? e.message.slice(0, 300) : "It did not work" });
+      }
+    } finally {
+      clearInterval(beat);
+    }
+  });
+});
+
+/** A card under an answer was pressed or put away. Claimed first, so two clicks cannot carry it out twice. */
+actions.post("/api/ask/:id/cards/:card", async (c) => {
+  const { state } = await read(c, z.object({ state: z.enum(["done", "dismissed"]).nullable() })), db = await getDb(env), id = c.req.param("id"), card = c.req.param("card");
+  const row = await db.prepare("SELECT answer FROM asks WHERE id = ?1 AND by = ?2").bind(id, c.get("user")).first<{ answer: string }>();
+  const a = row && (JSON.parse(row.answer) as SpaceResult), p = a?.proposals?.find((x) => x.id === card);
+  if (!row || !a || !p) return c.json({ error: "That suggestion is not there any more" }, 404);
+  if (state && p.state) return c.json({ error: p.state === "done" ? "This was already done" : "This was put away" }, 409);
+  if (state) p.state = state;
+  else delete p.state; // it did not work, so it can be tried again
+  const r = await db.prepare("UPDATE asks SET answer = ?3 WHERE id = ?1 AND by = ?2 AND answer = ?4").bind(id, c.get("user"), JSON.stringify(a), row.answer).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "This was already done" }, 409);
 });
 
 // ------------------------------------------------------------------ sidebar and search
@@ -365,7 +399,7 @@ actions.get("/api/notifications", async (c) => {
   const after = whole(c.req.query("after"));
   const [items, unread] = await Promise.all([
     db
-      .prepare("SELECT id, kind, title, body, tender_id, created_at FROM notifications WHERE id > ?1 ORDER BY id ASC LIMIT 5")
+      .prepare("SELECT id, key, kind, title, body, tender_id, created_at FROM notifications WHERE id > ?1 ORDER BY id ASC LIMIT 50")
       .bind(after)
       .all<{ id: number; kind: string; title: string; body: string; tender_id: string | null; created_at: string }>(),
     db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL").first<{ n: number }>(),

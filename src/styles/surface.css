@@ -57,11 +57,9 @@ h2 { letter-spacing: -0.01em; }
 .tabs .count.hot { background: var(--hot-soft); color: var(--hot); }
 .boardbar .toolbar { margin: 0; gap: 8px; }
 .boardbar .toolbar .inputicon { flex: 1; width: auto; max-width: 360px; }
-.boardbar .toolbar .inputicon input { padding-right: 12px; }
-.segmented, .density { padding: 2px; gap: 0; border-radius: 9px; background: var(--press); }
-.segmented a, .segmented button { height: 28px; padding: 0 10px; border-radius: 7px; transition: color var(--fast), background-color var(--fast); }
-.density a { height: 24px; border-radius: 7px; line-height: 24px; font-size: 12px; }
-.segmented [aria-current="page"], .density a[aria-current] { box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
+.boardbar .toolbar .inputicon input { padding-right: 12px; } .density { padding: 2px; gap: 0; border-radius: 9px; background: var(--press); }
+
+.density a { height: 24px; border-radius: 7px; line-height: 24px; font-size: 12px; } .density a[aria-current] { box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
 
 /* ------------------------------------------------------------------ badges */
 .pill, .chip { height: 22px; gap: 5px; padding: 0 8px; border-radius: 7px; font: 500 12px/1 var(--font); letter-spacing: 0; }
@@ -101,7 +99,7 @@ h2 { letter-spacing: -0.01em; }
 .cell-sub { margin-top: 4px; line-height: 16px; }
 .scrollcard > .pager, .pager { min-height: 48px; margin: 0; padding: 8px 12px 8px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .pbtn { min-width: 28px; height: 28px; border-radius: 7px; background: transparent; box-shadow: none; font: 500 12.5px var(--font); font-variant-numeric: tabular-nums; }
-.pbtn[aria-current="page"] { background: var(--press); color: var(--ink); box-shadow: none; }
+.pbtn[aria-current="page"] { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .gatebar i { border-radius: 2px; }
 
 .nowrap { white-space: nowrap; }
@@ -235,25 +233,57 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 @media (max-width: 900px) {
   .main.fill:has(.chatpage) { height: calc(100dvh - 2 * var(--gutter) - 2px); }
 }
+/* Narrow: one column under a small bar. The chats slide in from the left, the tenders from the right, and the
+   box stays at the bottom under the thumb, as in ChatGPT and Open WebUI. */
 @container ask (max-width: 1160px) {
-  .chatabout { display: none; }
+  .chatpage { position: relative; grid-template-columns: 248px minmax(0, 1fr); overflow: hidden; }
+  .chatbar { display: flex; flex: none; align-items: center; gap: 4px; min-height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 500; }
+  .chatbar > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chatbar > .iconbtn { display: none; flex: none; width: 40px; height: 40px; }
+  .chatpage.is-empty .chatbar { display: none; }
+  .chatlist-scrim { position: absolute; inset: 0; z-index: 19; background: rgb(0 0 0 / 0.3); animation: arrive-fade 160ms linear; }
+  .chatabout { position: absolute; inset: 0 0 0 auto; z-index: 20; width: min(320px, 86%); background: var(--surface); box-shadow: var(--shadow-pop); visibility: hidden; transform: translateX(100%); transition: transform var(--shift), visibility var(--shift); animation: none; }
+  .chatabout.open { visibility: visible; transform: none; }
 }
 @container ask (max-width: 860px) {
   .chatpage { grid-template-columns: minmax(0, 1fr); }
-  .chatbar { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 4px; min-height: 48px; padding: 0 8px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 500; text-align: center; }
-  .chatbar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chatpage.is-empty .chatbar { position: absolute; inset: 0 0 auto; }
-  .chatlist { position: absolute; inset: 0 auto 0 0; z-index: 20; width: min(288px, 84%); border-radius: 0; box-shadow: var(--shadow-pop); visibility: hidden; transform: translateX(-100%); transition: transform var(--shift), visibility var(--shift); }
+  .chatpage .chatbar, .chatpage.is-empty .chatbar { position: static; display: flex; padding-left: 8px; }
+  .chatpage.is-empty .chatbar { position: absolute; inset: 0 0 auto; z-index: 1; border-color: transparent; } .chatpage.is-empty .chatbar > span { visibility: hidden; }
+  .chatbar > .iconbtn { display: grid; }
+  .chatlist { position: absolute; inset: 0 auto 0 0; z-index: 20; width: min(300px, 86%); border-radius: 0; box-shadow: var(--shadow-pop); visibility: hidden; transform: translateX(-100%); transition: transform var(--shift), visibility var(--shift); }
   .chatlist.open { visibility: visible; transform: none; }
-  .chatlist-scrim { position: absolute; inset: 0; z-index: 19; background: rgb(0 0 0 / 0.3); }
-  .chatpage { position: relative; overflow: hidden; }
+  .chatlist-scroll { overflow-x: hidden; } .chatlist .chatrow > .iconbtn { top: 50%; translate: 0 -50%; }
+  .chatlist .newchat { height: 40px; } .chatlist-scroll a { line-height: 42px; font-size: 14px; }
 }
 @container ask (max-width: 560px) {
   .chatinner { padding: 16px 16px 24px; }
   .composer2 { padding: 0 12px 10px; }
-  .suggest { grid-template-columns: 1fr; }
-  .suggest-card:nth-child(n + 4) { display: none; }
-  .composer-box textarea { font-size: 16px; }
+  .composer-box { padding: 5px; border-radius: 24px; }
+  .composer-box textarea { min-height: 40px; max-height: 38dvh; padding: 8px 4px; font-size: 16px; line-height: 24px; }
+  .sendbtn { width: 38px; height: 38px; }
+  /* nothing chosen yet: add, write and send on one line; the box grows upwards */
+  .chatpage:not(.about-some) .composer-box { grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: end; gap: 4px; }
+  .chatpage:not(.about-some) .composer-row { display: contents; }
+  .chatpage:not(.about-some) .composer-box textarea { grid-area: 1 / 2; }
+  .chatpage:not(.about-some) .sendbtn { grid-area: 1 / 3; }
+  .chatpage:not(.about-some) .composer-row > :not(.sendbtn) { grid-area: 1 / 1; }
+  .chatpage:not(.about-some) .composer-row .ctxadd { justify-content: center; width: 38px; height: 38px; min-height: 0; padding: 0; gap: 0; border: 0; border-radius: 50%; background: var(--press); color: var(--ink-2); font-size: 0; }
+  .chatpage:not(.about-some) .ctxadd .icon { width: 17px; height: 17px; }
+  /* about a tender: its number and the add button share a line */
+  .about-some .composer-row .ctxadd { width: 34px; min-height: 0; height: 34px; justify-content: center; padding: 0; gap: 0; border-radius: 50%; font-size: 0; }
+  .ctxpill .ctxpill-x { display: grid; place-items: center; width: 32px; height: 32px; margin: -5px -8px -5px 0; }
+  .composer-note { margin-top: 6px; font-size: 11px; line-height: 15px; }
+  .answer { font-size: 15.5px; } .msg.user .bubble { max-width: 88%; padding: 9px 15px; font-size: 15.5px; }
+  .msg-actions .act { width: 40px; height: 36px; } .msg-actions { margin-left: -12px; }
+  .asknext button { min-height: 46px; font-size: 14.5px; }
+  .tobottom { width: 38px; height: 38px; }
+  /* a new chat: the greeting in the middle, ideas in one row above the box */
+  .chatpage.is-empty .chatmain { justify-content: flex-end; padding-bottom: 0; }
+  .chatpage.is-empty .chatscroll { display: grid; flex: 1 1 0; align-content: center; min-height: 0; }
+  .chatpage.is-empty .chatbar { position: static; }
+  .chatpage.is-empty .composer2 { display: flex; flex-direction: column; } .chatpage.is-empty .composer-box { width: 100%; }
+  .suggest { display: flex; order: -1; gap: 8px; width: calc(100% + 24px); max-width: none; margin: 0 -12px 10px; padding: 0 12px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .suggest-card { flex: 0 0 auto; max-width: 74%; padding: 10px 14px; scroll-snap-align: start; }
 }
 /* very wide screens: the column and its type grow a little, the way Open WebUI caps it at 58rem */
 @container ask (min-width: 1700px) {
@@ -415,3 +445,62 @@ button.ctxadd { background: none; cursor: pointer; font: 500 12.5px var(--font);
   .main select option:checked { font-weight: 500; }
   .main select option::checkmark { order: 1; margin-left: auto; padding-left: 16px; color: var(--accent); }
 }
+
+/* the assistant at work: look-ups, the answer as it is written, cards, what to ask next */
+.asteps { margin-bottom: 10px; color: var(--ink-3); font-size: 13px; }
+.asteps > button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 26px; padding: 0; border: 0; background: none; color: var(--ink-3); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
+.asteps > button:disabled { cursor: default; }
+.asteps > button:not(:disabled):hover { color: var(--ink); }
+.asteps > button > span:not(.elapsed, .spin) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asteps .chev { flex: none; transition: transform var(--fast); } .asteps > button[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.asteps .spin.on { display: block; flex: none; width: 13px; height: 13px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%; animation: aspin 0.8s linear infinite; }
+@keyframes aspin { to { transform: rotate(1turn); } }
+.asteps ol { margin: 6px 0 4px 6px; padding: 0 0 0 16px; border-left: 1px solid var(--line); list-style: none; }
+.asteps ol ol { margin: 0 0 4px 5px; }
+.asteps li { display: grid; grid-template-columns: 14px minmax(0, auto) auto; justify-content: start; align-items: baseline; gap: 8px; min-height: 26px; animation: arrive 160ms var(--ease); }
+.asteps li > span { overflow: hidden; color: var(--ink-2); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.asteps li small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.asteps li i { align-self: center; display: grid; place-items: center; color: var(--ink-3); }
+.asteps li.run i { width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.asteps li.fail :is(i, small) { color: var(--bad); }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.answer.drafting > :last-child::after { content: ""; display: inline-block; width: 7px; height: 15px; margin-left: 3px; border-radius: 2px; background: var(--ink-3); vertical-align: -2px; animation: pulse 1s ease-in-out infinite; }
+.answer-table { margin: 14px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.answer-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 20px; }
+.answer-table :is(th, td) { min-width: 110px; padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: normal; }
+.answer-table th { background: var(--surface-2); color: var(--ink-2); font-weight: 500; } .answer-table tr:last-child td { border-bottom: 0; } .answer-table td:first-child { font-weight: 500; }
+.acard { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); }
+.acard > .icon { align-self: start; margin-top: 2px; color: var(--accent); } .acard b { font: 500 13.5px/20px var(--font); }
+.acard p { max-height: 132px; overflow-y: auto; color: var(--ink-2); font-size: 13px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
+.acard > span { display: flex; gap: 6px; } .acard small { color: var(--ink-3); font-size: 12.5px; }
+.acard.done > .icon { color: var(--ok); } .acard.dismissed { opacity: 0.6; }
+.asknext { display: flex; flex-direction: column; align-items: flex-start; margin-top: 10px; border-top: 1px solid var(--line); }
+.asknext button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink-2); font: 400 13.5px/20px var(--font); text-align: left; cursor: pointer; }
+.asknext button:hover { color: var(--ink); } .asknext .icon { flex: none; color: var(--ink-3); transform: rotate(45deg); }
+.msg.user .msg-meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 28px; } .msg.user:focus-within .msg-meta { opacity: 1; }
+.msg.user.editing { width: 100%; } .msg.user.editing textarea { width: 100%; padding: 12px 14px; border-radius: 14px; font: 400 14.5px/22px var(--font); resize: vertical; }
+.msg.user.editing > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; } .msg.user.editing small { margin-right: auto; color: var(--ink-3); font-size: 12.5px; }
+.chatfind { display: flex; align-items: center; gap: 8px; margin: 0 4px 10px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-3); }
+.main .chatfind input:not(.x) { flex: 1; width: 0; min-width: 0; height: 30px; padding: 0; border: 0; outline: 0; box-shadow: none; background: none; font-size: 13px; } .chatfind:focus-within { border-color: var(--accent); }
+@container ask (max-width: 560px) { .acard { grid-template-columns: 16px minmax(0, 1fr); } .acard > :is(span, small) { grid-column: 2; margin-top: 6px; } .asteps li small { display: none; } }
+@media (hover: none) { .msg.user .msg-meta { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .asteps *, .answer.drafting > :last-child::after { animation: none !important; } }
+
+/* the send button is the page's main button, so it has the main colour; the box takes it while you type */
+.sendbtn { background: var(--accent); color: #fff; transition: background-color var(--fast), transform 0.1s; }
+.sendbtn:hover { background: color-mix(in srgb, var(--accent) 88%, #000); opacity: 1; }
+:root[data-theme="dark"] .sendbtn:not(:disabled) { background: #3d55ff; }
+.sendbtn:disabled { background: var(--accent-soft); color: var(--accent); }
+.composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* One kind of tab everywhere: a line under the open one and a grey count. `intool` is the same inside a card's toolbar, on its bottom edge. */
+.tabs > button[aria-pressed="true"] { color: var(--ink); } .tabs > button[aria-pressed="true"]::after { transform: none; }
+.tabs > button > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--lv, var(--k, var(--ink-3))); }
+.main .tabs.intool { flex: 0 1 auto; align-self: stretch; min-width: 0; margin: 0; padding: 0; border: 0; }
+.main .tabs.intool > :is(a, button) { flex: none; height: auto; min-height: 52px; }
+.main :is(.pbar, .pdfbar):has(> .tabs.intool) { min-height: 52px; padding-block: 0; padding-left: 20px; }
+@media (max-width: 767px) {
+  .main .tabs.intool { flex: 1 0 100%; overflow-x: auto; } .main .tabs.intool > :is(a, button) { min-height: 44px; } .main .tabs.intool > :first-child { margin-left: -8px; }
+  .main :is(.pbar, .pdfbar):has(> .tabs.intool) { flex-wrap: wrap; padding: 0 16px 10px; }
+}
+.main .pdfbar:has(> .tabs.intool) { padding-inline: 0; }

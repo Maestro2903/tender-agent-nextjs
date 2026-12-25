@@ -3,6 +3,7 @@
  * What the agent did in a run, as a table: one line a step, filters that say how many they hold, and the whole
  * step on a press. New steps come from run-log.ts while the run is going.
  */
+import { saveCsv } from "@/lib/csv";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RunEvent } from "@/agent/types";
@@ -10,6 +11,7 @@ import { PORTAL_NAME } from "@/lib/format";
 import { FORWARD } from "@/lib/motion";
 import type { RunView } from "@/lib/views";
 import { Icon } from "./Icon";
+import { ListPager } from "./ListPager";
 
 /** The agent's own names for its steps, in the words a person would use. */
 const STEP: Record<string, string> = {
@@ -72,25 +74,13 @@ export function RunLog({ runId, startedAt, running, events: first, tenders = {} 
     setOpen(null);
     document.getElementById("run-log")?.scrollIntoView({ block: "nearest" });
   };
-  const nums: (number | "gap")[] = [];
-  for (let p = 1; p <= pages; p++) {
-    if (p === 1 || p === pages || Math.abs(p - at) <= 1) nums.push(p);
-    else if (nums.at(-1) !== "gap") nums.push("gap");
-  }
-  const save = () => {
-    const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-    const guard = (v: string) => cell(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v); // a sheet must not run a message as a formula
-    const csv = [["Time (IST)", "Step", "Level", "Tender", "Message"], ...shown.map((e) => [clock(e.ts), step(e.stage), LEVEL[e.level], tender(e.tenderId)?.ref ?? e.tenderId ?? "", e.message])].map((r) => r.map(guard).join(",")).join("\r\n");
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv" })), download: `${runId}.csv` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+  const save = () => saveCsv(runId, ["Time (IST)", "Step", "Level", "Tender", "Message"], shown.map((e) => [clock(e.ts), step(e.stage), LEVEL[e.level], tender(e.tenderId)?.ref ?? e.tenderId ?? "", e.message]));
 
   return (
     <section className="card runlog" id="run-log" data-log data-after={events.at(-1)?.n ?? 0} data-run={runId} data-running={running ? "1" : ""}>
       <div className="pbar">
-        <div className="pseg" role="group" aria-label="Level">
-          {LEVELS.map((l) => <button key={l.id} type="button" aria-pressed={level === l.id} onClick={() => reset(setLevel)(l.id)}>{l.id && <i className={`lv-${l.id}`} />}{l.label}<span>{l.id ? staged.filter((e) => e.level === l.id).length : staged.length}</span></button>)}
+        <div className="tabs intool" role="group" aria-label="Level">
+          {LEVELS.map((l) => <button key={l.id} type="button" aria-pressed={level === l.id} onClick={() => reset(setLevel)(l.id)}>{l.id && <i className={`lv-${l.id}`} />}{l.label}<span className="count">{l.id ? staged.filter((e) => e.level === l.id).length : staged.length}</span></button>)}
         </div>
         <label className="inputicon"><span className="visually-hidden">Search the log</span><Icon name="search" size={15} /><input type="search" value={q} placeholder="Search the log" onChange={(e) => reset(setQ)(e.target.value)} /></label>
         <label className="visually-hidden" htmlFor="log-step">Step</label>
@@ -107,7 +97,7 @@ export function RunLog({ runId, startedAt, running, events: first, tenders = {} 
           {events.length > 0 && <div className="actions"><button className="btn" type="button" onClick={() => { setQ(""); setLevel(""); setStage(""); }}>Clear filters</button></div>}
         </div>
       ) : (
-        <div className="logwrap">
+        <div className="logwrap scrollbody">
           <table className="logtable">
             <colgroup><col className="c-time" /><col className="c-step" /><col className="c-level" /><col className="c-tender" /><col /><col className="c-open" /></colgroup>
             <thead><tr>
@@ -142,18 +132,7 @@ export function RunLog({ runId, startedAt, running, events: first, tenders = {} 
           </table>
         </div>
       )}
-      {shown.length > 0 && (
-        <nav className="pager pager2" aria-label="Pages of the log">
-          <span className="small muted pager-info">Viewing <b className="mono">{(at - 1) * size + 1}–{Math.min(shown.length, at * size)}</b> of <b className="mono">{shown.length}</b> steps</span>
-          <span className="pager-size"><label htmlFor="log-size" className="small muted">Rows per page</label><select id="log-size" value={size} onChange={(e) => reset(setSize)(Number(e.target.value))}>{SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select></span>
-          {pages > 1 && <div className="pager-nav">
-            <span className="small muted pager-of">Page <b className="mono">{at}</b> of <b className="mono">{pages}</b></span>
-            {([["First page", "chevronsLeft", 1, at > 1], ["Previous page", "chevronLeft", at - 1, at > 1]] as const).map(([label, icon, to, ok]) => <button key={label} className="pbtn" type="button" disabled={!ok} aria-label={label} title={label} onClick={() => turn(to)}><Icon name={icon} size={14} /></button>)}
-            {nums.map((n, i) => (n === "gap" ? <span key={`g${i}`} className="pgap" aria-hidden="true">…</span> : <button key={n} className="pbtn num" type="button" aria-current={n === at ? "page" : undefined} aria-label={`Page ${n}`} onClick={() => turn(n)}>{n}</button>))}
-            {([["Next page", "chevronRight", at + 1, at < pages], ["Last page", "chevronsRight", pages, at < pages]] as const).map(([label, icon, to, ok]) => <button key={label} className="pbtn" type="button" disabled={!ok} aria-label={label} title={label} onClick={() => turn(to)}><Icon name={icon} size={14} /></button>)}
-          </div>}
-        </nav>
-      )}
+      <ListPager at={at} pages={pages} size={size} total={shown.length} turn={turn} resize={reset(setSize)} sizes={SIZES} noun="steps" />
     </section>
   );
 }

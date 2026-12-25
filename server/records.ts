@@ -5,6 +5,7 @@
  */
 import { TRASH } from "../src/lib/access";
 import { awards, keepOwnPrice } from "./office";
+import { LOST, type Lost, type Stage, STAGES } from "../src/lib/bids";
 import { orderForBid } from "../src/agent/orders";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -235,12 +236,23 @@ export function suggestTasks(t: Awaited<ReturnType<typeof getTender>>): string[]
 
 // ------------------------------------------------------------------ bids
 
+const rank = z.number().int().min(1, "A position starts at 1").max(999).nullish();
+records.post("/api/bids/:id/progress", async (c) => {
+  const b = await body(c, z.object({ stage: z.enum(Object.keys(STAGES) as [Stage, ...Stage[]], "Choose where it stands"), rank, note: z.string().trim().max(1000).nullish() })), bids = new Bids(env);
+  await bids.setProgress(c.req.param("id"), b.stage, b.rank ?? null, b.note ?? "", c.get("user")).catch((e: Error) => no(e.message));
+  c.set("audit", { area: "Bids", what: `Bid is now at: ${STAGES[b.stage].toLowerCase()}`, tenderId: (await bids.get(c.req.param("id")))?.tender_id });
+  return c.json({ ok: true });
+});
 records.post("/api/bids/:id/outcome", async (c) => {
-  const { outcome } = await body(c, z.object({ outcome: z.enum(["won", "lost"]).nullable() }));
-  await new Bids(env).setOutcome(c.req.param("id"), outcome, c.get("user")).catch((e: Error) => no(e.message));
+  const { outcome, ...why } = await body(c, z.object({
+    outcome: z.enum(["won", "lost"]).nullable(), reason: z.enum(Object.keys(LOST) as [Lost, ...Lost[]], "Choose why it was lost").nullish(), note: z.string().trim().max(1000).nullish().transform((v) => v ?? ""),
+    rank, winner: z.string().trim().max(200).nullish().transform((v) => v ?? ""), winning_amount: z.number().finite().positive("An amount is more than zero").max(1e10).nullish(),
+  }));
+  if (outcome === "lost" && why.reason === "other" && !why.note) no("Say in a few words why it was lost");
+  await new Bids(env).setOutcome(c.req.param("id"), outcome, c.get("user"), why).catch((e: Error) => no(e.message));
   await orderForBid(env, c.req.param("id"), outcome, c.get("user"));
   const of = await new Bids(env).get(c.req.param("id"));
-  c.set("audit", { area: "Bids", what: outcome ? `Marked a bid as ${outcome}` : "Cleared a bid's result", tenderId: of?.tender_id });
+  c.set("audit", { area: "Bids", what: outcome ? `Marked a bid as ${outcome}${outcome === "lost" && why.reason ? `: ${LOST[why.reason].toLowerCase()}` : ""}` : "Cleared a bid's result", tenderId: of?.tender_id });
   return c.json({ ok: true, kept: await keepOwnPrice(c.req.param("id"), outcome, c.get("user")) });
 });
 
@@ -476,8 +488,8 @@ records.get("/api/export/tenders", async (c) => {
     items.map(({ tender: t, humanDecision, humanBy }) => [t.listing.refNo, t.listing.title, t.listing.buyerOffice || t.listing.buyerOrg, PORTAL_NAME[t.listing.portal] ?? t.listing.portal, t.fields.deliveryLocation || t.listing.location, fmtIst(t.fields.bidEndAt ?? t.listing.bidEndAt, { year: true }), t.fields.totalQuantity ?? t.listing.quantity, t.fields.estimatedValueInr, t.fields.emdAmountInr, t.fields.minTurnoverInr, t.scorecard?.score, t.scorecard ? DECISION_LABEL[t.scorecard.decision] : "", humanDecision ? HUMAN_LABEL[humanDecision] : "", humanBy, t.scorecard?.reasons[0], `${publicUrl}/tenders/${encodeURIComponent(t.tenderId)}`]));
 });
 records.get("/api/export/bids", async (c) => {
-  const r = await (await getDb(env)).prepare("SELECT t.ref_no, t.title, t.bid_end_at, b.mode, b.status, b.amount, b.approved_by, b.approved_at, b.outcome FROM bids b JOIN tenders t ON t.tender_id = b.tender_id ORDER BY b.created_at DESC").all<Record<string, string | number | null>>();
-  return csv(c, "bids", ["Bid number", "Title", "Closes (IST)", "Submitted by", "Status", "Amount (INR)", "Approved by", "Approved (IST)", "Result"], r.results.map((b) => [b.ref_no, b.title, fmtIst(b.bid_end_at as string, { year: true }), b.mode === "agent" ? "Agent" : "Us", b.status, b.amount, b.approved_by, fmtIst(b.approved_at as string, { year: true }), b.outcome]));
+  const r = await (await getDb(env)).prepare("SELECT t.ref_no, t.title, t.bid_end_at, b.mode, b.status, b.amount, b.approved_by, b.approved_at, b.outcome, b.lost_reason, b.result_note, b.rank, b.winner, b.winning_amount FROM bids b JOIN tenders t ON t.tender_id = b.tender_id ORDER BY b.created_at DESC").all<Record<string, string | number | null>>();
+  return csv(c, "bids", ["Bid number", "Title", "Closes (IST)", "Submitted by", "Status", "Amount (INR)", "Approved by", "Approved (IST)", "Result", "Why lost", "Note", "Our position", "Won by", "Winning amount (INR)"], r.results.map((b) => [b.ref_no, b.title, fmtIst(b.bid_end_at as string, { year: true }), b.mode === "agent" ? "Agent" : "Us", b.status, b.amount, b.approved_by, fmtIst(b.approved_at as string, { year: true }), b.outcome, b.lost_reason ? LOST[b.lost_reason as Lost] : "", b.result_note, b.rank ? `L${b.rank}` : "", b.winner, b.winning_amount]));
 });
 records.get("/api/export/prices", async (c) => csv(c, "past-prices", ["Item", "Quantity", "Winning amount (INR)", "Price of one (INR)", "Won by", "Decided on", "Buyer", "Bid number", "Our product", "Added by"],
   (await awards()).map((a) => [a.item, a.quantity, a.amount, Math.round((a.amount / a.quantity) * 100) / 100, a.winner, a.awarded_on, a.buyer, a.ref_no, a.product, a.by])));

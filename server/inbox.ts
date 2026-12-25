@@ -1,4 +1,5 @@
 /** What waits for a person right now. Nothing is stored: an item goes away when the work behind it is done. */
+import { bidHref } from "../src/lib/bids";
 import { getDb } from "../src/agent/db";
 import { getKb } from "../src/agent/kb";
 import { loadCompany } from "../src/agent/kb/company";
@@ -18,7 +19,7 @@ export async function inboxItems(user: string, perms: string[]): Promise<InboxIt
     db
       .prepare(
         `SELECT t.tender_id, t.title, t.ref_no, t.bid_end_at, t.score, t.buyer_org, t.assigned_to, b.status FROM tenders t LEFT JOIN bids b ON b.tender_id = t.tender_id AND b.status != 'withdrawn'
-         WHERE t.deleted_at IS NULL AND t.bid_end_at > ?1 AND (b.status IN ('price', 'needs_person') OR (b.id IS NULL AND t.human_decision = 'bid')) `,
+         WHERE t.deleted_at IS NULL AND t.bid_end_at > ?1 AND (b.status IN ('price', 'needs_person') OR (b.status = 'approved' AND b.mode = 'self') OR (t.human_decision = 'bid' AND NOT EXISTS (SELECT 1 FROM bids x WHERE x.tender_id = t.tender_id))) `,
       )
       .bind(from)
       .all<Row>(),
@@ -36,7 +37,7 @@ export async function inboxItems(user: string, perms: string[]): Promise<InboxIt
   const items: InboxItem[] = [];
   if (last && (JSON.parse(last.data) as { status: string }).status === "failed") items.push({ kind: "fix", id: `fix:${last.run_id}`, title: "The last run failed", note: "No tenders were collected or scored after it stopped", due: null, href: `/runs/${last.run_id}` });
   for (const b of bids.results) {
-    items.push({ kind: "bid", id: `bid:${b.tender_id}`, title: b.title, note: b.status === "needs_person" ? "The agent needs you to finish this bid" : b.status === "price" ? "Approve the price" : "Choose who bids", due: b.bid_end_at, href: `/tenders/${encodeURIComponent(b.tender_id)}#bid`, ref: b.ref_no, buyer: b.buyer_org, score: b.score, owner: b.assigned_to ?? undefined });
+    items.push({ kind: "bid", id: `bid:${b.tender_id}`, title: b.title, note: b.status === "needs_person" ? "The agent needs you to finish this bid" : b.status === "price" ? "Approve the price" : b.status === "approved" ? "Submit it on the portal" : "Choose who bids", due: b.bid_end_at, href: bidHref(b.tender_id), ref: b.ref_no, buyer: b.buyer_org, score: b.score, owner: b.assigned_to ?? undefined });
   }
   for (const t of decide.results) items.push({ kind: "decide", id: `decide:${t.tender_id}`, ref_id: t.tender_id, title: t.title, note: "Decide whether to bid", due: t.bid_end_at, href: `/tenders/${encodeURIComponent(t.tender_id)}`, ref: t.ref_no, buyer: t.buyer_org, score: t.score, owner: t.assigned_to ?? undefined });
   const company = getKb().client as unknown as Record<string, { standard?: string; name?: string; product?: string; valid_till?: string }[] | undefined>;

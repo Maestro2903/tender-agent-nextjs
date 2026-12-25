@@ -15,6 +15,8 @@ const EVERYTHING = [
   { title: "What to bid on this week", sub: "Best fits that close soon", q: "Which tenders closing this week fit us best, and what could stop us from bidding on each?" },
   { title: "What needs a person", sub: "Unknown checks on our best tenders", q: "For our three best-scored tenders, what still needs a person to check?" },
   { title: "Bids and prices", sub: "What is waiting for approval", q: "Which bids are waiting for us, and what are our price options for each?" },
+  { title: "Compare our best three", sub: "A reader goes through each one", q: "Compare our three best-scored open tenders side by side: quantity, EMD, delivery period, the hardest eligibility condition and closing date" },
+  { title: "Money to chase", sub: "Late payments and deposits to get back", q: "Which payments are late and which deposits should we ask to get back?" },
   { title: "Licences we are missing", sub: "BIS standards tenders ask for", q: "Which BIS standards do our best-scored tenders ask for that we do not hold a licence for?" },
 ];
 
@@ -31,7 +33,7 @@ export default async function Route(props: PageProps) {
     answer: a.answer,
     sources: answerSources(a.answer, a.claims).map((s) => ({ ...s, href: docViewUrl(s.tenderId, s.fileId, s.page) })),
     meta: `${modelLabel(a.model)}${a.costUsd ? `, ${usd(a.costUsd)}` : ""}`,
-    metaTitle: `Read ${a.chunksRead.length} part${a.chunksRead.length === 1 ? "" : "s"} of the documents`,
+steps: a.steps ?? [], proposals: a.proposals ?? [], next: a.next ?? [],
   }));
   const suggestions = multi
     ? [

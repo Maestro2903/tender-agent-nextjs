@@ -11,6 +11,9 @@ export interface Deposit {
 }
 export const KIND = { emd: "EMD", security: "Performance security" } as const;
 export const FORM = { online: "Paid online", dd: "Demand draft", fdr: "Fixed deposit", bg: "Bank guarantee" } as const;
+export const orderHref = (tenderId: string) => `/orders/${encodeURIComponent(tenderId)}`;
+/** Where an alert leads: one about an order or a deposit opens that order, any other its tender. */
+export const alertHref = (key: string, tenderId: string) => (/^(deliver|pay|expires|back):/.test(key) ? orderHref(tenderId) : `/tenders/${encodeURIComponent(tenderId)}`);
 export type Tone = "" | "ok" | "warn" | "bad" | "hot" | "info";
 
 export const STEPS = [
@@ -37,6 +40,15 @@ export function orderState(o: Order, today: string): { text: string; tone: Tone;
   const n = daysTo(o.pay_by, today);
   return { text: n < 0 ? `Payment ${inDays(n)}` : part ? "Part paid" : `Payment due ${inDays(n)}`, tone: n < 0 ? "bad" : "info", due: o.pay_by };
 }
+
+/** What needs someone first, then what is due soonest, and what is finished last. */
+const RANK: Record<Tone, number> = { bad: 0, hot: 0, warn: 1, info: 2, "": 3, ok: 4 };
+export const byUrgency = (today: string) => (a: Order, b: Order) => {
+  const x = orderState(a, today), y = orderState(b, today);
+  return RANK[x.tone] - RANK[y.tone] || (x.due ?? "9999").localeCompare(y.due ?? "9999") || (b.ordered_on ?? "").localeCompare(a.ordered_on ?? "");
+};
+export const byUrgencyOfDeposit = (today: string) => (a: Deposit & { over: boolean }, b: Deposit & { over: boolean }) =>
+  +!!a.returned_on - +!!b.returned_on || RANK[depositState(a, a.over, today).tone] - RANK[depositState(b, b.over, today).tone] || (a.expires_on ?? a.back_by ?? "9999").localeCompare(b.expires_on ?? b.back_by ?? "9999");
 
 /** `over`: the bid was lost or withdrawn, or the order is finished, so the buyer has no reason to keep it. */
 export function depositState(d: Deposit, over: boolean, today: string): { text: string; tone: Tone; ask: boolean } {

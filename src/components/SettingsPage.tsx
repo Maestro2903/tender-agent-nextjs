@@ -4,21 +4,18 @@
  * menu and each section has a way back to it.
  */
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { DECISION_MODELS, MODEL_OPTIONS } from "@/agent/settings-options";
 import { fileSize, fmtIst, int } from "@/lib/format";
 import type { HealthView, HistoryView, MeView, PeopleView, SettingsView, Shell } from "@/lib/views";
 import { alertsCheck } from "@/lib/alerts-check";
-import { langOf } from "@/lib/i18n";
 import { load } from "@/web/backend";
 import { gmailReady } from "@/web/gmail";
 import { Behaviour } from "./Behaviour";
 import { Health } from "./Health";
 import { Flash } from "./Flash";
 import { History } from "./History";
-import { Language } from "./Language";
 import { Phone, SignIn } from "./Mine";
 import { Icon, type IconName } from "./Icon";
 import { Page } from "./Page";
@@ -27,12 +24,11 @@ import { Roles } from "./Roles";
 import { ScoreBands } from "./ScoreBands";
 import { CalendarFeed, TestMail } from "./SettingsActions";
 
-type Id = "signin" | "phone" | "language" | "history" | "schedule" | "portals" | "scoring" | "models" | "people" | "roles" | "alerts" | "health" | "keys" | "data";
+type Id = "signin" | "phone" | "history" | "schedule" | "portals" | "scoring" | "models" | "people" | "roles" | "alerts" | "health" | "keys" | "data";
 const GROUPS: { label: string; items: { id: Id; label: string; icon: IconName; about: string }[] }[] = [
   { label: "You", items: [
     { id: "signin", label: "Sign-in", icon: "lock", about: "How you prove it is you." },
     { id: "phone", label: "Phone alerts", icon: "phone", about: "Be told on your phone or computer. Each person sets this up for themselves." },
-    { id: "language", label: "Language", icon: "languages", about: "For this browser only. Tenders stay in the language the buyer wrote them in." },
   ] },
   { label: "Agent", items: [
     { id: "schedule", label: "Schedule", icon: "clock", about: "When the agent runs and reminds you. All times are IST." },
@@ -56,7 +52,7 @@ const ALL = GROUPS.flatMap((g) => g.items);
 export const isSection = (s: string): s is Id => ALL.some((x) => x.id === s);
 export const sectionLabel = (s: string) => ALL.find((x) => x.id === s)?.label ?? "Settings";
 
-const isMine = (x: Id) => x === "signin" || x === "phone" || x === "language";
+const isMine = (x: Id) => x === "signin" || x === "phone";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const KEYS: Record<string, { name: string; use: string }> = {
@@ -96,8 +92,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
   const well = section === "health" ? await load<HealthView>("/health") : null;
   const past = section === "history" ? await load<HistoryView>(`/history?${sp}`) : null;
   const self = section === "signin" || section === "phone" ? await load<MeView>("/me") : null;
-  const lang = section === "language" ? langOf((await cookies()).get("td_lang")?.value) : null;
-  const all = team || well || past || self || lang ? null : await load<SettingsView>("/settings");
+  const all = team || well || past || self ? null : await load<SettingsView>("/settings");
   const mail = gmailReady();
   if (well && !mail && well.ways.includes("email")) {
     const left = alertsCheck(well.ways.filter((w) => w !== "email"));
@@ -197,7 +192,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
     </>,
     };
   };
-  const body: ReactNode = past ? <History {...past} /> : self ? (section === "signin" ? <SignIn {...self} /> : <Phone {...self} />) : lang ? <Language now={lang} /> : well ? <Health {...well} /> : staff ? (section === "roles" ? <Roles {...staff} /> : <People {...staff} />) : all && pagesOf(all)[section];
+  const body: ReactNode = past ? <History {...past} /> : self ? (section === "signin" ? <SignIn {...self} /> : <Phone {...self} />) : well ? <Health {...well} /> : staff ? (section === "roles" ? <Roles {...staff} /> : <People {...staff} />) : all && pagesOf(all)[section];
   const admin = perms.includes("settings.edit");
   const form = ["schedule", "portals", "scoring", "models", "alerts"].includes(section);
 

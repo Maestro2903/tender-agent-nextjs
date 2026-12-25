@@ -8684,6 +8684,44 @@
           ]
         },
         {
+          "name": "page /orders/none",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/none"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"page /orders/none: no order shown\", () => { pm.expect(pm.response.code).to.be.oneOf([200, 404]); pm.expect(pm.response.text()).to.not.include(\"Invoice and payment\"); });",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "page /settings/signin",
           "request": {
             "method": "GET",
@@ -8753,44 +8791,6 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"page /settings/phone → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
-                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "page /settings/language",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Cookie",
-                "value": "{{cookie}}"
-              },
-              {
-                "key": "Origin",
-                "value": "{{baseUrl}}"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/settings/language"
-          },
-          "protocolProfileBehavior": {
-            "followRedirects": false,
-            "disableBodyPruning": true,
-            "disableCookies": true
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"page /settings/language → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
                 ]
               }
@@ -9110,6 +9110,194 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"alerts to a strange address → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "assistant card: does not exist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/ask/none/cards/p1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"state\": \"done\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"assistant card: does not exist → 404\", () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "bid result: does not exist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bids/none/outcome",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"outcome\": \"lost\", \"reason\": \"price\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bid result: does not exist\", () => pm.expect(pm.response.code).to.be.oneOf([400, 404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "bid result: unknown reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bids/none/outcome",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"outcome\": \"lost\", \"reason\": \"bad luck\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bid result: unknown reason\", () => pm.expect(pm.response.code).to.be.oneOf([400, 404]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "bid progress: does not exist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bids/none/progress",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"stage\": \"technical\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bid progress: does not exist\", () => pm.expect(pm.response.code).to.be.oneOf([400, 404]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
                 ]

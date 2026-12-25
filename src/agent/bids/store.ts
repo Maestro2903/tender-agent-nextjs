@@ -2,6 +2,7 @@
  * Bids. A person marks a tender Bid, chooses who submits it, and approves one exact amount. The approval
  * holds for that amount and that version of the tender: if the tender changes, it has to be given again.
  */
+import { LOST, type Lost, type Stage, STAGES } from "../../lib/bids";
 import { getDb } from "../db";
 import type { Tender } from "../types";
 import { nowIso, toIstIso } from "../time";
@@ -17,11 +18,18 @@ export interface Bid {
   approved_by: string | null;
   approved_at: string | null;
   outcome: "won" | "lost" | null;
+  stage: Stage | null;
+  rank: number | null; // ours by price: 1 is L1, the lowest
+  lost_reason: Lost | null;
+  result_note: string;
+  winner: string;
+  winning_amount: number | null;
   note: string;
   created_by: string;
   created_at: string;
   updated_at: string;
 }
+export interface Result { reason?: Lost | null; note?: string; rank?: number | null; winner?: string; winning_amount?: number | null }
 export interface BidEvent {
   at: string;
   by: string;
@@ -110,10 +118,18 @@ export class Bids {
     await this.log(id, by, "Marked as submitted on the portal");
   }
 
-  async setOutcome(id: string, outcome: Bid["outcome"], by: string): Promise<void> {
-    const r = await (await this.db()).prepare("UPDATE bids SET outcome = ?2, updated_at = ?3 WHERE id = ?1 AND status = 'submitted'").bind(id, outcome, nowIso()).run();
+  /** What the portal says about a submitted bid that is not decided yet. */
+  async setProgress(id: string, stage: Stage, rank: number | null, note: string, by: string): Promise<void> {
+    const r = await (await this.db()).prepare("UPDATE bids SET stage = ?2, rank = ?3, result_note = ?4, updated_at = ?5 WHERE id = ?1 AND status = 'submitted' AND outcome IS NULL").bind(id, stage, rank, note, nowIso()).run();
+    if (!r.meta.changes) throw new BidError("Only a submitted bid without a result has a stage");
+    await this.log(id, by, `${STAGES[stage]}${rank ? `, we are L${rank}` : ""}${note ? `. ${note}` : ""}`);
+  }
+
+  async setOutcome(id: string, outcome: Bid["outcome"], by: string, why: Result = {}): Promise<void> {
+    const r = await (await this.db()).prepare("UPDATE bids SET outcome = ?2, updated_at = ?3, lost_reason = ?4, result_note = ?5, rank = COALESCE(?6, CASE WHEN ?2 = 'won' THEN 1 ELSE rank END), winner = ?7, winning_amount = ?8 WHERE id = ?1 AND status = 'submitted'")
+      .bind(id, outcome, nowIso(), outcome === "lost" ? why.reason ?? null : null, why.note ?? "", why.rank ?? null, outcome === "lost" ? why.winner ?? "" : "", outcome === "lost" ? why.winning_amount ?? null : null).run();
     if (!r.meta.changes) throw new BidError("Only a submitted bid can be won or lost");
-    await this.log(id, by, outcome ? `Marked as ${outcome}` : "Cleared the result");
+    await this.log(id, by, outcome ? `Marked as ${outcome}${outcome === "lost" && why.reason ? `: ${LOST[why.reason].toLowerCase()}` : ""}` : "Cleared the result");
   }
 
   // ------------------------------------------------------------------ the bidding helper on a person's computer
@@ -126,7 +142,7 @@ export class Bids {
         `UPDATE bids SET status = 'working', updated_at = ?1 WHERE id = (
            SELECT b.id FROM bids b JOIN tenders t ON t.tender_id = b.tender_id
            WHERE b.status = 'approved' AND b.mode = 'agent' AND t.ref_no LIKE 'GEM/%' AND t.human_decision = 'bid' AND t.deleted_at IS NULL
-           AND t.version = b.tender_version AND (t.bid_end_at IS NULL OR t.bid_end_at > ?2)
+           AND t.tender_id NOT LIKE 'gem-sample-%' AND t.version = b.tender_version AND (t.bid_end_at IS NULL OR t.bid_end_at > ?2)
            ORDER BY t.bid_end_at LIMIT 1 FOR UPDATE OF b SKIP LOCKED) RETURNING *`,
       )
       .bind(nowIso(), new Date().toISOString())

@@ -7,7 +7,8 @@ import { GateBar } from "@/components/GateBar";
 import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { Costs } from "@/components/Costs";
-import { OrderCard } from "@/components/Orders";
+import { BidLink } from "@/components/BidPage";
+import { OrderLink } from "@/components/OrderPage";
 import { Watched } from "@/components/Watched";
 import { Owner } from "@/components/Owner";
 import { Papers } from "@/components/Papers";
@@ -175,10 +176,11 @@ export default async function Route(props: PageProps<{ id: string }>) {
       {t.status === "updated" && <div className="notice warn"><Icon name="alert" /><span>This tender changed after it was first scored: {changes[0]?.summary ?? "new version"}. Check the reasons again.</span></div>}
       {problems.length > 0 && <div className="notice bad"><Icon name="alert" /><span>{problems.join("; ")}</span></div>}
 
-      {pricing && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={!may("bids.edit")} admin={may("approve")} needsTwoStep={needsTwoStep} pricing={pricing} current={bid} />}
+      {bid && (bid.bid.status === "submitted" || (l.bidEndAt && dl?.text === "closed")) ? <BidLink tenderId={t.tenderId} bid={bid.bid} version={row.version} ends={row.bid_end_at} />
+        : pricing && dl?.text !== "closed" && <BidPanel key={bid?.bid.updated_at ?? "new"} tenderId={t.tenderId} version={row.version} gem={/^GEM\//.test(l.refNo)} viewer={!may("bids.edit")} admin={may("approve")} needsTwoStep={needsTwoStep} pricing={pricing} current={bid} />}
 
       {after && row.human_decision && row.human_decision !== "no_bid" && !row.deleted_at && dl && dl.text !== "closed" && <Watched tenderId={t.tenderId} portal={PORTAL_NAME[l.portal] ?? "The portal"} open={onPortal} closes={toIstInput(t.fields.bidEndAt ?? l.bidEndAt)} after={after} mayEdit={may("tenders.edit")} />}
-      {after && (bid?.bid.status === "submitted" || after.order || after.deposits.length > 0) && <OrderCard tenderId={t.tenderId} title={title} won={bid?.bid.outcome === "won"} emd={t.fields.emdAmountInr} after={after} mayEdit={may("orders.edit")} />}
+      {after && (bid?.bid.status === "submitted" || after.order || after.deposits.length > 0) && <OrderLink tenderId={t.tenderId} won={bid?.bid.outcome === "won"} after={after} />}
 
       <div className="detail">
         <div className="rec-main">

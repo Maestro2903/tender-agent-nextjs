@@ -6,5 +6,5 @@ import { query, type PageProps } from "@/web/page";
 
 export default async function Route(props: PageProps) {
   const tab = (await query(props)).get("tab") === "deposits" ? "deposits" : "orders";
-  return <Page title="Orders"><Orders key={tab} {...(await load<OrdersView>("/orders"))} tab={tab} /></Page>;
+  return <Page title="Orders" fill><Orders key={tab} {...(await load<OrdersView>("/orders"))} tab={tab} /></Page>;
 }

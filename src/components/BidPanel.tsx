@@ -22,9 +22,10 @@ interface Props {
   needsTwoStep?: boolean; // before approving
   pricing: Pricing;
   current: { bid: Bid; events: BidEvent[] } | null;
+  log?: boolean; // what happened, under the panel
 }
 
-export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, needsTwoStep, pricing, current }: Props) {
+export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, needsTwoStep, pricing, current, log = true }: Props) {
   const router = useRouter();
   const admin = mayApprove && !needsTwoStep;
   const [busy, setBusy] = useState(false);
@@ -135,7 +136,7 @@ export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, ne
             {(open || bid.status === "price") && <button className="btn ghost" type="button" disabled={busy} onClick={async () => (await confirmDialog({ title: "Withdraw this bid?", text: "Nothing will be submitted. You can start a new bid for this tender later.", action: "Withdraw", danger: true })) && post(`/api/bids/${bid.id}/withdraw`, {}, "Bid withdrawn")}>Withdraw</button>}
           </div>
         )}
-        <ol className="bid-log">{current.events.map((e, i) => <li key={i}><span>{e.message}</span><small>{e.by}, {since(e.at)}</small></li>)}</ol>
+        {log && <ol className="bid-log">{current.events.map((e, i) => <li key={i}><span>{e.message}</span><small>{e.by}, {since(e.at)}</small></li>)}</ol>}
       </div>
     </section>
   );

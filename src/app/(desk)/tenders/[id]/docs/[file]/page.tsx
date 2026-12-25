@@ -54,7 +54,7 @@ export default async function Route(props: PageProps<{ id: string; file: string 
 
       <div className="pdfbar">
         {t.documents.length > 1 && (
-          <nav className="segmented" aria-label="Documents">
+          <nav className="tabs intool" aria-label="Documents">
             {t.documents.map((d, ki) => (
               <Link key={ki} href={docViewUrl(id, d.fileId)} aria-current={d.fileId === fileId ? "page" : undefined}>
                 {DOC_LABEL[d.kind] ?? d.kind}<span className="count">{d.pages ?? "?"}</span>

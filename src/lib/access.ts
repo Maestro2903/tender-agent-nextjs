@@ -60,8 +60,8 @@ type Rule = [methods: string, path: RegExp, need: string | null];
 /** What each address needs. A change that is not listed is refused, so a new one cannot be left open by mistake. */
 const RULES: Rule[] = [
   ["GET", /^\/api\/backup$/, "backup"],
-  ["GET", /^\/data\/bids$|^\/api\/export\/bids$/, "bids.see"],
-  ["GET", /^\/data\/orders$/, "orders.see"],
+  ["GET", /^\/data\/bids(\/|$)|^\/api\/export\/bids$/, "bids.see"],
+  ["GET", /^\/data\/orders(\/|$)/, "orders.see"],
   ["GET", /^\/data\/history$/, "people"],
   ["GET", /^\/data\/prices$|^\/api\/export\/prices$/, "prices.see"],
   ["GET", /^\/data\/products(\/|$)|^\/api\/export\/products$/, "products.see"],
@@ -77,7 +77,7 @@ const RULES: Rule[] = [
   ["*", /^\/api\/problems$/, null], // a page that broke may say so, whoever is looking at it
   ["*", /^\/api\/problems\/fixed$/, "settings.edit"],
   ["*", /^\/api\/(delete|restore|purge)$/, null], // each kind is checked where it happens
-  ["*", /^\/api\/ask$|^\/api\/chats\//, "assistant.edit"],
+  ["*", /^\/api\/ask(\/|$)|^\/api\/chats\//, "assistant.edit"],
   ["*", /^\/api\/awards(\/|$)/, "prices.edit"],
   ["*", /^\/api\/bids\/[^/]+\/approve$/, "approve"],
   ["*", /^\/api\/bids\/|^\/api\/tenders\/[^/]+\/bid$/, "bids.edit"],

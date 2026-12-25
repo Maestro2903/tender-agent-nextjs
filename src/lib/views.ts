@@ -147,6 +147,13 @@ export interface PeopleView {
 }
 /** What happened to a tender since we read it, and after we won it. */
 export interface AfterView { today: string; automatic: boolean; watch: Omit<Watch, "seen"> | null; order: Order | null; deposits: DepositRow[]; seen: boolean }
+/** One order with all that hangs on it. `order` is null for a bid with a deposit but no order. */
+export interface OrderView {
+  viewer: boolean; today: string; order: Order | null; won: boolean; deposits: DepositRow[]; ids: string[];
+  tender: { id: string; title: string; ref: string; buyer: string; dept: string; place: string; emd: number | null; docs: { id: string; label: string }[] };
+  items: { item: string; description: string; quantity: number | null; unit: string }[];
+  history: { at: string; by: string; what: string; diff: Diff[] }[];
+}
 export interface OrdersView { viewer: boolean; today: string; orders: OrderRow[]; deposits: DepositRow[]; tenders: { tender_id: string; title: string; ref_no: string }[] }
 export interface MeView {
   kind: "person" | "main" | "local" | "demo"; user: string; twoStep: { on: boolean; since: string | null; left: number };
@@ -238,7 +245,7 @@ export interface CalendarView {
 }
 export interface NotificationsView {
   viewer: boolean;
-  notes: { id: number; kind: string; title: string; body: string; tender_id: string | null; created_at: string; read_at: string | null }[];
+  notes: { id: number; key: string | null; kind: string; title: string; body: string; tender_id: string | null; created_at: string; read_at: string | null }[];
 }
 export interface DataView {
   bytes: number;
@@ -260,9 +267,15 @@ export interface CompanyView {
   updated: { at: string; by: string } | null;
   docs: CompanyDoc[];
 }
+/** One bid with its tender. `bid` is null while nobody has chosen who submits it. */
+export interface BidView {
+  viewer: boolean; admin: boolean; needsTwoStep: boolean; now: number; ids: string[]; bid: Bid | null; events: BidEvent[]; pricing: Pricing | null; order: boolean;
+  tender: { id: string; title: string; ref: string; gem: boolean; version: number; ends: string | null; buyer: string; dept: string; place: string; estimate: number | null; emd: number | null; quantity: number | null; score: number | null; docs: { id: string; label: string }[] };
+}
 export interface BidsView {
   viewer: boolean;
-  bids: (Bid & { title: string; ref_no: string; portal: string; bid_end_at: string | null; version: number })[];
+  now: number;
+  bids: (Bid & { title: string; ref_no: string; portal: string; bid_end_at: string | null; version: number; buyer: string })[];
   /** Marked Bid, but nobody has chosen who submits it. */
-  undecided: { tender_id: string; title: string; ref_no: string; bid_end_at: string | null }[];
+  undecided: { tender_id: string; title: string; ref_no: string; bid_end_at: string | null; buyer: string }[];
 }

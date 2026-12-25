@@ -3,7 +3,7 @@
  *   from  the page it was opened on, with the records listed there
  *   home  the last real list (not another record), used when `from` does not lead to this record
  */
-export type Base = "/tenders" | "/products" | "/runs";
+export type Base = "/tenders" | "/products" | "/runs" | "/orders" | "/bids";
 interface Place { url: string; ids: string[]; top: number; page: number }
 
 const read = (key: string): Place | null => {
@@ -14,7 +14,7 @@ const read = (key: string): Place | null => {
     return null; // private mode
   }
 };
-const isRecord = (url: string) => /^\/(tenders|products|runs)\/[^/?#]/.test(url);
+const isRecord = (url: string) => /^\/(tenders|products|runs|orders|bids)\/[^/?#]/.test(url);
 const list = () => document.querySelector(".scrollbody");
 
 export function rememberPlace(base: Base, ids: string[]): void {

@@ -2,6 +2,7 @@
  * Prices a person can choose from, worked out in code from the catalogue's price range and the tender's
  * quantities. A model never suggests an amount. Lines we cannot price are listed, not guessed.
  */
+import { itemLine } from "../../lib/format";
 import type { KnowledgeBase, Product } from "../kb";
 import type { Tender } from "../types";
 
@@ -39,7 +40,7 @@ export function priceOptions(t: Tender, kb: KnowledgeBase): Pricing {
   const best = (text: string): Product | undefined => kb.search(text, 1)[0]?.product;
   const wanted = t.fields.boq.length
     ? t.fields.boq.map((b) => ({ item: b.item, quantity: b.quantity }))
-    : [{ item: t.fields.itemsSummary || t.listing.title, quantity: t.fields.totalQuantity ?? t.listing.quantity }];
+    : [{ item: itemLine(t.fields.itemsSummary, t.listing.title), quantity: t.fields.totalQuantity ?? t.listing.quantity }];
   const lines: PriceLine[] = [];
   const unpriced: string[] = [];
   for (const w of wanted) {

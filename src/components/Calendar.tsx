@@ -64,6 +64,8 @@ export function Calendar({ month, grid, view, first, show: firstShow }: { month:
     board.current?.querySelector<HTMLElement>(`[data-day="${to}"]`)?.focus();
   };
   const groups = Object.entries(KIND).sort((a, b) => a[1].rank - b[1].rank).map(([kind, k]) => ({ ...k, kind, items: chosen.filter((i) => i.kind === kind).sort(best) })).filter((g) => g.items.length);
+  // with a filter on, what comes up of that kind: from the first few dates ahead, then from this month
+  const ahead = show ? [...new Map([...view.next, ...view.items.filter((i) => i.day >= view.today)].filter(has).map((i) => [i.id, i])).values()].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 6) : view.next;
   const drop = async (i: CalendarItem) => void ((await act("DELETE", `/api/reminders/${i.id.slice("reminder:".length)}`)) && toast("Reminder removed"));
 
   return (
@@ -81,8 +83,8 @@ export function Calendar({ month, grid, view, first, show: firstShow }: { month:
           <Link href={href(addMonths(month, 1))} aria-label="Next month" title="Next month (])"><Icon name="chevronRight" size={15} /></Link>
         </div></div>
         {view.today.startsWith(month) ? <button className="btn" type="button" onClick={() => setDay(view.today)}>Today</button> : <Link className="btn" href={href(view.today.slice(0, 7))}>Today</Link>}
-        <div className="pseg" role="group" aria-label="Show">
-          {SHOW.map((s) => <button key={s.id} type="button" aria-pressed={show === s.id} onClick={() => setShow(s.id)}>{s.dot && <i className={`k-${s.dot}`} />}{s.label}<span>{view.items.filter((i) => i.day.startsWith(month) && s.has(i)).length}</span></button>)}
+        <div className="tabs intool" role="group" aria-label="Show">
+          {SHOW.map((s) => <button key={s.id} type="button" aria-pressed={show === s.id} onClick={() => setShow(s.id)}>{s.dot && <i className={`k-${s.dot}`} />}{s.label}<span className="count">{view.items.filter((i) => i.day.startsWith(month) && s.has(i)).length}</span></button>)}
         </div>
       </div>
       <div className="cal card">
@@ -112,7 +114,7 @@ export function Calendar({ month, grid, view, first, show: firstShow }: { month:
           <header><h3>{longDay(day)}</h3><span>{day === view.today ? "Today" : day === addDays(view.today, 1) ? "Tomorrow" : chosen.length ? `${chosen.length} entr${chosen.length === 1 ? "y" : "ies"}` : ""}</span></header>
           <div className="cal-list">
             {!chosen.length && <p className="cal-none">Nothing on this day.</p>}
-            {(chosen.length ? groups : view.next.length ? [{ kind: "next", group: "Coming up", short: "", rank: 0, items: view.next }] : []).map((g) => (
+            {(chosen.length ? groups : ahead.length ? [{ kind: "next", group: "Coming up", short: "", rank: 0, items: ahead }] : []).map((g) => (
               <section key={g.kind}>
                 <h4>{g.kind === "opens" && day >= view.today ? "Bids open" : g.group}<span>{g.kind === "next" ? "" : g.items.length}</span></h4>
                 <ul>{g.items.map((i) => {

@@ -13,16 +13,15 @@
   /* iOS zooms the page in on a field whose text is smaller than this */
   :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea, select) { font-size: 16px !important; }
   /* the control keeps its size; what a finger can hit is 44 px high */
-  :where(.ownerbtn, .btn, .iconbtn, .pbtn, .addval, .cite, .crumbs a, .toolbar select, .pseg button, .chips button, .density a, .setnav a, .link) { position: relative; }
-  :is(.ownerbtn, .btn, .iconbtn, .backlink, .pbtn, .addval, .cite, .crumbs a, .pseg button, .density a):not([data-tip])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; min-width: 40px; height: 44px; transform: translate(-50%, -50%); }
+  :where(.ownerbtn, .btn, .iconbtn, .pbtn, .addval, .cite, .crumbs a, .toolbar select, .chips button, .density a, .setnav a, .link) { position: relative; }
+  :is(.ownerbtn, .btn, .iconbtn, .backlink, .pbtn, .addval, .cite, .crumbs a, .density a):not([data-tip])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; min-width: 40px; height: 44px; transform: translate(-50%, -50%); }
   :is(.rowpick, .pickall, .irow input[type="checkbox"], .checks input[type="checkbox"]) { width: 20px; height: 20px; }
   .rowpick::before, .irow input[type="checkbox"]::before, .checks input[type="checkbox"]::before { content: ""; position: absolute; inset: -12px; }
   .menu [role="menuitem"], .acct [role="menuitem"], .cmd-list button { height: 44px; }
   .menu [role="menuitem"] { font-size: 15px; }
   .main :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select), .setnav a, .nav-item { min-height: 40px !important; }
   :root { --act: 40px; }
-  .sendbtn, .ctxadd { min-height: 36px; }
-  .pseg button, .termchips button { min-height: 36px; }
+  .sendbtn, .ctxadd { min-height: 36px; } .termchips button { min-height: 36px; }
   button, a, label, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 /* No mouse: what appears on hover is always there, and a row lights up while it is pressed, not after. */
@@ -65,7 +64,11 @@
   .scrim { z-index: 40; }
   .nav-item { height: 44px; font-size: 15px; }
   .main, .main.fill { padding-bottom: calc(24px + var(--tabbar)); }
-  .main.fill:has(.chatpage) { height: calc(100dvh - var(--bar)); padding-bottom: var(--tabbar); }
+  /* the chat has a bar of its own, so the app's steps aside; the menu below stays */
+  html:has(.chatpage) .phonebar { display: none; }
+  .main.fill:has(.chatpage) { height: var(--seen, 100dvh); padding: env(safe-area-inset-top, 0px) 0 var(--tabbar); }
+  /* typing: the ideas and the note give their room to the words */
+  .chatpage:has(#question:focus) :is(.composer-note, .suggest) { display: none; }
   .bulkbar { bottom: calc(12px + var(--tabbar)); overflow-x: auto; scrollbar-width: none; }
   .toaster, html:has(.bulkbar) .toaster { inset: auto 12px calc(12px + var(--tabbar)) 12px; }
   html:has(.bulkbar) .toaster { bottom: calc(68px + var(--tabbar)); }
@@ -96,7 +99,7 @@
   table.cards td, .table-card table.cards td, .crows table.cards td { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: auto; height: auto; min-width: 0; padding: 0; border: 0; text-align: right; }
   table.cards td::before { content: attr(data-label); flex: none; color: var(--ink-3); font: 400 13px/20px var(--font); }
   table.cards td:not([data-label])::before { display: none; }
-  table.cards td:first-child { display: block; padding-right: 40px; font-weight: 500; text-align: left; }
+  table.cards td:nth-child(1 of :not(.tick)) { display: block; padding-right: 40px; font-weight: 500; text-align: left; }
   table.cards td.rowmenu { position: absolute; top: 8px; right: 8px; }
   table.cards td.rowact { justify-content: flex-start; margin-top: 4px; }
   table.cards td.wide { display: block; text-align: left; }
@@ -130,7 +133,7 @@
   .runtable :is(th, td):is(:nth-child(1), :nth-child(4), :nth-child(7)) { display: none; }
   .runtable :is(th, td):nth-child(2) { padding-left: 20px; }
   .costtable :is(th, td):nth-child(4) { display: none; }
-  .ptable :is(th, td):nth-child(5) { display: none; }
+  .ptable:not(.pricetable) :is(th, td):nth-child(5 of :not(.tick)) { display: none; }
   .crows :is(th, td) { padding-inline: 8px; }
   .tabs :is(a, button) { padding-inline: 8px; }
 }
@@ -139,6 +142,7 @@
   .side-foot .agent { display: none; }
   .side .side-nav { flex: 1; min-height: 0; overflow-y: auto !important; scrollbar-width: none; }
   .main.fill:not(:has(.chatpage)) { height: auto; }
-  .chatpage.is-empty .chatmain { justify-content: flex-start; padding-top: 60px; overflow-y: auto; }
+  .chatpage.is-empty .chatmain { justify-content: flex-start; padding-top: 0; overflow-y: auto; }
+  .chatpage.is-empty .chatbar { min-height: 40px; } .chatpage.is-empty .chatscroll { flex: none; overflow: visible; } .chatpage.is-empty .chatinner { padding: 8px 48px 12px; } .chatpage.is-empty .greeting p { display: none; } .composer-note { display: none; } .suggest-card span { display: none; }
 }
 @media (pointer: coarse) { .recnav > :is(div, span) > * { width: 40px; height: 40px; } }

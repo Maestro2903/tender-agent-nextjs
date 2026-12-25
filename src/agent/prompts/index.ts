@@ -17,7 +17,7 @@ import { readText } from "../text";
 const load = (name: string) => readText(`prompts/${name}.md`);
 const agent = load("agent");
 
-export const PROMPT_VERSION = "p-2026-12-25";
+export const PROMPT_VERSION = "p-2026-12-26";
 
 const TASKS = { extract: load("extract"), explain: load("explain"), ask: load("ask"), score: load("score"), browser: load("browser"), assist: load("assist") } as const;
 export type PromptTask = keyof typeof TASKS;

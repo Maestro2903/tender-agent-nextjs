@@ -103,10 +103,10 @@ export function Terms({ tenderId, brief, problem, viewer, activity, documents, s
   return (
     <>
       <ReadStatus id={tenderId} first={activity} viewer={viewer} stale={stale} />
-      <div className="termbar" role="group" aria-label="Show">
-        <button type="button" aria-pressed={!only} onClick={() => setOnly(null)}>All<span>{brief.terms.length}</span></button>
-        {doubt > 0 && <button type="button" aria-pressed={only === "check"} onClick={() => setOnly("check")}>To check<span>{doubt}</span></button>}
-        {groups.map((g) => <button key={g.k} type="button" aria-pressed={only === g.k} onClick={() => setOnly(g.k)}>{TERM_TOPICS[g.k]}<span>{g.terms.length}</span></button>)}
+      <div className="tabs" role="group" aria-label="Show">
+        <button type="button" aria-pressed={!only} onClick={() => setOnly(null)}>All<span className="count">{brief.terms.length}</span></button>
+        {doubt > 0 && <button type="button" aria-pressed={only === "check"} onClick={() => setOnly("check")}>To check<span className="count">{doubt}</span></button>}
+        {groups.map((g) => <button key={g.k} type="button" aria-pressed={only === g.k} onClick={() => setOnly(g.k)}>{TERM_TOPICS[g.k]}<span className="count">{g.terms.length}</span></button>)}
       </div>
       <section className="card terms">
         {groups.map((g) => {

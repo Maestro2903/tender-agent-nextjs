@@ -58,8 +58,8 @@ export function PageBehaviour() {
     on("click", (e) => {
       const el = e.target as HTMLElement;
       const href = el.closest("a[href]")?.getAttribute("href") ?? el.closest<HTMLElement>("tr[data-href]")?.dataset.href ?? "";
-      const base = /^\/(tenders|products|runs)\/[^/?#]+(?=[?#]|$)/.exec(href)?.[1];
-      const list = base && el.closest(".scrollbody, table, ul, .products");
+      const base = /^\/(tenders|products|runs|orders|bids)\/[^/?#]+(?=[?#]|$)/.exec(href)?.[1];
+      const list = base && el.closest(".scrollbody, table, ul, .products, .orderlink");
       if (!list) return;
       const ids = [...list.querySelectorAll(`a[href^="/${base}/"]`)].map((a) => /^\/\w+\/([^/?#]+)(?=[?#]|$)/.exec(a.getAttribute("href")!)?.[1]).filter((x) => !!x).map((x) => decodeURIComponent(x!));
       if (!e.metaKey && !e.ctrlKey && !e.shiftKey) rememberPlace(`/${base}` as Base, [...new Set(ids)]);

@@ -5,8 +5,8 @@ import { pushAddress } from "../src/agent/push";
 import { seal, unseal } from "../src/agent/seal";
 import { base32, codeAt, fromBase32, matchStep } from "../src/agent/two-step";
 import { whatChanged } from "../src/agent/watch";
-import { translator } from "../src/lib/i18n";
-import { depositState, nextStep, orderState, owed, type Deposit, type Order } from "../src/lib/orders";
+import { itemLine } from "../src/lib/format";
+import { alertHref, byUrgency, depositState, nextStep, orderState, owed, type Deposit, type Order } from "../src/lib/orders";
 
 const env = { SESSION_SECRET: "test-secret-for-this-file-only" } as unknown as Env;
 
@@ -41,6 +41,15 @@ describe("orders and deposits", () => {
   it("counts what is owed only once it is invoiced", () => {
     expect([owed(o), owed({ ...o, invoiced_on: "2027-01-02" }), owed({ ...o, invoiced_on: "2027-01-02", paid_on: "2027-01-03", paid_amount: 400 }), owed({ ...o, invoiced_on: "2027-01-02", paid_on: "2027-01-03" })]).toEqual([0, 1000, 600, 0]);
     expect(nextStep(o)).toBe("delivered_on");
+  });
+  it("puts late orders first and finished ones last, also when a part is paid", () => {
+    const at = (tender_id: string, x: Partial<Order>): Order => ({ ...o, tender_id, ...x }), sent = { delivered_on: "2026-11-01", invoiced_on: "2026-11-02" };
+    const list = [at("paid", { ...sent, paid_on: "2026-11-20" }), at("later", { deliver_by: "2027-03-01" }), at("part", { ...sent, pay_by: "2026-11-15", paid_on: "2026-11-20", paid_amount: 400 }), at("soon", { deliver_by: "2026-12-29" })];
+    expect(list.sort(byUrgency("2026-12-26")).map((x) => x.tender_id)).toEqual(["part", "soon", "later", "paid"]);
+  });
+  it("opens the order from an alert about it, and the tender from any other", () => {
+    expect(["deliver:t 1:2027-01-01:3", "back:x:0", "expires:x:2027-01-01:7"].map((k) => alertHref(k, "t 1"))).toEqual(Array(3).fill("/orders/t%201"));
+    expect([alertHref("closes:t:24", "t"), alertHref("", "t")]).toEqual(["/tenders/t", "/tenders/t"]);
   });
   it("says when to ask for a deposit back", () => {
     const d: Deposit = { id: "d", tender_id: null, kind: "emd", form: "bg", amount: 100, reference: "", bank: "", paid_on: null, expires_on: "2027-01-20", back_by: null, returned_on: null, returned_amount: null, note: "", by: "", created_at: "" };
@@ -82,7 +91,7 @@ it("calls only the browsers' own alert services", () => {
   expect(["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.com/x", "https://localhost/x", "https://169.254.169.254/x", "https://fcm.googleapis.com:8443/x", "nope"].some(pushAddress)).toBe(false);
 });
 
-it("translates whole phrases, and phrases with a value inside", () => {
-  const t = translator({ exact: { Paid: "भुगतान हुआ", Order: "ऑर्डर" }, parts: { "in {n} days": "{n} दिन में", "Closes {x}": "{x} बंद" } });
-  expect([t("Paid"), t(" Paid "), t("in 5 days"), t("Closes in 5 days"), t("Steel almirah"), t("12"), t("constructor")]).toEqual(["भुगतान हुआ", " भुगतान हुआ ", "5 दिन में", "5 दिन में बंद", null, null, null]);
+it("names items without the rows an older reading ran into", () => {
+  expect(itemLine("Steel Almirah (V4) (Q2) एमएसएमई /MSE Relaxation for Years No", "x")).toBe("Steel Almirah (V4) (Q2)");
+  expect([itemLine("", "Desk,Desk"), itemLine("Desk , Bench", "x")]).toEqual(["Desk", "Desk, Bench"]);
 });

@@ -1,5 +1,5 @@
 /** Orders we won, the money left with buyers, and the reminders for both. */
-import { depositState, FORM, KIND, orderState, daysTo, owed, type Deposit, type Order } from "../lib/orders";
+import { byUrgency, byUrgencyOfDeposit, depositState, FORM, KIND, orderState, daysTo, owed, type Deposit, type Order } from "../lib/orders";
 import { fmtIst, inr, tidyTitle } from "../lib/format";
 import { getDb } from "./db";
 import { notify } from "./notify";
@@ -10,16 +10,16 @@ export interface OrderRow extends Order { title: string; ref_no: string; buyer: 
 export interface DepositRow extends Deposit { title: string | null; ref_no: string | null; buyer: string | null; over: boolean; since: string | null }
 
 export async function listOrders(env: Env): Promise<OrderRow[]> {
-  return (await (await getDb(env)).prepare("SELECT o.*, t.title, t.ref_no, t.buyer_org AS buyer FROM orders o JOIN tenders t ON t.tender_id = o.tender_id WHERE t.deleted_at IS NULL ORDER BY o.paid_on IS NOT NULL, COALESCE(o.deliver_by, o.pay_by, o.created_at)").all<OrderRow>()).results;
+  return (await (await getDb(env)).prepare("SELECT o.*, t.title, t.ref_no, t.buyer_org AS buyer FROM orders o JOIN tenders t ON t.tender_id = o.tender_id WHERE t.deleted_at IS NULL").all<OrderRow>()).results.sort(byUrgency(istDate()));
 }
 export async function listDeposits(env: Env): Promise<DepositRow[]> {
   const rows = (await (await getDb(env)).prepare(
     `SELECT d.*, t.title, t.ref_no, t.buyer_org AS buyer, b.outcome, b.status AS bid, b.updated_at AS since, o.paid_on AS order_paid, o.paid_amount AS order_in, o.amount AS order_amount
      FROM deposits d LEFT JOIN tenders t ON t.tender_id = d.tender_id LEFT JOIN orders o ON o.tender_id = d.tender_id
      LEFT JOIN LATERAL (SELECT outcome, status, updated_at FROM bids WHERE tender_id = d.tender_id ORDER BY created_at DESC LIMIT 1) b ON TRUE
-     WHERE d.deleted_at IS NULL ORDER BY d.returned_on IS NOT NULL, COALESCE(d.expires_on, d.back_by, d.paid_on, d.created_at)`,
+     WHERE d.deleted_at IS NULL`,
   ).all<DepositRow & { outcome: string | null; bid: string | null; order_paid: string | null; order_in: number | null; order_amount: number | null }>()).results;
-  return rows.map(({ outcome, bid, order_paid, order_in, order_amount, ...d }) => ({ ...d, over: outcome === "lost" || bid === "withdrawn" || (!!order_paid && (order_in ?? Infinity) >= (order_amount ?? 0)) }));
+  return rows.map(({ outcome, bid, order_paid, order_in, order_amount, ...d }) => ({ ...d, over: outcome === "lost" || bid === "withdrawn" || (!!order_paid && (order_in ?? Infinity) >= (order_amount ?? 0)) })).sort(byUrgencyOfDeposit(istDate()));
 }
 
 /** A bid marked won gets an order to fill in. Undoing that takes away only one nobody has touched. */

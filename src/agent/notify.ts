@@ -3,6 +3,7 @@
  * run results. Stored in Postgres and shown in the dashboard; also posted to a Slack-style webhook when one is
  * set in Settings. A `key` makes a notification idempotent (one reminder per slot per day).
  */
+import { alertHref } from "../lib/orders";
 import { getDb } from "./db";
 import { sendMail } from "./mail";
 import { Devices } from "./push";
@@ -27,7 +28,7 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
     .run();
   const inserted = (r.meta.changes ?? 0) > 0;
   if (inserted && settings.notifyWebhook && /^https:\/\//.test(settings.notifyWebhook)) {
-    const link = baseUrl && note.tenderId ? `\n${baseUrl}/tenders/${note.tenderId}` : "";
+    const link = baseUrl && note.tenderId ? `\n${baseUrl}${alertHref(note.key ?? "", note.tenderId)}` : "";
     await fetch(settings.notifyWebhook, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -38,7 +39,7 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
   const urgentNow = note.now || note.kind === "alert" || note.kind === "deadline" || note.kind === "reminder";
   if (inserted && urgentNow && !note.quiet) {
     const site = baseUrl || env.PUBLIC_URL?.split(",")[0].trim() || "";
-    await new Devices(env).send({ title: note.title, body: note.body, path: note.tenderId ? `/tenders/${encodeURIComponent(note.tenderId)}` : "/notifications" }, undefined, site.startsWith("https:") ? site : undefined).catch((e: Error) => console.error("phone alerts failed:", e.message));
+    await new Devices(env).send({ title: note.title, body: note.body, path: note.tenderId ? alertHref(note.key ?? "", note.tenderId) : "/notifications" }, undefined, site.startsWith("https:") ? site : undefined).catch((e: Error) => console.error("phone alerts failed:", e.message));
   }
   // Email only what cannot wait; the morning summary covers reminders, unless it is switched off.
   const urgent = note.now || note.kind === "alert" || note.kind === "deadline" || (note.kind === "reminder" && !settings.digestTime);
@@ -46,7 +47,7 @@ export async function notify(env: Env, settings: Settings, note: Note, baseUrl?:
     const base = baseUrl || env.PUBLIC_URL?.split(",")[0].trim().replace(/\/$/, "") || "";
     await sendMail(env, settings.alertEmails, {
       subject: note.title, intro: note.body || undefined, sections: [],
-      button: note.tenderId ? { label: "Open the tender", href: `${base}/tenders/${encodeURIComponent(note.tenderId)}` } : { label: "Open Tender desk", href: `${base}/notifications` },
+      button: note.tenderId ? { label: alertHref(note.key ?? "", note.tenderId).startsWith("/orders") ? "Open the order" : "Open the tender", href: `${base}${alertHref(note.key ?? "", note.tenderId)}` } : { label: "Open Tender desk", href: `${base}/notifications` },
       settingsUrl: `${base}/settings/alerts`,
     }).catch((e: Error) => console.error("email failed:", e.message));
   }

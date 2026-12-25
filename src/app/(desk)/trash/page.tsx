@@ -16,10 +16,10 @@ const KIND: Record<TrashView["items"][number]["kind"], { label: string; icon: Ic
 export default async function Route() {
   const { items, viewer } = await load<TrashView>("/trash");
   return (
-    <Page title="Trash">
+    <Page title="Trash" fill>
       <div className="head"><div><h1>Trash</h1><p>Hidden from every list and from the agent. Deleted tenders and products stay here, so a later run does not bring them back.</p></div></div>
       {items.length ? (
-        <div className="card table-card"><div className="table-wrap flush"><table className="cards">
+        <div className="card table-card scrollcard"><div className="table-wrap flush scrollbody"><table className="cards">
           <thead><tr><th>Item</th><th>Kind</th><th>Deleted</th>{!viewer && <th aria-label="Actions" />}</tr></thead>
           <tbody>{items.map((x) => <tr key={`${x.kind}${x.id}`}><td><b className="strong">{tidyTitle(x.title).slice(0, 110)}</b><div className="tiny faint">{x.kind === "document" ? "" : x.note}</div></td><td data-label="Kind"><span className="kindcell"><Icon name={KIND[x.kind].icon} size={14} />{KIND[x.kind].label}</span></td><td className="nowrap" data-label="Deleted">{since(x.at)}</td>{!viewer && <td className="num rowact"><TrashRow kind={x.kind} id={x.id} title={x.title} /></td>}</tr>)}</tbody>
         </table></div></div>

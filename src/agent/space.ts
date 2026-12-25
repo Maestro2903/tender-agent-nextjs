@@ -13,6 +13,7 @@ import { BM25, tokenize } from "./kb/bm25";
 import { runbook } from "./text";
 import { ChatRouter, RunBudget, type ChatTurn } from "./models/router";
 import type { Settings } from "./settings";
+import type { Proposal, Step } from "./tools";
 import { TenderStore } from "./store";
 import { fmtIst } from "./time";
 import type { Chunk, Claim, PageText, Tender } from "./types";
@@ -35,6 +36,9 @@ export interface SpaceResult {
   model: string;
   costUsd: number;
   cachedTokens?: number; // input tokens served from the prompt cache on this answer
+  steps?: Step[]; // what was looked up, as the person saw it
+  proposals?: Proposal[]; // cards that wait for a click
+  next?: string[]; // what to ask next
 }
 
 function header(t: Tender): string {

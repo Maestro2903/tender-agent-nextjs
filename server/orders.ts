@@ -1,7 +1,7 @@
 /** After a win: the order, its delivery and payment. And deposits with buyers, won or not. */
 import { Hono } from "hono";
 import { z } from "zod";
-import { differences } from "../src/agent/audit";
+import { differences, type Diff } from "../src/agent/audit";
 import { getDb } from "../src/agent/db";
 import { parseIstDatetime } from "../src/agent/extract/parsers";
 import { listDeposits, listOrders } from "../src/agent/orders";
@@ -10,9 +10,9 @@ import { TenderStore } from "../src/agent/store";
 import { istDate, nowIso } from "../src/agent/time";
 import type { Tender } from "../src/agent/types";
 import { canWatch, checkTender, lookedMyself, type Watch } from "../src/agent/watch";
-import { inr } from "../src/lib/format";
+import { buyerLine, DOC_LABEL, inr, titleLine } from "../src/lib/format";
 import { FORM, KIND, type Order } from "../src/lib/orders";
-import type { AfterView, OrdersView } from "../src/lib/views";
+import type { AfterView, OrdersView, OrderView } from "../src/lib/views";
 import { can, env, publicUrl, checked, read, Refused, type App } from "./context";
 
 export const orders = new Hono<App>();
@@ -28,6 +28,23 @@ orders.get("/data/orders", async (c) => c.json({
   viewer: !can(c, "orders.edit"), today: istDate(), orders: await listOrders(env), deposits: await listDeposits(env),
   tenders: (await (await getDb(env)).prepare("SELECT tender_id, title, ref_no FROM tenders WHERE human_decision = 'bid' AND deleted_at IS NULL ORDER BY human_at DESC LIMIT 200").all<OrdersView["tenders"][number]>()).results,
 } satisfies OrdersView));
+
+orders.get("/data/orders/:id", async (c) => {
+  const id = c.req.param("id"), t = await found(id), db = await getDb(env);
+  const [all, deposits, bid, lines] = await Promise.all([
+    listOrders(env), listDeposits(env), db.prepare("SELECT status, outcome FROM bids WHERE tender_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(id).first<{ status: string; outcome: string | null }>(),
+    db.prepare("SELECT at, by, what, diff FROM audit WHERE tender_id = ?1 AND area = 'Orders' ORDER BY id DESC LIMIT 30").bind(id).all<{ at: string; by: string; what: string; diff: string | null }>(),
+  ]);
+  const order = all.find((o) => o.tender_id === id) ?? null, mine = deposits.filter((d) => d.tender_id === id);
+  if (!order && !mine.length && bid?.status !== "submitted") throw new Refused("There is no order here", 404);
+  const l = t.listing;
+  return c.json({
+    viewer: !can(c, "orders.edit"), today: istDate(), order, won: bid?.outcome === "won", deposits: mine, ids: all.map((o) => o.tender_id),
+    tender: { id, title: titleLine(l.title) || l.refNo, ref: l.refNo, buyer: buyerLine(l.buyerOrg), dept: [l.buyerDept, l.buyerOffice].filter((x) => x && x !== l.buyerOrg).join(", "), place: t.fields.deliveryLocation || l.location, emd: t.fields.emdAmountInr, docs: t.documents.slice(0, 6).map((d) => ({ id: d.fileId, label: DOC_LABEL[d.kind] ?? "Document" })) },
+    items: t.fields.boq.slice(0, 200).map(({ item, description, quantity, unit }) => ({ item, description, quantity, unit })),
+    history: lines.results.map((x) => ({ ...x, diff: x.diff ? (JSON.parse(x.diff) as Diff[]) : [] })),
+  } satisfies OrderView);
+});
 
 const NAMES: Record<string, string> = { order_no: "Order number", ordered_on: "Order date", amount: "Amount", deliver_by: "Deliver by", delivered_on: "Delivered", inspected_on: "Accepted", invoice_no: "Invoice number", invoiced_on: "Invoiced", pay_by: "Payment due", paid_on: "Paid", paid_amount: "Received", contact: "Contact", note: "Note", form: "How", kind: "Kind", reference: "Reference", bank: "Bank", expires_on: "Expires", back_by: "Expected back", returned_on: "Returned", returned_amount: "Returned amount" };
 const OrderBody = z.object({ order_no: text(120), ordered_on: day, amount: money.nullish().transform((v) => v ?? null), deliver_by: day, delivered_on: day, inspected_on: day, invoice_no: text(120), invoiced_on: day, pay_by: day, paid_on: day, paid_amount: money.nullish().transform((v) => v ?? null), contact: text(300), note: text(2000) }).partial();

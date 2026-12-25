@@ -100,15 +100,14 @@ Each tender is saved with its scorecard and a history entry. Finalize writes the
 
 ## Assistant (the chat)
 
-`src/agent/space.ts`. For one to three tenders it builds a context from:
+`src/agent/assistant.ts` is a lead agent (Claude, with the SDK's tool runner) and `src/agent/tools.ts` is what it can do.
 
-- **Our company profile** (`clientSummary()`): turnover by year, licences, certificates, past orders, capacity, delivery, scope.
-- **Our company documents**: BM25 over the passages of every uploaded document, picking the top few that match the question.
-- **The tenders**: the whole tender when it fits the budget, otherwise the chunks BM25 ranks highest for the question.
-
-Claude answers with citation markers. Each citation's quote goes through the same verifier, and unverified ones are marked. Facts about our own company are tagged "(our profile)" and carry no citation, because they come from our record, not a tender.
-
-With no tender chosen, `src/agent/assistant.ts` answers instead: Claude runs in a loop with seven tools that look things up (tenders, one tender, its PDFs, our products, our documents, price options, bids). Every tool only reads. A page link appears only if a tool showed that page while answering. A chat belongs to the person who started it (`asks.thread`).
+- **Looking things up:** tenders, one tender, its pages, its history, the calendar, bids, orders and deposits, past prices, costs, our products and our documents. A tool the person's role may not use is not offered to the model.
+- **Readers.** For a question about several tenders the lead calls `study_tenders`: a separate reader goes through each tender's documents at the same time (`src/agent/space.ts`), sees only that tender and the question, and reports with quotes that code checks against the page. The lead writes one answer from the reports. This is the supervisor and researchers pattern of LangChain's Open Deep Research, with its rule of one agent unless the work splits. A reader that fails is reported and the others carry on. At most 4 at once and 6 for a question, 2 for the demo login.
+- **Limits:** 14 rounds, 24 look-ups and $1.50 for a question. Past them each tool answers "enough, write what you have", so there is still an answer.
+- **Actions** are only suggested. `suggest_action` makes a card (a reminder, a note, checklist items, or having documents read) whose address and body come from code, never the model. The person's click sends it with the person's own permissions, once. The assistant cannot decide, price or submit, so an instruction hidden in a tender has nothing to act with.
+- **Citations:** a page mark becomes a link only when that page was read during this answer. Anything else shows as unverified.
+- **On screen:** `/api/ask` answers with a line of JSON for each event (a step, words, the checked answer), so look-ups and the draft show as they happen. Page marks are left out of the draft and appear once checked. Stopping cuts the connection, which stops the lead agent. Rewording a question replaces it and what followed, once the new answer is in.
 
 ## Read documents
 
@@ -190,11 +189,11 @@ Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time p
 
 **Changes by the buyer** (`src/agent/watch.ts`). The 10-minute check asks CPPP and the state portals about up to six tenders at a time: every 3 hours when one closes within 3 days, every 6 when someone chose Bid or Hold, daily otherwise, and never during a run. The answer is compared with the last one. A difference makes a new version, pins the new closing date over the one in the old PDF, and raises an alert. An answer about another tender is thrown away. Tenders only a person can check bring a reminder after 3 days, or 1 day when closing is near.
 
-**Orders and deposits** (`src/lib/orders.ts`, `server/orders.ts`). A bid marked won gets an order. Its state is worked out from its dates and never stored, so it cannot be out of step with them. EMD is ready to ask for once the bid is lost or withdrawn, or the order is paid.
+**Bids** (`src/lib/bids.ts`, `src/agent/bids/store.ts`). Each bid has a page, `/bids/:tenderId`. `bidState()` works out where it stands from what is stored: waiting for a person, ongoing, won, lost or closed. A submitted bid can carry the buyer's stage and our position by price (L1 is the lowest). A lost one takes a reason from a fixed list, a note, and the winner's price, which is kept under Past prices as well. A cancelled tender is not counted in the win rate, and a bid that was never sent before the closing time shows as missed.
+
+**Orders and deposits** (`src/lib/orders.ts`, `server/orders.ts`). A bid marked won gets an order. Its state is worked out from its dates and never stored, so it cannot be out of step with them. Each order has a page, `/orders/:tenderId`: the next step on top, then progress, items, payment and deposits, with the buyer, the tender and the history of changes beside them. A bid that only has a deposit opens there too, and alerts about either lead to it. EMD is ready to ask for once the bid is lost or withdrawn, or the order is paid.
 
 **Alerts on devices** (`src/agent/push.ts`, `public/sw.js`). Web Push, with a key pair the server makes once and keeps encrypted. The service worker shows alerts and stores no pages. Only the browsers' own push services are ever called.
-
-**Languages** (`src/lib/i18n.ts`, `src/components/Translate.tsx`). Components are written in English. For Hindi and Tamil, the text on the page is looked up in `src/lib/words` after React has started each part, and again whenever it changes. What is missing stays English. To add a phrase, add its English text to both files.
 
 ## When something breaks
 

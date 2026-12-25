@@ -146,6 +146,13 @@ export function renderAnswer(md: string, claims: { claimId: string; tenderId: st
       })
       .replace(/\[unverified\]/g, '<span class="cite unverified" title="The quote for this citation was not found in the PDF">unverified</span>');
   const out: string[] = [];
+  let rows: string[][] = []; // a table, until a line that is not part of it
+  const table = () => {
+    if (!rows.length) return;
+    const [head, ...rest] = rows, cells = (r: string[], tag: string) => head.map((_, i) => `<${tag}>${inline(r[i] ?? "")}</${tag}>`).join("");
+    out.push(`<div class="answer-table"><table><thead><tr>${cells(head, "th")}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody></table></div>`);
+    rows = [];
+  };
   let list: { tag: "ul" | "ol"; start: number; items: { html: string; sub: string[] }[] } | null = null;
   let gap = false; // a blank line was just read
   const flush = () => {
@@ -157,6 +164,13 @@ export function renderAnswer(md: string, claims: { claimId: string; tenderId: st
   };
   for (const raw of md.split("\n")) {
     const line = raw.trim();
+    if (/^\|.*\|$/.test(line)) {
+      flush();
+      gap = false;
+      if (!/^\|[\s:|-]+\|$/.test(line)) rows.push(line.slice(1, -1).split("|").map((x) => x.trim()));
+      continue;
+    }
+    table();
     if (!line) {
       gap = true; // a list goes on across blank lines
       continue;
@@ -178,6 +192,7 @@ export function renderAnswer(md: string, claims: { claimId: string; tenderId: st
     else if (line) out.push(`<p>${inline(line)}</p>`);
   }
   flush();
+  table();
   return out.join("");
 }
 
@@ -275,6 +290,13 @@ export const fileUrl = (tenderId: string, fileId: string, opts: { page?: number 
   `/files/${encodeURIComponent(tenderId)}/${encodeURIComponent(fileId)}${opts.download ? "?download=1" : ""}${opts.page ? `#page=${opts.page}` : ""}`;
 
 /** A cited value as a person reads it: dates in IST, rupees in lakh/crore, yes/no, years and days. */
+/** A title for a list or a heading. GeM cuts its titles at about 100 letters, often inside a word: end at the last whole one. */
+export const titleLine = (s: string) => (s.trim().length >= 98 && !/[.)]$/.test(s.trim()) ? `${tidyTitle(s.trim().replace(/[\s,]+[^\s,]*$/, ""))}…` : tidyTitle(s));
+/** Without the "N/a" some portals write for an office they do not name. */
+export const buyerLine = (s: string) => s.replace(/(,\s*N\/a)+\s*$/i, "").trim();
+/** What a tender is for, in one line: the items as read, without the rows an older reading ran into, or its title. */
+export const itemLine = (items: string, title: string) => tidyTitle(items.trim() ? claimValue("itemsSummary", items) : title);
+
 export function claimValue(field: string, value: string): string {
   const v = (value ?? "").trim();
   if (!v) return "–";
