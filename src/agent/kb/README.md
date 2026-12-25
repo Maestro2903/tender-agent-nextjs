@@ -6,7 +6,7 @@ and catalogue are illustrative; they do not represent a real business or
 certification. `UDYAM-XX-00-0000000` is intentionally a dummy identifier.
 
 - `client.json`: the starting company record. The live record is edited on the
-  Company page and saved in D1; the gates, System 1 and Ask read the saved one.
+  Company page and saved in Postgres; the gates, System 1 and Ask read the saved one.
 - `catalogue.json`: products for schools, hospitals, offices, hostels and labs.
   System 1 scores every tender against the products that match it here.
 - `public/kb/models/<id>.glb` and `public/kb/images/<id>.png`: a low-poly 3D

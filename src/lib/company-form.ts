@@ -3,6 +3,7 @@
  * tables of records are rows of data-f fields, and the whole record is saved as JSON. Save stays off until
  * something changes, and leaving with unsaved changes asks first.
  */
+import { followSections, guardLeaving } from "./leave-guard";
 import { toast } from "./toast";
 
 type Rec = Record<string, unknown>;
@@ -26,12 +27,13 @@ function readField(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElemen
   return el.value.trim();
 }
 
-// typed loosely: the Worker types in this project redefine Element, which clashes with the DOM's ParentNode
-const fields = (root: { querySelectorAll(sel: string): unknown }, sel: string) => Array.from(root.querySelectorAll(sel) as ArrayLike<unknown>) as unknown as (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[];
+const fields = (root: ParentNode, sel: string) => Array.from(root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel));
 
-export function initCompanyForm() {
+export function initCompanyForm(): () => void {
   const form = document.querySelector("form[data-company]") as HTMLFormElement | null;
-  if (!form) return;
+  if (!form) return () => {};
+  const ac = new AbortController();
+  const { signal } = ac;
   const base = JSON.parse(form.dataset.base!) as Rec;
   const save = form.querySelector("[data-save]") as HTMLButtonElement;
   const cancel = form.querySelector("[data-cancel]") as HTMLButtonElement;
@@ -70,36 +72,25 @@ export function initCompanyForm() {
   form.addEventListener("input", () => {
     showAvg();
     sync();
-  });
-  form.addEventListener("change", sync);
+  }, { signal });
+  form.addEventListener("change", sync, { signal });
 
-  form.addEventListener("click", (e) => {
-    const el = e.target as HTMLElement;
-    const add = el.closest("[data-add]") as HTMLElement | null;
-    if (add) {
-      const key = add.dataset.add!;
-      const tpl = form.querySelector(`template[data-tpl="${key}"]`) as HTMLTemplateElement;
-      const tbody = form.querySelector(`[data-rows="${key}"] tbody`) as HTMLElement;
-      tbody.appendChild(tpl.content.cloneNode(true));
-      (tbody.lastElementChild?.querySelector("input") as HTMLInputElement | null)?.focus();
-      sync();
-      return;
-    }
-    const del = el.closest("[data-del]");
-    if (del) {
-      del.closest("tr")?.remove();
-      showAvg();
-      sync();
-    }
+  // rows added or removed (EditRows)
+  const rows = new MutationObserver(() => {
+    showAvg();
+    sync();
   });
+  form.querySelectorAll("[data-rows] tbody").forEach((t) => rows.observe(t, { childList: true }));
 
-  cancel.addEventListener("click", () => location.reload());
+  cancel.addEventListener("click", () => {
+    dirty = false;
+    location.reload();
+  }, { signal });
 
   form.addEventListener(
     "submit",
     async (e) => {
       e.preventDefault();
-      e.stopImmediatePropagation();
       save.setAttribute("aria-busy", "true");
       save.disabled = true;
       try {
@@ -116,35 +107,8 @@ export function initCompanyForm() {
         save.removeAttribute("aria-busy");
       }
     },
-    true,
+    { signal },
   );
-
-  const onUnload = (e: BeforeUnloadEvent) => {
-    if (dirty) e.preventDefault();
-  };
-  window.addEventListener("beforeunload", onUnload);
-  const onLeave = (e: Event) => {
-    if (dirty && !window.confirm("Leave without saving the company changes?")) e.preventDefault();
-  };
-  document.addEventListener("astro:before-preparation", onLeave);
-  document.addEventListener(
-    "astro:after-swap",
-    () => {
-      window.removeEventListener("beforeunload", onUnload);
-      document.removeEventListener("astro:before-preparation", onLeave);
-    },
-    { once: true },
-  );
-
-  // section list follows the scroll
-  const links = new Map((Array.from(document.querySelectorAll("[data-setnav]")) as HTMLAnchorElement[]).map((a) => [a.dataset.setnav!, a]));
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const en of entries) if (en.isIntersecting) links.forEach((a, id) => a.toggleAttribute("aria-current", id === en.target.id));
-    },
-    { rootMargin: "-20% 0px -70% 0px" },
-  );
-  document.querySelectorAll("section.sset").forEach((s) => io.observe(s));
 
   // upload drop zone: names the chosen files and lights up while dragging
   const drop = document.querySelector("[data-drop]") as HTMLElement | null;
@@ -152,12 +116,12 @@ export function initCompanyForm() {
   const picked = document.querySelector("[data-picked]") as HTMLElement | null;
   if (drop && input && picked) {
     const show = () => (picked.textContent = input.files?.length ? Array.from(input.files).map((f) => f.name).join(", ") : "");
-    input.addEventListener("change", show);
+    input.addEventListener("change", show, { signal });
     drop.addEventListener("dragover", (e) => {
       e.preventDefault();
       drop.classList.add("over");
-    });
-    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    }, { signal });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"), { signal });
     drop.addEventListener("drop", (e) => {
       e.preventDefault();
       drop.classList.remove("over");
@@ -165,6 +129,9 @@ export function initCompanyForm() {
         input.files = e.dataTransfer.files;
         show();
       }
-    });
+    }, { signal });
   }
+
+  const stop = [() => ac.abort(), () => rows.disconnect(), guardLeaving(() => dirty, "Leave without saving the company changes?"), followSections()];
+  return () => stop.forEach((f) => f());
 }

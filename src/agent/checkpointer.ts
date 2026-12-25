@@ -1,6 +1,6 @@
 /**
- * LangGraph checkpointer on Cloudflare D1. The graph saves its state after every step, keyed by
- * thread id (= run id), so a run that is interrupted (deploy, eviction, crash) resumes from the last
+ * LangGraph checkpointer on Postgres. The graph saves its state after every step, keyed by
+ * thread id (= run id), so a run that is interrupted (deploy, sleep, crash) resumes from the last
  * finished step instead of starting over. Same contract as LangGraph's SqliteSaver.
  */
 import type { RunnableConfig } from "@langchain/core/runnables";
@@ -19,6 +19,8 @@ import {
   type CheckpointTuple,
   type PendingWrite,
 } from "@langchain/langgraph-checkpoint";
+
+import type { Database } from "./pg";
 
 const dec = new TextDecoder();
 
@@ -54,8 +56,8 @@ interface WriteRow {
   task_path: string;
 }
 
-export class D1Saver extends BaseCheckpointSaver {
-  constructor(private db: D1Database) {
+export class PgSaver extends BaseCheckpointSaver {
+  constructor(private db: Database) {
     super();
   }
 
@@ -142,7 +144,8 @@ export class D1Saver extends BaseCheckpointSaver {
     const [, meta] = await this.dump(metadata);
     await this.db
       .prepare(
-        "INSERT OR REPLACE INTO checkpoints (thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        `INSERT INTO checkpoints (thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (thread_id, checkpoint_ns, checkpoint_id) DO UPDATE SET parent_checkpoint_id = ?4, type = ?5, checkpoint = ?6, metadata = ?7`,
       )
       .bind(threadId, ns, checkpoint.id, parent, type, cp, meta)
       .run();
@@ -159,9 +162,10 @@ export class D1Saver extends BaseCheckpointSaver {
         const [type, v] = await this.dump(value);
         const idx = WRITES_IDX_MAP[channel] ?? i;
         // Special writes (negative idx) replace; regular writes keep the first value stored.
-        const verb = idx < 0 ? "INSERT OR REPLACE" : "INSERT OR IGNORE";
+        const clash = idx < 0 ? "DO UPDATE SET channel = ?6, type = ?7, value = ?8, task_path = ?9" : "DO NOTHING";
         return this.db
-          .prepare(`${verb} INTO checkpoint_writes (thread_id, checkpoint_ns, checkpoint_id, task_id, idx, channel, type, value, task_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`)
+          .prepare(`INSERT INTO checkpoint_writes (thread_id, checkpoint_ns, checkpoint_id, task_id, idx, channel, type, value, task_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT (thread_id, checkpoint_ns, checkpoint_id, task_id, idx) ${clash}`)
           .bind(threadId, ns, checkpointId, taskId, idx, channel, type, v, taskPath ?? "");
       }),
     );

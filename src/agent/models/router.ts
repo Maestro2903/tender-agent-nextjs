@@ -7,10 +7,8 @@
  *   anthropic/<model>   Anthropic SDK; structured outputs (output_config.format) + prompt caching
  *   gemini/<model>      Google Generative Language REST API with a response JSON schema
  *   openrouter/<model>  OpenRouter chat completions with json_schema response format
- *   workers-ai/<model>  Workers AI through the AI binding (JSON mode); needs no third-party key
  *
- * When the provider for a job has no key set, the call goes to `settings.models.fallback` (Workers AI by
- * default) instead of failing, and the result names the model that really answered.
+ * When the provider for a job has no key set, the call goes to `settings.models.fallback` instead of failing, and the result names the model that really answered.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -109,11 +107,10 @@ function parseJson<T>(text: string, schema?: z.ZodType<T>): T | null {
   }
 }
 
-const KEY_FOR: Record<string, string | null> = {
+const KEY_FOR: Record<string, string> = {
   anthropic: "ANTHROPIC_API_KEY",
   gemini: "GEMINI_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
-  "workers-ai": null,
 };
 
 const split = (id: string) => {
@@ -128,7 +125,6 @@ export class ChatRouter {
 
   private available(id: string): boolean {
     const { provider } = split(id);
-    if (provider === "workers-ai") return !!(this.env as unknown as { AI?: unknown }).AI;
     const key = KEY_FOR[provider];
     return key ? !!secret(this.env, key) : false;
   }
@@ -142,11 +138,9 @@ export class ChatRouter {
     return { id: configured, fellBackFrom: null };
   }
 
-  /** How many characters of tender text a role's model can take (Workers AI models have smaller windows). */
-  budgetChars(role: Role): number {
-    const { provider } = split(this.resolve(role).id);
-    const base = this.settings.read.wholeDocBudgetChars;
-    return provider === "workers-ai" ? Math.min(base, 45_000) : base;
+  /** How many characters of tender text a model call can take. */
+  budgetChars(_role: Role): number {
+    return this.settings.read.wholeDocBudgetChars;
   }
 
   async complete<T = unknown>(role: Role, system: string, turns: ChatTurn[], opts: ChatOptions<T> = {}): Promise<ChatResult<T>> {
@@ -157,7 +151,6 @@ export class ChatRouter {
     if (provider === "anthropic") res = await this.callAnthropic(model, system, turns, opts, role);
     else if (provider === "gemini") res = await this.callGemini(model, system, turns, opts);
     else if (provider === "openrouter") res = await this.callOpenRouter(model, system, turns, opts);
-    else if (provider === "workers-ai") res = await this.callWorkersAi(model, system, turns, opts);
     else throw new ModelUnavailable(`Unknown model provider in "${id}"`);
     res.fellBackFrom = fellBackFrom;
     const price = priceFor(id);
@@ -201,7 +194,7 @@ export class ChatRouter {
       ? await client.beta.messages.parse(params as Parameters<typeof client.beta.messages.parse>[0])
       : await client.beta.messages.stream(params as Parameters<typeof client.beta.messages.stream>[0]).finalMessage();
     if (res.stop_reason === "refusal") {
-      throw new ModelUnavailable(`${model} declined this request${res.stop_details?.category ? ` (${res.stop_details.category})` : ""}`);
+      throw new ModelUnavailable(`${model} declined this request${res.stop_details && "category" in res.stop_details && res.stop_details.category ? ` (${res.stop_details.category})` : ""}`);
     }
     if (res.stop_reason === "max_tokens") {
       throw new ModelUnavailable(`${model} ran out of output tokens (${opts.maxTokens ?? 16_000})`);
@@ -264,40 +257,6 @@ export class ChatRouter {
     };
   }
 
-  // ------------------------------------------------------------ Workers AI
-
-  private async callWorkersAi<T>(model: string, system: string, turns: ChatTurn[], opts: ChatOptions<T>): Promise<ChatResult<T>> {
-    const ai = (this.env as unknown as { AI?: { run(model: string, input: Record<string, unknown>): Promise<WorkersAiResponse> } }).AI;
-    if (!ai) throw new ModelUnavailable("The Workers AI binding (AI) is not configured");
-    const input: Record<string, unknown> = {
-      messages: [{ role: "system", content: system }, ...turns],
-      max_tokens: Math.min(opts.maxTokens ?? 4000, 8000),
-    };
-    if (opts.schema) input.response_format = { type: "json_schema", json_schema: jsonSchemaOf(opts.schema) };
-    let data: WorkersAiResponse;
-    try {
-      data = await ai.run(model, input);
-    } catch (e) {
-      throw new ModelUnavailable(`Workers AI ${model} failed: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    const raw = data.response;
-    const text = typeof raw === "string" ? raw : JSON.stringify(raw ?? "");
-    let parsed: T | null = null;
-    if (opts.schema) {
-      const r = typeof raw === "object" && raw !== null ? opts.schema.safeParse(raw) : null;
-      parsed = r?.success ? r.data : parseJson(text, opts.schema);
-    }
-    return {
-      text,
-      parsed,
-      model: `workers-ai/${model}`,
-      fellBackFrom: null,
-      inputTokens: data.usage?.prompt_tokens ?? 0,
-      outputTokens: data.usage?.completion_tokens ?? 0,
-      costUsd: 0,
-    };
-  }
-
   // ------------------------------------------------------------ OpenRouter
 
   private async callOpenRouter<T>(model: string, system: string, turns: ChatTurn[], opts: ChatOptions<T>): Promise<ChatResult<T>> {
@@ -333,11 +292,6 @@ export class ChatRouter {
       costUsd: data.usage?.cost ?? 0,
     };
   }
-}
-
-export interface WorkersAiResponse {
-  response?: unknown;
-  usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 524, 529]);

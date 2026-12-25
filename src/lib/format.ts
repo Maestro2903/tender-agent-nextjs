@@ -1,7 +1,7 @@
 /** Display helpers. Indian number formatting (en-IN groups by lakh), IST everywhere. */
 import { fmtIst, hoursUntil, istParts } from "../agent/time";
 import { parseIstDatetime } from "../agent/extract/parsers";
-import { DECISION_MODELS, MODEL_OPTIONS } from "../agent/settings";
+import { DECISION_MODELS, MODEL_OPTIONS } from "../agent/settings-options";
 import type { Decision, GateStatus, ModelCost, PortalStatus, Tender, VerifyStatus } from "../agent/types";
 
 export { fmtIst };
@@ -142,7 +142,7 @@ export function renderAnswer(md: string, claims: { claimId: string; tenderId: st
         const label = `${multi ? `${c.tenderId.replace(/^gem-/, "")} · ` : ""}p.${c.page} ${c.fileId}`;
         const title = c.quote ? ` title="${esc(`“${c.quote.slice(0, 240)}”`)}"` : "";
         // Opens the site's PDF viewer at the page, in a new tab, so the conversation stays put.
-        return `<a class="cite" data-astro-prefetch="false" target="_blank" rel="noopener"${title} href="${docViewUrl(c.tenderId, c.fileId, c.page)}">${esc(label)}</a>`;
+        return `<a class="cite" target="_blank" rel="noopener"${title} href="${docViewUrl(c.tenderId, c.fileId, c.page)}">${esc(label)}</a>`;
       })
       .replace(/\[unverified\]/g, '<span class="cite unverified" title="The quote for this citation was not found in the PDF">unverified</span>');
   const out: string[] = [];

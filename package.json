@@ -1,40 +1,45 @@
 {
-  "name": "tender-agent",
+  "name": "tender-agent-nextjs",
   "private": true,
   "type": "module",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "check": "astro sync && tsc --noEmit && astro check",
+    "dev": "next dev -p 3100",
+    "dev:api": "node --env-file=.env --watch --import tsx server/index.ts",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "start:api": "node --import tsx server/index.ts",
+    "check": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "deploy": "astro build && wrangler deploy --config deploy/wrangler.deploy.jsonc",
-    "deploy:egress": "wrangler deploy --config deploy/egress.wrangler.jsonc",
-    "sync": "node scripts/sync-to-production.mjs",
-    "deploy:cf": "astro build && cf deploy --prebuilt"
+    "import": "node --env-file=.env --import tsx scripts/import-local.ts"
+  },
+  "engines": {
+    "node": "24.x"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
-    "@astrojs/cloudflare": "^15.0.0",
-    "@cloudflare/puppeteer": "^3.0.0",
-    "@langchain/core": "^1.5.6",
-    "@langchain/langgraph": "^1.8.1",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@hono/node-server": "^2.2.0",
+    "@langchain/core": "^1.5.7",
+    "@langchain/langgraph": "^1.8.2",
     "@langchain/langgraph-checkpoint": "^1.2.3",
-    "astro": "^7.5.2",
+    "hono": "^5.0.5",
+    "next": "^16.5.3",
     "pdfjs-dist": "^5.7.284",
+    "pg": "^8.23.1",
+    "puppeteer-core": "^26.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "tsx": "^4.23.16",
     "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
-    "@cloudflare/workers-types": "^5.20261217.1",
-    "cf": "^1.2.0",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.176.0",
-    "yaml": "^2.9.1"
-  },
-  "engines": {
-    "node": ">=22.19"
+    "vitest": "^5.1.2"
   }
 }

@@ -1,0 +1,32 @@
+# The backend: a Node web service and its Postgres database. The dashboard is on Vercel (vercel.json).
+services:
+  - type: web
+    name: tender-agent-api
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run start:api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        fromDatabase: { name: tender-agent-db, property: connectionString }
+      - { key: PUBLIC_URL, sync: false }
+      - { key: CRON_SECRET, sync: false }
+      - { key: SESSION_SECRET, sync: false }
+      - { key: DASHBOARD_USER, sync: false }
+      - { key: DASHBOARD_PASSWORD, sync: false }
+      - { key: DEMO_USER, sync: false }
+      - { key: DEMO_PASSWORD, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: OPENROUTER_API_KEY, sync: false }
+      - { key: BROWSERBASE_API_KEY, sync: false }
+      - { key: BROWSERBASE_PROJECT_ID, sync: false }
+databases:
+  - name: tender-agent-db
+    region: singapore
+    plan: free
+    databaseName: tender
+    user: tender

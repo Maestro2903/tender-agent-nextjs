@@ -1,7 +1,7 @@
 /**
- * Lockout for the sign-in form. Failed tries are counted in D1 per address and in total; past the limit
+ * Lockout for the sign-in form. Failed tries are counted in the database per address and in total; past the limit
  * the form refuses to check the password at all until the window passes. A good sign-in clears the
- * address's count. D1 is consistent, so a burst of parallel guesses cannot slip past the count.
+ * address's count. The database is consistent, so a burst of parallel guesses cannot slip past the count.
  */
 import { getDb } from "../agent/db";
 
@@ -11,8 +11,9 @@ export const IN_TOTAL = 60; // failed tries from everywhere per window (slows a 
 
 const since = () => new Date(Date.now() - WINDOW_MIN * 60_000).toISOString();
 
+/** The first hop, as Vercel passes it on. It can be forged by calling the backend directly, which is what IN_TOTAL is for. */
 export function clientAddress(request: Request): string {
-  return request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? "local";
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 }
 
 export async function lockedOut(env: Env, ip: string): Promise<boolean> {

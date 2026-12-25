@@ -1,6 +1,6 @@
 /**
  * Notifications: alerts (a portal needs a person), reminders (unreviewed shortlist, bid deadlines) and
- * run results. Stored in D1 and shown in the dashboard; also posted to a Slack-style webhook when one is
+ * run results. Stored in Postgres and shown in the dashboard; also posted to a Slack-style webhook when one is
  * set in Settings. A `key` makes a notification idempotent (one reminder per slot per day).
  */
 import { getDb } from "./db";

@@ -1,16 +1,14 @@
-/**
- * Where tender files live: an R2 bucket (binding FILES) when the account has R2, otherwise Workers KV
- * (binding FILES_KV, up to 25 MB per value). Same keys either way, so switching is a config change.
- */
+/** Tender PDFs, their read text and company documents, kept in the Postgres table `files`. */
+import { getDb } from "./db";
+import { nowIso } from "./time";
 
 export interface StoredFile {
-  body: ReadableStream;
+  body: Uint8Array;
   contentType: string;
   etag: string;
 }
 
 export interface FileStore {
-  readonly kind: "r2" | "kv";
   readonly maxBytes: number;
   put(key: string, data: Uint8Array | string, contentType: string): Promise<void>;
   bytes(key: string): Promise<Uint8Array | null>;
@@ -19,56 +17,33 @@ export interface FileStore {
   delete(key: string): Promise<void>;
 }
 
-class R2Files implements FileStore {
-  readonly kind = "r2";
-  readonly maxBytes = 40 * 1024 * 1024;
-  constructor(private bucket: R2Bucket) {}
-  async put(key: string, data: Uint8Array | string, contentType: string) {
-    await this.bucket.put(key, data, { httpMetadata: { contentType } });
-  }
-  async bytes(key: string) {
-    const o = await this.bucket.get(key);
-    return o ? new Uint8Array(await o.arrayBuffer()) : null;
-  }
-  async json<T>(key: string) {
-    const o = await this.bucket.get(key);
-    return o ? ((await o.json()) as T) : null;
-  }
-  async stream(key: string) {
-    const o = await this.bucket.get(key);
-    return o ? { body: o.body, contentType: o.httpMetadata?.contentType ?? "application/octet-stream", etag: o.httpEtag } : null;
-  }
-  async delete(key: string) {
-    await this.bucket.delete(key);
-  }
-}
-
-class KvFiles implements FileStore {
-  readonly kind = "kv";
-  readonly maxBytes = 24 * 1024 * 1024;
-  constructor(private kv: KVNamespace) {}
-  async put(key: string, data: Uint8Array | string, contentType: string) {
-    await this.kv.put(key, data, { metadata: { contentType } });
-  }
-  async bytes(key: string) {
-    const v = await this.kv.get(key, "arrayBuffer");
-    return v ? new Uint8Array(v) : null;
-  }
-  async json<T>(key: string) {
-    return (await this.kv.get(key, "json")) as T | null;
-  }
-  async stream(key: string) {
-    const r = await this.kv.getWithMetadata<{ contentType?: string }>(key, "stream");
-    return r.value ? { body: r.value, contentType: r.metadata?.contentType ?? "application/octet-stream", etag: `"${key.length}-${key.slice(-12)}"` } : null;
-  }
-  async delete(key: string) {
-    await this.kv.delete(key);
-  }
-}
+type Row = { content_type: string; bytes: Buffer; updated_at: string };
 
 export function files(env: Env): FileStore {
-  const e = env as unknown as { FILES?: R2Bucket; FILES_KV?: KVNamespace };
-  if (e.FILES) return new R2Files(e.FILES);
-  if (e.FILES_KV) return new KvFiles(e.FILES_KV);
-  throw new Error("No file storage configured: bind an R2 bucket as FILES or a KV namespace as FILES_KV");
+  const row = async (key: string) => (await getDb(env)).prepare("SELECT content_type, bytes, updated_at FROM files WHERE key = ?1").bind(key).first<Row>();
+  return {
+    maxBytes: 24 * 1024 * 1024,
+    async put(key, data, contentType) {
+      const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+      await (await getDb(env))
+        .prepare("INSERT INTO files (key, content_type, bytes, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(key) DO UPDATE SET content_type = ?2, bytes = ?3, updated_at = ?4")
+        .bind(key, contentType, buf, nowIso())
+        .run();
+    },
+    async bytes(key) {
+      const r = await row(key);
+      return r ? new Uint8Array(r.bytes) : null;
+    },
+    async json<T>(key: string) {
+      const r = await row(key);
+      return r ? (JSON.parse(r.bytes.toString("utf8")) as T) : null;
+    },
+    async stream(key) {
+      const r = await row(key);
+      return r ? { body: new Uint8Array(r.bytes), contentType: r.content_type, etag: `"${r.bytes.length}-${Date.parse(r.updated_at) || 0}"` } : null;
+    },
+    async delete(key) {
+      await (await getDb(env)).prepare("DELETE FROM files WHERE key = ?1").bind(key).run();
+    },
+  };
 }

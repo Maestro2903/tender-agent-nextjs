@@ -1,15 +1,12 @@
 /**
- * The browser layer: one interface, the backend is a setting.
- *   browserbase  hosted Chrome from Browserbase: a session from its REST API, driven over a CDP WebSocket
- *                that the Worker opens itself (BROWSERBASE_API_KEY, BROWSERBASE_PROJECT_ID)
- *   cloudflare   Browser Run, headless Chrome on Cloudflare's network, through the BROWSER binding
- * If the chosen backend is not configured, the other one is used.
+ * The browser layer, used only when a portal's public feed is gone: hosted Chrome from Browserbase, a
+ * session from its REST API driven over CDP (BROWSERBASE_API_KEY, BROWSERBASE_PROJECT_ID).
  *
  * The model never sees raw HTML. It gets an accessibility-style snapshot where every interactive
  * element has a short ref (e1, e2, ...), refreshed after every action, and it may only send one of a few
  * allow-listed commands. CAPTCHA, login, payment and bid controls are never touched.
  */
-import puppeteer, { type Browser, type ConnectionTransport, type Page } from "@cloudflare/puppeteer";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { secret } from "../settings";
 
 export interface SnapshotItem {
@@ -33,51 +30,8 @@ export class BrowserUnavailable extends Error {}
 
 const FORBIDDEN = /captcha|login|log in|sign in|password|otp|pay|bid submission|submit bid|register/i;
 
-/** CDP over a WebSocket the Worker opens itself (fetch with an Upgrade header). */
-class WorkerWebSocketTransport implements ConnectionTransport {
-  onmessage?: (message: string) => void;
-  onclose?: () => void;
-  private dec = new TextDecoder();
-
-  private constructor(private ws: WebSocket) {
-    ws.addEventListener("message", (e: MessageEvent) => this.onmessage?.(typeof e.data === "string" ? e.data : this.dec.decode(e.data as ArrayBuffer)));
-    ws.addEventListener("close", () => this.onclose?.());
-    ws.addEventListener("error", () => this.onclose?.());
-  }
-
-  static async open(url: string): Promise<WorkerWebSocketTransport> {
-    const res = await fetch(url.replace(/^wss:/, "https:").replace(/^ws:/, "http:"), { headers: { Upgrade: "websocket" } });
-    const ws = (res as Response & { webSocket?: WebSocket | null }).webSocket;
-    if (!ws) throw new BrowserUnavailable(`Browser WebSocket was refused (HTTP ${res.status})`);
-    ws.accept();
-    return new WorkerWebSocketTransport(ws);
-  }
-
-  send(message: string) {
-    this.ws.send(message);
-  }
-
-  close() {
-    try {
-      this.ws.close();
-    } catch {
-      // already closed
-    }
-  }
-}
-
 class PuppeteerBrowser implements BrowserSession {
   private constructor(private browser: Browser, private page: Page, private release: () => Promise<void>) {}
-
-  /** Cloudflare Browser Run through the BROWSER binding. */
-  static async cloudflare(env: Env): Promise<PuppeteerBrowser> {
-    const binding = (env as unknown as { BROWSER?: unknown }).BROWSER;
-    if (!binding) throw new BrowserUnavailable("No BROWSER binding configured");
-    const browser = await puppeteer.launch(binding as Parameters<typeof puppeteer.launch>[0], { keep_alive: 60_000 });
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1366, height: 900 });
-    return new PuppeteerBrowser(browser, page, async () => undefined);
-  }
 
   /** A Browserbase session, created over its REST API and driven over CDP. */
   static async browserbase(env: Env): Promise<PuppeteerBrowser> {
@@ -101,8 +55,7 @@ class PuppeteerBrowser implements BrowserSession {
       }).catch(() => undefined);
     };
     try {
-      const transport = await WorkerWebSocketTransport.open(session.connectUrl);
-      const browser = await puppeteer.connect({ transport, defaultViewport: null } as Parameters<typeof puppeteer.connect>[0]);
+      const browser = await puppeteer.connect({ browserWSEndpoint: session.connectUrl, defaultViewport: null });
       const pages = await browser.pages();
       const page = pages[0] ?? (await browser.newPage());
       return new PuppeteerBrowser(browser, page, release);
@@ -170,9 +123,6 @@ class PuppeteerBrowser implements BrowserSession {
 
 export async function openBrowser(env: Env, backend: string): Promise<BrowserSession> {
   if (backend === "off") throw new BrowserUnavailable("The browser backend is switched off in Settings");
-  const hasBrowserbase = !!secret(env, "BROWSERBASE_API_KEY") && !!secret(env, "BROWSERBASE_PROJECT_ID");
-  if (backend === "browserbase" && hasBrowserbase) return PuppeteerBrowser.browserbase(env);
-  if (backend === "cloudflare" || !hasBrowserbase) return PuppeteerBrowser.cloudflare(env);
   return PuppeteerBrowser.browserbase(env);
 }
 

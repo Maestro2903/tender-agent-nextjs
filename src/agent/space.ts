@@ -10,7 +10,7 @@ import { clientSummary } from "./kb";
 import { companyDocContext, loadCompany } from "./kb/company";
 import { systemPrompt } from "./prompts";
 import { BM25, tokenize } from "./kb/bm25";
-import runbook from "./memory/RUNBOOK.md?raw";
+import { runbook } from "./text";
 import { ChatRouter, RunBudget, type ChatTurn } from "./models/router";
 import type { Settings } from "./settings";
 import { TenderStore } from "./store";

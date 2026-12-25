@@ -12,9 +12,9 @@ import type { Thresholds } from "../settings";
 import type { Claim, Explanation, ReadResult, Tender } from "../types";
 import { isVerified } from "../types";
 import { verifyClaims } from "../verify/verifier";
+import { SECTIONS } from "../labels";
 import { allChunks, docBlock, selectChunks } from "../extract/select";
 
-export const SECTIONS = ["What is being asked", "What fits", "What doesn't", "Why this decision"] as const;
 
 const Payload = z.object({
   sections: z.array(

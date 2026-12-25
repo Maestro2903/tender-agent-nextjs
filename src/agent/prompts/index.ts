@@ -11,16 +11,15 @@
  * The tender text, the catalogue matches and the question go in the user turn, after the cached prefix.
  * Change a prompt file and bump PROMPT_VERSION, so results can be traced to the prompt that made them.
  */
-import agent from "./agent.md?raw";
-import ask from "./ask.md?raw";
-import browser from "./browser.md?raw";
-import explain from "./explain.md?raw";
-import extract from "./extract.md?raw";
-import score from "./score.md?raw";
+
+import { readText } from "../text";
+
+const load = (name: string) => readText(`prompts/${name}.md`);
+const agent = load("agent");
 
 export const PROMPT_VERSION = "p-2026-12-19";
 
-const TASKS = { extract, explain, ask, score, browser } as const;
+const TASKS = { extract: load("extract"), explain: load("explain"), ask: load("ask"), score: load("score"), browser: load("browser") } as const;
 export type PromptTask = keyof typeof TASKS;
 
 /** The full system prompt for a task. `company` is the company profile text, for tasks that need it. */

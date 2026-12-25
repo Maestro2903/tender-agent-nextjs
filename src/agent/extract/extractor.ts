@@ -10,6 +10,7 @@ import type { BoqLine, Claim, ReadResult, Tender, TenderFields } from "../types"
 import { emptyFields, isVerified } from "../types";
 import { verifyClaims } from "../verify/verifier";
 import { formatNumericClaimValue, parseBool, parseInrAmount, parseIntLoose, parseIstDatetime, parseNumber } from "./parsers";
+import { FIELD_LABELS } from "../labels";
 import { allChunks, docBlock, selectChunks } from "./select";
 
 type Kind = "datetime" | "inr" | "bool" | "float" | "int" | "str";
@@ -50,26 +51,6 @@ const HEADER_TO_FIELD: Record<string, FieldName> = {
 };
 
 /** Field labels a person sees. */
-export const FIELD_LABELS: Record<string, string> = {
-  bidEndAt: "Bid closes",
-  bidOpenAt: "Bid opens",
-  prebidAt: "Pre-bid meeting",
-  emdAmountInr: "EMD",
-  emdExemptMse: "EMD exempt for MSE",
-  estimatedValueInr: "Estimated value",
-  minTurnoverInr: "Minimum turnover",
-  oemTurnoverInr: "OEM turnover",
-  pastExperienceYears: "Past experience",
-  mseRelaxation: "MSE relaxation",
-  startupRelaxation: "Startup relaxation",
-  bisIsiRequired: "BIS / ISI required",
-  oemAuthorisationRequired: "OEM authorisation",
-  deliveryLocation: "Delivery location",
-  deliveryDays: "Delivery period",
-  totalQuantity: "Total quantity",
-  itemsSummary: "Items",
-  boq: "BoQ line",
-};
 
 const Cited = z.object({ value: z.string(), quote: z.string(), file_id: z.string(), page: z.number().int() }).nullable();
 

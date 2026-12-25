@@ -1,6 +1,6 @@
 /**
  * The company's own knowledge, fed by people in the app (the RAG side about "us"):
- *  - the profile record (turnover, licences, past orders, capacity...), stored in D1 and edited on the
+ *  - the profile record (turnover, licences, past orders, capacity...), stored in Postgres and edited on the
  *    Company page; client.json is only its starting point. loadCompany() puts the saved record into the
  *    knowledge base, so the eligibility gates, System 1 and the Ask agent all read the same facts.
  *  - company documents (brochures, certificates, work orders, financials): uploaded files whose text is
@@ -11,6 +11,7 @@ import { files } from "../files";
 import { isPdf, readPdf } from "../read/pdf";
 import { nowIso } from "../time";
 import { BM25, tokenize } from "./bm25";
+import { DOC_KINDS } from "../labels";
 import clientJson from "./client.json";
 import { getKb, type ClientProfile } from "./index";
 
@@ -41,14 +42,6 @@ export async function saveCompany(env: Env, profile: ClientProfile, by: string):
 
 // ------------------------------------------------------------------ documents
 
-export const DOC_KINDS: Record<string, string> = {
-  brochure: "Brochure or catalogue",
-  certificate: "Certificate or licence",
-  work_order: "Work order or completion",
-  financial: "Financial statement",
-  test_report: "Test report",
-  other: "Other",
-};
 
 export interface Passage {
   page: number;
@@ -69,7 +62,7 @@ export interface CompanyDoc {
 }
 
 const MAX_PASSAGE = 1400;
-const MAX_TOTAL_CHARS = 600_000; // a D1 row stays well under its size limit
+const MAX_TOTAL_CHARS = 600_000; // the row stays well under its size limit
 
 /** Split page text into passages of about MAX_PASSAGE characters, on paragraph or sentence breaks. */
 export function toPassages(pages: { number: number; text: string }[]): Passage[] {
@@ -140,7 +133,7 @@ export async function addCompanyDoc(env: Env, file: { name: string; type: string
 export async function listCompanyDocs(env: Env): Promise<CompanyDoc[]> {
   const db = await getDb(env);
   const r = await db
-    .prepare("SELECT id, name, kind, mime, bytes, pages, scanned, created_at, created_by, json_array_length(passages) AS passageCount FROM company_docs ORDER BY created_at DESC")
+    .prepare("SELECT id, name, kind, mime, bytes, pages, scanned, created_at, created_by, json_array_length(passages::json) AS \"passageCount\" FROM company_docs ORDER BY created_at DESC")
     .all<CompanyDoc>();
   return r.results;
 }

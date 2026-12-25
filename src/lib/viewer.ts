@@ -206,15 +206,10 @@ function openFull(stage: HTMLElement) {
     document.documentElement.classList.remove("v3d-open");
     dialog.remove();
   });
-  // A page swap removes the body; make sure the open dialog goes with it cleanly.
-  document.addEventListener("astro:before-swap", close, { once: true });
 }
 
-let enabled = false;
-
-export function enable3d() {
-  if (enabled) return; // pages share this module; one listener serves them all
-  enabled = true;
+export function enable3d(): () => void {
+  const ac = new AbortController();
   document.addEventListener("click", async (e) => {
     const el = e.target as HTMLElement;
     const fullBtn = el.closest<HTMLButtonElement>(".full3d");
@@ -238,5 +233,9 @@ export function enable3d() {
     } catch {
       btn.textContent = "3D unavailable";
     }
-  });
+  }, { signal: ac.signal });
+  return () => {
+    ac.abort();
+    document.querySelector<HTMLDialogElement>("dialog.viewer3d")?.close(); // leaving the page closes the full view
+  };
 }

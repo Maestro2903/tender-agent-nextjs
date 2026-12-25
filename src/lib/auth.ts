@@ -1,10 +1,9 @@
 /**
- * Dashboard sign-in: a login ID (DASHBOARD_USER) and password (DASHBOARD_PASSWORD), both Worker secrets.
+ * Dashboard sign-in: a login ID (DASHBOARD_USER) and password (DASHBOARD_PASSWORD), both backend environment variables.
  * An optional second login (DEMO_USER, DEMO_PASSWORD) is read-only: it can look at everything and ask a
- * few questions a day, but every change is refused (see middleware.ts). It is the one to share.
+ * few questions a day, but every change is refused (see server/index.ts). It is the one to share.
  * The session is an HMAC-signed cookie (SESSION_SECRET) carrying the login ID and its role, so decisions
  * are recorded against who made them.
- * For single sign-on, put the Worker behind Cloudflare Access instead; this stays as a second lock.
  */
 import { secret } from "../agent/settings";
 
@@ -14,7 +13,7 @@ export interface Session {
   name: string;
   role: Role;
 }
-const MAX_AGE_S = 30 * 24 * 3600;
+export const MAX_AGE_S = 30 * 24 * 3600;
 const enc = new TextEncoder();
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -25,7 +24,7 @@ async function hmac(key: string, data: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(data))));
 }
 
-function timingSafeEqual(a: string, b: string): boolean {
+export function sameSecret(a: string, b: string): boolean {
   const x = enc.encode(a);
   const y = enc.encode(b);
   let diff = x.length ^ y.length;
@@ -48,7 +47,7 @@ export async function readSession(env: Env, cookie: string | undefined): Promise
   const [payload, sig] = cookie.split(".");
   if (!payload || !sig) return null;
   const key = sessionKey(env) ?? "dev-only";
-  if (!timingSafeEqual(sig, await hmac(key, payload))) return null;
+  if (!sameSecret(sig, await hmac(key, payload))) return null;
   try {
     const data = JSON.parse(new TextDecoder().decode(fromB64url(payload))) as { n: string; r?: Role; e: number };
     if (data.e <= Date.now() / 1000) return null;
@@ -61,10 +60,10 @@ export async function readSession(env: Env, cookie: string | undefined): Promise
 export function checkPassword(env: Env, given: string): boolean {
   const expected = secret(env, "DASHBOARD_PASSWORD");
   if (!expected) return false;
-  return timingSafeEqual(given, expected);
+  return sameSecret(given, expected);
 }
 
-const sameId = (a: string, b: string) => timingSafeEqual(a.trim().toLowerCase(), b.trim().toLowerCase());
+const sameId = (a: string, b: string) => sameSecret(a.trim().toLowerCase(), b.trim().toLowerCase());
 
 /**
  * Login ID (case-insensitive) and password, both compared in constant time. Returns the role, or null.
@@ -76,7 +75,7 @@ export function checkLogin(env: Env, id: string, password: string): Role | null 
   if (idOk && checkPassword(env, password)) return "admin";
   const demoId = secret(env, "DEMO_USER");
   const demoPass = secret(env, "DEMO_PASSWORD");
-  if (demoId && demoPass && sameId(id, demoId) && timingSafeEqual(password, demoPass)) return "viewer";
+  if (demoId && demoPass && sameId(id, demoId) && sameSecret(password, demoPass)) return "viewer";
   return null;
 }
 
@@ -87,8 +86,6 @@ export function loginName(env: Env, role: Role, typed: string): string {
 }
 
 export const passwordConfigured = (env: Env) => !!secret(env, "DASHBOARD_PASSWORD");
-
-export const cookieOptions = (secure: boolean) => ({ path: "/", httpOnly: true, sameSite: "lax" as const, secure, maxAge: MAX_AGE_S });
 
 export const initials = (name: string) =>
   name

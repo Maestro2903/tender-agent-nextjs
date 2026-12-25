@@ -7,10 +7,9 @@
  * - triage: System 1 scores every collected tender from its listing alone, so every tender on the board
  *   has a score. Ones that are not our product are set aside there; the rest are read in full, best first.
  *
- * - The checkpointer (D1) saves the state after every step; the Durable Object advances the graph one
- *   step at a time (interruptAfter "*") on alarms, so no single invocation runs long and a restart
- *   resumes at the step it stopped on.
- * - State stays small (ids, counts, cursors). Tenders live in D1, files in R2.
+ * - The checkpointer (Postgres) saves the state after every step; the director advances the graph one
+ *   step at a time (interruptAfter "*"), so a restart resumes at the step it stopped on.
+ * - State stays small (ids, counts, cursors). Tenders and files live in Postgres.
  * - Every per-tender step is idempotent: it records the tender version it last completed for and skips
  *   itself on a resume, so nothing is downloaded, read or paid for twice.
  * - One tender failing never stops the run: the error is recorded on that tender and the run goes on.
@@ -19,15 +18,14 @@ import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { collectGepnic } from "./collect/gepnic";
 import { collectGepnicFeed } from "./collect/gepnic-feed";
 import { gemCorrigendum, gemCursor, gemDownload, gemSearchSlice, GEM_BASE, type GemCursor } from "./collect/gem";
-import { PacedClient, PortalAccessError, portalFetch } from "./collect/http";
+import { PacedClient, PortalAccessError } from "./collect/http";
 import { getDb } from "./db";
 import { explain } from "./explain/explainer";
 import { extractFields } from "./extract/extractor";
 import { parseIstDatetime } from "./extract/parsers";
 import { getKb, type KnowledgeBase } from "./kb";
 import { Ledger } from "./ledger";
-import memoryMap from "./memory/MAP.md?raw";
-import runbook from "./memory/RUNBOOK.md?raw";
+import { memoryMap, runbook } from "./text";
 import { ChatRouter, RunBudget } from "./models/router";
 import { JevScorer, LLMScorer, type Scorer } from "./models/scorers";
 import { notify } from "./notify";
@@ -275,7 +273,7 @@ async function collect(ctx: RunContext, state: State): Promise<Update> {
   // GeM: time-sliced keyword search
   const base = cfg.baseUrl.replace(/\/$/, "") || GEM_BASE;
   const budget = { remaining: state.budgets[cfg.portal] ?? cfg.maxRequests };
-  const client = new PacedClient(cfg.portal, cfg.minDelayS * 1000, budget, portalFetch(ctx.env));
+  const client = new PacedClient(cfg.portal, cfg.minDelayS * 1000, budget);
   let cursor = state.gem ?? gemCursor(keywords);
   if (!state.gem) await ctx.event("collect", `${label}: searching ${cursor.queries.length} keywords`, { portal: cfg.portal });
   let merged = state.changes; // everything stored so far survives an error later in this step
@@ -450,8 +448,7 @@ async function plan(ctx: RunContext, state: State): Promise<Update> {
         if (!t) return null;
         const s = t.scorecard;
         if (s?.stage === "listing" && s.decision !== "queued" && done(t, "triage")) return null;
-        // a portal switched off here is collected and read elsewhere (GeM only answers Indian networks, so the
-        // agent on a computer in India reads it and syncs); downloading its documents from here would fail
+        // a portal switched off here is collected and read elsewhere ; downloading its documents from here would fail
         const cfg = ctx.settings.portals.find((p) => p.portal === t.listing.portal);
         if (cfg && !cfg.enabled && !t.documents.length) {
           elsewhere++;
@@ -469,7 +466,7 @@ async function plan(ctx: RunContext, state: State): Promise<Update> {
   const set = state.triaged?.setAside ?? 0;
   await ctx.event(
     "plan",
-    `${queue.length} tenders to read in full${set ? ` (${set} set aside from their listings)` : ""}${left ? `; ${left} wait for the next run (limit ${ctx.settings.maxTendersPerRun} per run)` : ""}${elsewhere ? `; ${elsewhere} from portals switched off here are left for the agent that collects them` : ""}`,
+    `${queue.length} tenders to read in full${set ? ` (${set} set aside from their listings)` : ""}${left ? `; ${left} wait for the next run (limit ${ctx.settings.maxTendersPerRun} per run)` : ""}${elsewhere ? `; ${elsewhere} from portals switched off here are left until the portal is switched on` : ""}`,
   );
   await ctx.progress("processing", 0, queue.length);
   return { queue, total: queue.length, current: null };
@@ -527,7 +524,7 @@ async function download(ctx: RunContext, state: State): Promise<Update> {
     }
     const cfg = ctx.settings.portals.find((p) => p.portal === portal);
     const budget = { remaining: state.budgets[portal] ?? cfg?.maxRequests ?? 80 };
-    const client = new PacedClient(portal, (cfg?.minDelayS ?? 3) * 1000, budget, portalFetch(ctx.env));
+    const client = new PacedClient(portal, (cfg?.minDelayS ?? 3) * 1000, budget);
     try {
       const { docs: fetched, skipped } = await gemDownload(client, t.listing);
       const limit = ctx.store.maxFileBytes;
@@ -611,7 +608,7 @@ async function readDocs(ctx: RunContext, state: State): Promise<Update> {
 /** A tender added by link starts with only a bid id: fill the listing from the bid PDF's header. */
 function enrichFromHeader(t: Tender, h: Record<string, string>) {
   const l = t.listing;
-  if (h.bid_number && (!l.refNo || l.refNo === l.portalId)) l.refNo = h.bid_number;
+  if (h.bid_number && (!l.refNo || l.refNo === l.portalId || l.refNo.startsWith("upload-"))) l.refNo = h.bid_number;
   if (h.item_category && !l.title) l.title = cleanList(h.item_category).slice(0, 500);
   if (!l.buyerOrg) l.buyerOrg = [h.office, h.organisation].filter(Boolean).join(", ") || h.ministry || "";
   if (!l.buyerDept && h.department) l.buyerDept = h.department;

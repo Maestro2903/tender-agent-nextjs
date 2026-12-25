@@ -2,7 +2,7 @@
  * Toasts, after Sonner (emilkowalski/sonner, the toaster most open-source dashboards use): a stack in the
  * bottom-right corner, newest at the bottom, each with an icon, a title, optional text and one action.
  * They leave by themselves after a few seconds and wait while the pointer is over them. The stack lives
- * on <html>, outside <body>, so a page swap by the router keeps it.
+ * on <html>, outside <body>, so moving between pages keeps it.
  */
 export type Tone = "ok" | "info" | "warn" | "bad";
 export interface ToastOptions {
@@ -68,35 +68,13 @@ export function toast(title: string, opts: ToastOptions = {}) {
   t.querySelector(".t-act")?.addEventListener("click", close);
 }
 
-/**
- * A page asks for a toast by rendering <template data-flash="Title" data-flash-text=".." data-flash-tone="ok">
- * (after a form posts back with ?saved=1, say). The toast shows once, and the query flag is dropped from
- * the address so a reload does not repeat it.
- */
-export function flashFromPage() {
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-flash]"))) {
-    toast(el.dataset.flash!, { text: el.dataset.flashText, tone: (el.dataset.flashTone as Tone) || "ok" });
-    el.remove();
-  }
-  const url = new URL(location.href);
-  let changed = false;
-  for (const k of ["saved", "rescore", "queued"]) {
-    if (url.searchParams.has(k)) {
-      url.searchParams.delete(k);
-      changed = true;
-    }
-  }
-  if (changed) history.replaceState(history.state, "", url);
-}
-
 /** New notifications (alerts, reminders, run results) pop up as toasts on whatever page is open. */
 let lastId = -1;
 let pollTimer = 0;
-export function watchNotifications() {
-  const body = document.body;
-  const fromPage = Number(body.dataset.lastNote ?? 0);
+export function watchNotifications(fromPage: number): () => void {
   if (lastId < 0 || fromPage > lastId) lastId = fromPage;
   clearTimeout(pollTimer);
+  let gone = false;
   const poll = async () => {
     if (document.visibilityState === "visible") {
       try {
@@ -119,7 +97,11 @@ export function watchNotifications() {
         }
       } catch {}
     }
-    pollTimer = window.setTimeout(poll, 30_000);
+    if (!gone) pollTimer = window.setTimeout(poll, 30_000);
   };
   pollTimer = window.setTimeout(poll, 15_000);
+  return () => {
+    gone = true;
+    clearTimeout(pollTimer);
+  };
 }

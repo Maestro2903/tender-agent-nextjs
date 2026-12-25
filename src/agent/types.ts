@@ -59,7 +59,7 @@ export interface DocumentFile {
   fileId: string; // stable within a tender: "bid", "atc-1", "spec-1"
   kind: DocKind;
   sourceUrl: string;
-  key: string; // R2 object key
+  key: string; // key in the files table
   sha256: string;
   mime: string;
   bytes: number;

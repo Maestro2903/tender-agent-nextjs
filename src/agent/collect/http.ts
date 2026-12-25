@@ -14,19 +14,17 @@ export class PortalAccessError extends Error {
 export const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
-// One clock per portal for the whole isolate, so a new session never fires straight after the last one.
+// One clock per portal for the whole process, so a new session never fires straight after the last one.
 const lastRequestAt = new Map<string, number>();
 
-type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
-
-/**
- * How portal requests leave Cloudflare. In production they go through the EGRESS service binding, a
- * private Worker pinned near Mumbai (GeM refuses Cloudflare locations outside India); locally, plain fetch.
- */
-export function portalFetch(env: Env): FetchFn {
-  const egress = (env as unknown as { EGRESS?: { fetch(input: string, init?: RequestInit): Promise<Response> } }).EGRESS;
-  return egress ? (url, init) => egress.fetch(url, init) : (url, init) => fetch(url, init);
+/** "fetch failed" hides why; the cause says it (refused, timed out, unknown host). */
+function reason(e: unknown): string {
+  const cause = e instanceof Error ? (e.cause as { code?: string } | undefined) : undefined;
+  if (cause?.code === "ECONNREFUSED") return "the portal refused the connection from this server's network";
+  return cause?.code ?? (e instanceof Error ? e.message : String(e));
 }
+
+type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
 export class PacedClient {
   private cookies = new Map<string, string>();
@@ -79,7 +77,7 @@ export class PacedClient {
       }
     }
     if (!res) {
-      throw new PortalAccessError("down", `${this.portal} request failed after 3 tries: ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`);
+      throw new PortalAccessError("down", `${this.portal} request failed after 3 tries: ${reason(lastErr)}`);
     }
     for (const c of res.headers.getSetCookie?.() ?? []) {
       const [pair] = c.split(";");
@@ -89,10 +87,6 @@ export class PacedClient {
     if (res.status === 403) throw new PortalAccessError("challenged", `${this.portal} returned HTTP 403`);
     if (res.status === 401) throw new PortalAccessError("login_required", `${this.portal} requires authentication`);
     if (res.status === 429) throw new PortalAccessError("rate_limited", `${this.portal} returned HTTP 429`);
-    // 521/522/523/530 come from Cloudflare itself: the portal refused or dropped the connection from Cloudflare's network
-    if ([521, 522, 523, 530].includes(res.status)) {
-      throw new PortalAccessError("down", `${this.portal} refused the connection from Cloudflare's network (HTTP ${res.status}). It only answers some networks; collect this portal with the agent running on a computer in India and sync`);
-    }
     if (res.status >= 500) throw new PortalAccessError("down", `${this.portal} returned HTTP ${res.status}`);
     if (!res.ok) throw new PortalAccessError("drifted", `${this.portal} returned unexpected HTTP ${res.status}`);
     return res;

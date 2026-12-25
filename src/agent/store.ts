@@ -1,17 +1,15 @@
 /**
- * Tender storage: one D1 row per tender (the full record as JSON plus a few columns the board filters
- * on) and one file "folder" per tender (R2, or KV when the account has no R2) for the PDFs and read results:
+ * Tender storage: one Postgres row per tender (the full record as JSON plus a few columns the board filters
+ * on) and one file "folder" per tender (see files.ts) for the PDFs and read results:
  *
  *   tenders/<tender_id>/v<version>/<file_id>.pdf    source document
  *   tenders/<tender_id>/read/<file_id>.json         page text, chunks, header fields, links
- *   tenders/<tender_id>/read/<file_id>.md           full markdown with <!-- page: N --> anchors
  *
  * The agent never writes the human decision columns (human_*): only the dashboard's decide action does.
  */
 import { TRIAGE_RULES } from "./score/triage";
 import { getDb } from "./db";
 import { files, type StoredFile } from "./files";
-import { pagesToMarkdown } from "./read/pdf";
 import type { DocumentFile, Listing, ReadResult, Tender } from "./types";
 import { emptyFields } from "./types";
 import { nowIso } from "./time";
@@ -215,7 +213,6 @@ export class TenderStore {
     const base = `tenders/${r.tenderId}/read/${r.fileId}`;
     const fs = files(this.env);
     await fs.put(`${base}.json`, JSON.stringify(r), "application/json");
-    await fs.put(`${base}.md`, pagesToMarkdown(r.pages), "text/markdown; charset=utf-8");
   }
 
   async loadRead(tenderId: string, fileId: string): Promise<ReadResult | null> {
@@ -234,7 +231,7 @@ export class TenderStore {
     const rows = await db
       .prepare(
         `SELECT tender_id, data FROM tenders WHERE duplicate_of IS NULL AND (bid_end_at IS NULL OR bid_end_at > ?1)
-         AND (decision IS NULL OR escalate = 1 OR status IN ('new', 'updated') OR json_extract(data, '$.scorecard.stage') = 'listing')
+         AND (decision IS NULL OR escalate = 1 OR status IN ('new', 'updated') OR data LIKE '%"stage":"listing"%')
          ORDER BY bid_end_at LIMIT 400`,
       )
       .bind(now)

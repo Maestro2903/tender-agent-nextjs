@@ -1,14 +1,15 @@
 /**
- * The run director: a Durable Object that owns "the current run".
+ * The run director: one per process, it owns "the current run".
  *
  * - One run at a time. Starting a run while one is going returns the running one.
- * - It advances the LangGraph graph in short slices on alarms: every step is checkpointed to D1
- *   (interruptAfter "*"), each alarm runs steps for at most ~45 s, then schedules the next alarm. No
- *   invocation runs long, and an eviction, deploy or crash simply resumes at the last finished step.
- * - Alarms retry automatically; after 5 failed alarms in a row the run is marked failed.
+ * - It advances the LangGraph graph step by step; every step is checkpointed to Postgres. The run in
+ *   progress is a row in agent_state, so after a deploy, crash or sleep resume() continues it at the last
+ *   finished step.
+ * - A failed step is retried with a pause; after 5 failures in a row the run is marked failed.
+ * - Render's free plan stops a service after 15 minutes without a request, even mid-run, so while a run is
+ *   going the director requests its own /health every few minutes. When no run is going it lets it sleep.
  */
-import { DurableObject } from "cloudflare:workers";
-import { D1Saver } from "./checkpointer";
+import { PgSaver } from "./checkpointer";
 import { getDb } from "./db";
 import { buildGraph, RunContext } from "./graph";
 import { Ledger, newRun } from "./ledger";
@@ -18,7 +19,8 @@ import { loadSettings } from "./settings";
 import { nowIso } from "./time";
 import type { PortalResult, RunSummary, RunTrigger } from "./types";
 
-const SLICE_MS = 45_000;
+const SLICE_MS = 45_000; // progress is saved and a stop is noticed at least this often
+const KEEP_AWAKE_MS = 5 * 60_000;
 const MAX_FAILURES = 5;
 
 interface Current {
@@ -30,13 +32,69 @@ interface Current {
   baseUrl?: string;
 }
 
-export class TenderAgent extends DurableObject<Env> {
+export class TenderAgent {
+  private timer: NodeJS.Timeout | null = null;
+  private awake: NodeJS.Timeout | null = null;
+  private working = false;
+  private starting: Promise<unknown> = Promise.resolve();
+
+  constructor(private env: Env) {}
+
   private async current(): Promise<Current | undefined> {
-    return this.ctx.storage.get<Current>("current");
+    const db = await getDb(this.env);
+    const row = await db.prepare("SELECT json FROM agent_state WHERE id = 1").first<{ json: string }>();
+    return row ? (JSON.parse(row.json) as Current) : undefined;
+  }
+
+  private async setCurrent(cur: Current): Promise<void> {
+    const db = await getDb(this.env);
+    await db.prepare("INSERT INTO agent_state (id, json) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET json = ?1").bind(JSON.stringify(cur)).run();
+  }
+
+  /** Work on the run after a pause (again at once if it is asked for while a step is running). */
+  private wake(ms: number) {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.work(), ms);
+    const self = this.env.RENDER_EXTERNAL_URL;
+    if (self && !this.awake) this.awake = setInterval(() => void fetch(`${self}/health`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined), KEEP_AWAKE_MS);
+  }
+
+  private async work(): Promise<void> {
+    if (this.working) return; // the pass that is going schedules the next one
+    this.working = true;
+    try {
+      await this.step();
+    } catch (e) {
+      console.error("Director:", e instanceof Error ? e.message : e); // the database is away, most likely
+      this.wake(15_000);
+    } finally {
+      this.working = false;
+    }
+  }
+
+  /** Continue a run that a restart interrupted. */
+  async resume(): Promise<void> {
+    const cur = await this.current();
+    if (!cur || this.working) return;
+    await new Ledger(this.env).event(cur.runId, "run", "The server restarted; the run continues from its last finished step", { level: "warning" });
+    this.wake(100);
+  }
+
+  /** Pause for a shutdown; the row in agent_state stays, so the next start resumes the run. */
+  stop() {
+    if (this.timer) clearTimeout(this.timer);
+    if (this.awake) clearInterval(this.awake);
   }
 
   /** Start a run (idempotent per slot), or return the one already running. */
-  async startRun(trigger: RunTrigger, slot: string | null = null, baseUrl = "", only?: string[]): Promise<{ runId: string; started: boolean }> {
+  startRun(trigger: RunTrigger, slot: string | null = null, baseUrl = "", only?: string[]): Promise<{ runId: string; started: boolean }> {
+    // one at a time, so two clicks cannot both find "no run going"
+    const next = this.starting.then(() => this.begin(trigger, slot, baseUrl, only));
+    this.starting = next.catch(() => undefined);
+    return next;
+  }
+
+  private async begin(trigger: RunTrigger, slot: string | null, baseUrl: string, only?: string[]): Promise<{ runId: string; started: boolean }> {
     const cur = await this.current();
     if (cur) return { runId: cur.runId, started: false };
     const ledger = new Ledger(this.env);
@@ -47,8 +105,8 @@ export class TenderAgent extends DurableObject<Env> {
     const created = await ledger.createRun(newRun(runId, trigger, slot));
     if (!created) return { runId: "", started: false };
     await ledger.event(runId, "run", `Run started (${trigger === "schedule" ? "scheduled" : only?.length ? "for tenders added by hand" : "started by hand"})`);
-    await this.ctx.storage.put("current", { runId, startedAt: Date.now(), failures: 0, baseUrl, only } satisfies Current);
-    await this.ctx.storage.setAlarm(Date.now() + 100);
+    await this.setCurrent({ runId, startedAt: Date.now(), failures: 0, baseUrl, only });
+    this.wake(100);
     return { runId, started: true };
   }
 
@@ -62,12 +120,12 @@ export class TenderAgent extends DurableObject<Env> {
   async cancel(): Promise<boolean> {
     const cur = await this.current();
     if (!cur) return false;
-    await this.ctx.storage.put("current", { ...cur, cancel: true });
-    await this.ctx.storage.setAlarm(Date.now() + 100);
+    await this.setCurrent({ ...cur, cancel: true });
+    this.wake(100);
     return true;
   }
 
-  async alarm(): Promise<void> {
+  private async step(): Promise<void> {
     const cur = await this.current();
     if (!cur) return;
     const ledger = new Ledger(this.env);
@@ -90,8 +148,8 @@ export class TenderAgent extends DurableObject<Env> {
         return;
       }
       const latest = (await this.current()) ?? cur; // a cancel may have arrived while steps ran
-      await this.ctx.storage.put("current", { ...latest, failures: 0 });
-      await this.ctx.storage.setAlarm(Date.now() + 250);
+      await this.setCurrent({ ...latest, failures: 0 });
+      this.wake(50);
     } catch (e) {
       const failures = cur.failures + 1;
       const msg = e instanceof Error ? e.message : String(e);
@@ -109,8 +167,8 @@ export class TenderAgent extends DurableObject<Env> {
         return;
       }
       const latest = (await this.current()) ?? cur;
-      await this.ctx.storage.put("current", { ...latest, failures });
-      await this.ctx.storage.setAlarm(Date.now() + 5_000 * failures);
+      await this.setCurrent({ ...latest, failures });
+      this.wake(5_000 * failures);
     }
   }
 
@@ -120,7 +178,7 @@ export class TenderAgent extends DurableObject<Env> {
     const ledger = new Ledger(this.env);
     const run = await ledger.getRun(cur.runId);
     const ctx = new RunContext(this.env, settings, cur.runId, run?.costUsd ?? 0, cur.baseUrl ?? "", run?.costByModel ?? []);
-    const saver = new D1Saver(await getDb(this.env));
+    const saver = new PgSaver(await getDb(this.env));
     const graph = buildGraph(ctx).compile({ checkpointer: saver, interruptAfter: "*" });
     const config = { configurable: { thread_id: cur.runId }, recursionLimit: 10_000 };
     const started = Date.now();
@@ -134,7 +192,7 @@ export class TenderAgent extends DurableObject<Env> {
         await graph.invoke(null, config);
         snap = await graph.getState(config);
         const fresh = await this.current();
-        if (fresh?.cancel) return false; // the next alarm records the cancel
+        if (fresh?.cancel) return false; // the next pass records the cancel
       }
     } finally {
       // Spend made after the last progress update in this slice is carried to the next slice, not lost.
@@ -153,7 +211,7 @@ export class TenderAgent extends DurableObject<Env> {
     try {
       const settings = await loadSettings(this.env);
       const ctx = new RunContext(this.env, settings, runId, 0, "");
-      const graph = buildGraph(ctx).compile({ checkpointer: new D1Saver(await getDb(this.env)) });
+      const graph = buildGraph(ctx).compile({ checkpointer: new PgSaver(await getDb(this.env)) });
       const snap = await graph.getState({ configurable: { thread_id: runId } });
       const v = snap.values as {
         portals?: PortalResult[];
@@ -178,9 +236,11 @@ export class TenderAgent extends DurableObject<Env> {
   }
 
   private async finish(runId: string): Promise<void> {
-    await this.ctx.storage.delete("current");
+    await (await getDb(this.env)).prepare("DELETE FROM agent_state WHERE id = 1").run();
+    if (this.awake) clearInterval(this.awake);
+    this.awake = null;
     try {
-      await new D1Saver(await getDb(this.env)).compact(runId);
+      await new PgSaver(await getDb(this.env)).compact(runId);
     } catch {
       // keeping extra checkpoints is harmless
     }

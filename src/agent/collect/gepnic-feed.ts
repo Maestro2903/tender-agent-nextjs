@@ -6,14 +6,13 @@
  * The full active-tender list, every search page and the document downloads ask for a CAPTCHA, so the
  * agent does not call them. Each run therefore reads the 10 newest tenders; running more often sees more.
  *
- * Requests go through portalFetch (the Mumbai egress Worker in production: Tamil Nadu refuses
- * non-Indian addresses) and the PacedClient (3 s apart, per-run budget).
+ * Requests go through the PacedClient (3 s apart, per-run budget).
  */
 import { z } from "zod";
 import { parseIstDatetime } from "../extract/parsers";
 import type { PortalConfig } from "../settings";
 import type { Listing, PortalStatus } from "../types";
-import { PacedClient, PortalAccessError, portalFetch } from "./http";
+import { PacedClient, PortalAccessError } from "./http";
 
 const LatestTender = z.object({
   tenderTitle: z.string().nullish(),
@@ -124,7 +123,7 @@ export async function collectGepnicFeed(env: Env, cfg: PortalConfig, keywords: s
   } catch {
     return { status: "failed", message: `The base URL for ${cfg.portal} is not a valid address`, needsHuman: false, seen: 0, listings: [], steps };
   }
-  const client = new PacedClient(cfg.portal, cfg.minDelayS * 1000, budget, portalFetch(env));
+  const client = new PacedClient(cfg.portal, cfg.minDelayS * 1000, budget);
   try {
     steps.push(`POST ${service}/home/get-home-page-active-tenders`);
     const raw = await postJson(client, `${service}/home/get-home-page-active-tenders`, origin, {});

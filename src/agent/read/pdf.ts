@@ -1,6 +1,5 @@
 /**
- * PDF -> per-page plain text + link annotations, using unpdf (a serverless build of pdf.js that runs
- * inside Workers). The page text is what the quote verifier checks claims against, so it is kept
+ * PDF -> per-page plain text + link annotations, using unpdf (a serverless build of pdf.js). The page text is what the quote verifier checks claims against, so it is kept
  * exactly as extracted; markdown is built from it with <!-- page: N --> anchors.
  */
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";

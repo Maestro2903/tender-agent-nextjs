@@ -1,22 +1,21 @@
 /**
- * The schedule. A Worker cron fires every 5 minutes; this checks the run time and reminder times set on
- * the dashboard (IST), so the team can move them without a deploy. Each slot runs once per day.
+ * The schedule. It is checked every 5 minutes while the backend is awake, and by a Vercel cron that also
+ * wakes it (Render's free plan sleeps when idle). The run time and reminder times are set on the dashboard
+ * (IST), so the team can move them without a deploy. Each slot runs once per day.
  */
-import { exports } from "cloudflare:workers";
-import type { TenderAgent } from "./director";
+import { TenderAgent } from "./director";
 import { getDb } from "./db";
 import { Ledger } from "./ledger";
 import { notify } from "./notify";
 import { loadSettings } from "./settings";
 import { hmToMinutes, istDate, istParts } from "./time";
 
-const RUN_CATCH_UP_MIN = 180; // a missed 8:00 still runs if the Worker comes back before 11:00
-const REMINDER_WINDOW_MIN = 60;
+const RUN_CATCH_UP_MIN = 180; // a missed 8:00 still runs if the server wakes before 11:00
+const REMINDER_WINDOW_MIN = 120; // the waking cron fires once an hour, at any minute of it
 
-export function agentStub() {
-  // One director for the whole app: one run at a time.
-  return (exports as unknown as { TenderAgent: DurableObjectNamespace<TenderAgent> }).TenderAgent.getByName("agent");
-}
+let agent: TenderAgent | null = null;
+/** One director for the whole app: one run at a time. */
+export const director = (env: Env): TenderAgent => (agent ??= new TenderAgent(env));
 
 export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<string[]> {
   const log: string[] = [];
@@ -29,7 +28,7 @@ export async function tick(env: Env, now = new Date(), baseUrl = ""): Promise<st
   if (runAt !== null && settings.runDays.includes(p.dow) && minutes >= runAt && minutes - runAt < RUN_CATCH_UP_MIN) {
     const slot = `${today}@${settings.runTime}`;
     if (!(await new Ledger(env).slotTaken(slot))) {
-      const r = await agentStub().startRun("schedule", slot, baseUrl);
+      const r = await director(env).startRun("schedule", slot, baseUrl);
       log.push(r.started ? `started scheduled run ${r.runId}` : r.runId ? `a run is already going (${r.runId}); will retry` : `slot ${slot} already ran`);
     }
   }

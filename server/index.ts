@@ -1,0 +1,84 @@
+/**
+ * The backend, on Render: the agent, its schedule, the database and every action of the dashboard.
+ * The Next.js app on Vercel renders the pages from /data/* and passes /api/* and /files/* straight through,
+ * so the browser only ever talks to one address and the session cookie stays first-party.
+ */
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import { getDb } from "../src/agent/db";
+import { director, tick } from "../src/agent/scheduler";
+import { COOKIE, passwordConfigured, readSession, sameSecret } from "../src/lib/auth";
+import { actions } from "./actions";
+import { env, publicUrl, type App } from "./context";
+import { pages } from "./pages";
+
+/** The only changes a read-only demo login may make: signing out, and Ask (which caps itself per day). */
+const VIEWER_MAY_POST = [/^\/api\/logout$/, /^\/api\/ask$/];
+const READ = ["GET", "HEAD", "OPTIONS"];
+const PUBLIC = [/^\/health$/, /^\/api\/login$/];
+const ORIGINS = new Set((env.PUBLIC_URL ?? "http://localhost:3100").split(",").map((u) => new URL(u.trim()).origin));
+
+const cookie = (header: string | undefined, name: string) =>
+  header?.split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+
+const app = new Hono<App>();
+
+app.use(async (c, next) => {
+  await next();
+  c.res.headers.set("x-content-type-options", "nosniff");
+  c.res.headers.set("x-frame-options", "SAMEORIGIN");
+  c.res.headers.set("referrer-policy", "same-origin");
+  if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "private, no-store");
+});
+
+app.use(async (c, next) => {
+  const read = READ.includes(c.req.method);
+  const bearer = c.req.header("authorization")?.replace(/^Bearer /, "") ?? "";
+  if (c.req.path === "/api/tick" && env.CRON_SECRET && sameSecret(bearer, env.CRON_SECRET)) return next();
+  // A form on another site must not act with someone's session.
+  if (!read && !ORIGINS.has(c.req.header("origin") ?? "")) return c.json({ error: "This request came from another site" }, 403);
+  if (PUBLIC.some((re) => re.test(c.req.path))) return next();
+  const session = await readSession(env, cookie(c.req.header("cookie"), COOKIE));
+  // With no password set, only a developer's own machine is let through.
+  const who = session ?? (!passwordConfigured(env) && !env.RENDER ? { name: "Local developer", role: "admin" as const } : null);
+  if (!who) return c.json({ error: "Sign in first" }, 401);
+  if (who.role === "viewer" && !read && !VIEWER_MAY_POST.some((re) => re.test(c.req.path))) {
+    return c.json({ error: "This is a read-only demo login, so changes are switched off." }, 403);
+  }
+  c.set("user", who.name);
+  c.set("role", who.role);
+  return next();
+});
+
+app.get("/health", (c) => c.json({ ok: true }));
+app.route("/data", pages);
+app.route("/", actions);
+app.notFound((c) => c.json({ error: "Not found" }, 404));
+app.onError((e, c) => {
+  console.error(c.req.method, c.req.path, e);
+  return c.json({ error: "Something went wrong on the server" }, 500);
+});
+
+const port = Number(env.PORT) || 8787;
+const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => console.log(`Backend on port ${port}`));
+
+const check = () =>
+  tick(env, new Date(), publicUrl).then(
+    (log) => log.length && console.log("tick", log.join("; ")),
+    (e) => console.error("tick failed", e),
+  );
+director(env).resume().catch((e) => console.error("resume failed", e));
+const every5 = setInterval(check, 5 * 60_000);
+void check();
+
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => {
+    clearInterval(every5);
+    director(env).stop();
+    server.close(async () => {
+      await getDb(env).then((db) => db.pool.end()).catch(() => undefined);
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+}

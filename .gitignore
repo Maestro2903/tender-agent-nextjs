@@ -16,3 +16,9 @@ dist/
 # real tender PDFs used as test fixtures (downloaded from GeM; not ours to redistribute)
 fixtures/**/*.pdf
 
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
