@@ -8,7 +8,8 @@ interface Place { url: string; ids: string[]; top: number; page: number }
 
 const read = (key: string): Place | null => {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? "null") as Place | null;
+    const place = JSON.parse(sessionStorage.getItem(key) ?? "null") as Place | null;
+    return place && Array.isArray(place.ids) && typeof place.url === "string" ? place : null; // a tab open since an older version
   } catch {
     return null; // private mode
   }
