@@ -141,7 +141,7 @@ Both deploy again on every push to `main`.
 ## Known limits
 
 - **GeM is not collected automatically.** Checked on 25 Dec 2026: GeM refuses connections from Render, and shows a CAPTCHA to a server in Mumbai and to a plain request from a home connection in India. The agent never solves or bypasses one. Download the bid PDF in a browser and upload it under Add a tender.
-- **The free Render plan.** The server sleeps after 15 quiet minutes and takes about a minute to wake. The hourly cron wakes it, so the morning run can start up to an hour after its set time.
+- **The free Render plan.** The schedule is checked every 10 minutes, which also keeps the server awake from 07:00 to 22:00 IST. At night it sleeps, takes about a minute to wake, and an hourly Vercel cron checks the schedule. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database is deleted 30 days after it is created** and has no backups. Move to a paid one, or point `DATABASE_URL` at another Postgres, before then.
 - **CPPP and Tamil Nadu show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing.
 - **The company data is a fictional demo** (Demo Furniture Works). Put the real record in on the Company page before using this for real bids.

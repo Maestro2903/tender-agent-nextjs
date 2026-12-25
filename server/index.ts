@@ -7,6 +7,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { getDb } from "../src/agent/db";
 import { director, tick } from "../src/agent/scheduler";
+import { istParts } from "../src/agent/time";
 import { COOKIE, passwordConfigured, readSession, sameSecret } from "../src/lib/auth";
 import { actions } from "./actions";
 import { env, publicUrl, type App } from "./context";
@@ -68,12 +69,22 @@ const check = () =>
     (e) => console.error("tick failed", e),
   );
 director(env).resume().catch((e) => console.error("resume failed", e));
-const every5 = setInterval(check, 5 * 60_000);
+/**
+ * The schedule: every 10 minutes. Render's free plan stops a server that gets no requests for 15 minutes, so
+ * from 07:00 to 22:00 IST each check also requests this server's own address. At night it may sleep, because
+ * the free plan's 750 hours a month are shared by every free service in the workspace; an hourly Vercel cron
+ * (vercel.json) wakes it.
+ */
+const every10 = setInterval(() => {
+  void check();
+  const { h } = istParts(new Date());
+  if (env.RENDER_EXTERNAL_URL && h >= 7 && h < 22) void fetch(`${env.RENDER_EXTERNAL_URL}/health`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+}, 10 * 60_000);
 void check();
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
-    clearInterval(every5);
+    clearInterval(every10);
     director(env).stop();
     server.close(async () => {
       await getDb(env).then((db) => db.pool.end()).catch(() => undefined);

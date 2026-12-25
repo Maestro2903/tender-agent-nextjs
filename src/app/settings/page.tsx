@@ -60,7 +60,7 @@ export default async function Page(props: PageProps) {
         <form className="setform" method="post" action="/api/settings" data-settings>
           <section className="sset" id="schedule" aria-labelledby="h-schedule">
             <h2 id="h-schedule">Schedule</h2>
-            <p className="sset-sub">All times are IST. The free server wakes once an hour, so a run or reminder can start up to an hour after its time.</p>
+            <p className="sset-sub">All times are IST. Checked every 10 minutes from 07:00 to 22:00, and about once an hour at night.</p>
             <div className="scard">
               <div className="srow">
                 <div className="srow-l"><label htmlFor="runTime">Morning run</label></div>
