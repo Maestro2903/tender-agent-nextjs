@@ -95,7 +95,7 @@ So the agent does the boring part: search the portals every morning, read the do
 
 ## Screenshots
 
-The bids, orders, deposits, costs, past prices and history shown are made up, and so are the competitors' names. The tenders and buyers beside them are real public ones; nothing here says anything about those buyers.
+The bids, orders, deposits, costs, past prices, history and the PDFs being added are made up, and so are the competitors' names. The tenders and buyers beside them are real public ones; nothing here says anything about those buyers.
 
 | | |
 |---|---|
@@ -115,6 +115,8 @@ The bids, orders, deposits, costs, past prices and history shown are made up, an
 | **Products.** What you make, and how many open tenders ask for it. | **3D view.** Works like Blender's viewport, with the sizes drawn on the model. |
 | ![Papers](docs/screenshots/papers.webp) | ![Calendar](docs/screenshots/calendar.webp) |
 | **Papers.** The documents for a bid as one PDF, with what is still missing said first. | **Calendar.** Closing dates, openings, deliveries, licences and your reminders. |
+| ![Adding GeM bids](docs/screenshots/add.webp) | ![Run log](docs/screenshots/run-log.webp) |
+| **Adding GeM bids.** Drop the PDFs; each becomes a tender, named from what GeM printed on it. | **Run log.** A line for each portal and tender, with what came of it and how long it took. |
 | ![Roles](docs/screenshots/roles.webp) | ![History](docs/screenshots/history.webp) |
 | **Roles.** What each role can open and do. | **History.** Who changed what, and what it was before. |
 
@@ -124,7 +126,7 @@ The bids, orders, deposits, costs, past prices and history shown are made up, an
 
 <p align="center"><b>On a phone.</b> The tenders, a lost bid, an order and the Assistant.</p>
 
-More in [`docs/screenshots`](docs/screenshots): activity, a run, settings, company profile, health, sign-in, the compact list and dark mode.
+More in [`docs/screenshots`](docs/screenshots): activity, a run's cost, settings, company profile, health, sign-in, the compact list and dark mode.
 
 ## How it works
 
@@ -421,7 +423,7 @@ Inbox, Tenders, Bids, Orders, Products and Past prices work the same way: tabs a
 - **Orders:** what follows a win, and the deposits buyers hold. Add the order, then mark it delivered and accepted, add the invoice, and add the payment, from its own page or from the "…" menu in the list.
 - **Past prices:** winning prices you add by hand or paste from Excel, and who wins most. Choose a product to see its prices on a chart. A bid you mark as won is added for you, and so is a lost one when you type the winner's price.
 - **Assistant:** ask about any tender, or one to three you choose, and about your bids, orders, deposits, dates, past prices, costs and company record. It shows each look-up, writes the answer as you watch, and compares tenders in a table. Asked for a reminder, a note, checklist items or a reading, it prepares a card and you press the button.
-- **Activity:** every run with its log and cost.
+- **Activity:** every run with its cost and its log: a line for each portal and tender, problems in amber or red, and the steps inside. Export keeps the agent's own notes.
 - **Notifications:** finished runs, reminders, closing dates, changes by buyers, late orders and problems.
 - **Products:** what every tender is matched against. Add, edit, copy or export.
 - **Company profile:** what every tender is checked against. Edit it, paste rows from a spreadsheet, or fill it in from a certificate.

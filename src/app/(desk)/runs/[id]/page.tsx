@@ -8,6 +8,7 @@ import { RunLog } from "@/components/RunLog";
 import { RunStatus } from "@/components/RunStatus";
 import { Tabs } from "@/components/Tabs";
 import { duration, fmtIst, int, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@/lib/format";
+import { words } from "@/lib/run-steps";
 import type { RunsView, RunView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
@@ -61,7 +62,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           <Icon name="alert" />
           <div>
             <b>Needs a person</b>
-            <ul style={css("margin:4px 0 0;padding-left:18px")}>{run.alerts.map((a, ki) => <li key={ki}>{a}</li>)}</ul>
+            <ul style={css("margin:4px 0 0;padding-left:18px")}>{run.alerts.map((a, ki) => <li key={ki}>{words(a)}</li>)}</ul>
           </div>
         </div>
       )}
@@ -74,8 +75,8 @@ export default async function Route(props: PageProps<{ id: string }>) {
       </div>
 
       <Tabs label="About this run" tabs={[
-        { id: "log", label: "Log", count: events.length, body: <RunLog runId={run.runId} startedAt={run.startedAt} running={running} events={events} tenders={tenders} /> },
-        ...(run.portals.length ? [{ id: "portals", label: "Portals", count: run.portals.length, body: (
+        { id: "log", label: "Log", body: <RunLog runId={run.runId} running={running} events={events} tenders={tenders} /> },
+        ...(run.portals.length ? [{ id: "portals", label: "Portals", body: (
         <section className="card table-card scrollcard">
           <div className="card-head"><div><h2>Portals</h2><p>Seen on the portal, then new or changed, then documents saved</p></div></div>
           <div className="table-wrap scrollbody">

@@ -135,7 +135,7 @@
   .costtable :is(th, td):nth-child(4) { display: none; }
   .ptable:not(.pricetable) :is(th, td):nth-child(5 of :not(.tick)) { display: none; }
   .crows :is(th, td) { padding-inline: 8px; }
-  .tabs :is(a, button) { padding-inline: 8px; }
+  .tabs > :is(a, button) { min-width: 64px; padding-inline: 10px; }
 }
 /* a phone on its side: only the icons, and they scroll */
 @media (min-width: 768px) and (max-height: 500px) {

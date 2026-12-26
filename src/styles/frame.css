@@ -25,6 +25,7 @@ body { background: var(--sidebar); }
 }
 .main { padding: 24px 28px 48px; }
 .main.fill { height: calc(100dvh - 2 * var(--gutter) - 2px); padding-bottom: 16px; }
+@media (max-width: 900px) { .main.fill:not(:has(.chatpage)) { height: auto; min-height: calc(100dvh - 2 * var(--gutter) - 2px); } } /* there the page scrolls, so the panel grows with it */
 .head h1 { font-size: 22px; line-height: 28px; letter-spacing: -0.018em; }
 .head { min-height: 36px; margin-bottom: 20px; }
 .head p { margin-top: 2px; font-size: 13.5px; line-height: 20px; }
