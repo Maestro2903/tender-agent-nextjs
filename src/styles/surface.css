@@ -414,7 +414,8 @@ html:has(.chatpage) .toaster { bottom: 150px; }
 /* ------------------------------------------------------------------ menus */
 /* The tender picker: shadcn's combobox measurements, with two-line rows. */
 .picker { position: fixed; inset: var(--top, auto) auto var(--bottom, auto) var(--x, 12px); width: min(460px, calc(100vw - 24px)); max-height: var(--room, 420px); margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.05); font-family: var(--font); }
-.picker:popover-open { display: flex; flex-direction: column; animation: open 120ms var(--ease); }
+.picker { flex-direction: column; }
+.picker:popover-open { display: flex; animation: open 120ms var(--ease); }
 .picker-search { display: flex; flex: none; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--ink-3); }
 .main .picker-search input, .picker-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: none; color: var(--ink); font: 400 14px var(--font); }
 .picker-search small { font-size: 12px; font-variant-numeric: tabular-nums; }

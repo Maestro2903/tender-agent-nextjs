@@ -33,7 +33,7 @@ export function RunButtons({ pause: first, small, after }: { pause: RunSummary["
     }
   };
   const stop = async () => {
-    if (await confirmDialog({ title: "Stop this run?", text: "Finished tenders keep their results. A stopped run cannot be resumed; pause it if you want to go on later.", action: "Stop run" })) await post("cancel", "Stopping the run");
+    if (await confirmDialog({ title: "Stop this run?", text: "Finished tenders keep their results. A stopped run cannot be resumed; pause it if you want to go on later.", action: "Stop run", danger: true })) await post("cancel", "Stopping the run");
   };
   const size = small ? 13 : 14;
   if (!can("activity.edit")) return null;

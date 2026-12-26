@@ -5,8 +5,9 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { initials } from "@/lib/format";
+import { leaving } from "@/lib/leaving";
 import type { Shell } from "@/lib/views";
 import { ThemePicker } from "./AccountMenu";
 import { AgentStatus } from "./AgentStatus";
@@ -19,7 +20,7 @@ export function MoreSheet({ shell, at, refresh, close }: { shell: Shell; at: str
   const ref = useRef<HTMLDialogElement>(null);
   const can = shell.can ?? [];
   const router = useRouter(), next = useRef(""), pushed = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!;
     d.showModal();
     if (!pushed.current) history.pushState(history.state, ""); // Back closes the panel and stays on the page
@@ -31,6 +32,7 @@ export function MoreSheet({ shell, at, refresh, close }: { shell: Shell; at: str
     addEventListener("popstate", back);
     return () => {
       removeEventListener("popstate", back);
+      leaving(d);
       d.close();
     };
   }, [close, router]);

@@ -9,7 +9,8 @@
 
   /* a menu says what it is about; its rows are for a finger */
   .menu[aria-label]::after { content: attr(aria-label); order: -1; padding: 2px 12px 8px; color: var(--ink-3); font: 500 13px/20px var(--font); }
-  .menu:popover-open { display: flex; flex-direction: column; }
+  .menu { flex-direction: column; }
+  .menu:popover-open { display: flex; }
   .menu :is(a, button) { flex: none; gap: 14px; height: 48px; padding: 0 12px; border-radius: 10px; font-size: 16px; }
   .menu .icon { width: 18px; height: 18px; }
   .menu hr { margin: 6px 0; }
@@ -101,6 +102,8 @@
   .ohist summary { line-height: 44px; }
   :is(.rowlink, .ptable td a, .ptable th button) { position: relative; }
   :is(.rowlink, .ptable td a, .ptable th button)::before { content: ""; position: absolute; inset: -12px 0; }
+  .btn[data-tip] { min-height: 40px; }
+  .login .btn, .login input:not([type="checkbox"]) { height: 44px; }
   .t-x { position: relative; }
   .t-x::before { content: ""; position: absolute; inset: -10px; }
   .menu:popover-open :is(a, button):focus-visible { background: none; }

@@ -1,4 +1,7 @@
-/** Asks before something that cannot be undone. Resolves true only when the action button is pressed. */
+/**
+ * Asks before something that cannot be undone. Resolves true only when the action button is pressed. A press beside it
+ * does nothing, so it is never answered by accident; Cancel has the focus, and Escape means Cancel.
+ */
 export function confirmDialog({ title, text, action, danger = false }: { title: string; text?: string; action: string; danger?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
     const d = document.createElement("dialog");
@@ -23,9 +26,8 @@ export function confirmDialog({ title, text, action, danger = false }: { title: 
     };
     row.append(make(action === "Leave" ? "Keep editing" : "Cancel", "btn", ""), make(action, `btn ${danger ? "destroy" : "primary"}`, "yes"));
     d.append(h, ...(text ? [p] : []), row);
-    d.addEventListener("click", (e) => e.target === d && d.close(""));
     d.addEventListener("close", () => {
-      d.remove();
+      setTimeout(() => d.remove(), 200); // after its way out
       resolve(d.returnValue === "yes");
     });
     document.body.append(d);

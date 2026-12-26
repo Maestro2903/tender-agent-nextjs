@@ -54,8 +54,11 @@ export function usePullDown() {
     document.addEventListener("touchend", () => {
       if (!el) return;
       const fast = by / Math.max(1, Date.now() - t) > 0.5, gone = by > Math.min(120, el.offsetHeight / 3) || (fast && by > 30), was = el;
-      rest();
-      if (gone) shut(was);
+      if (!gone) return rest();
+      was.style.transition = ""; // from where the finger left it, the rest of the way down
+      if (was.matches(":popover-open, dialog.confirm")) was.style.transform = "";
+      shut(was);
+      setTimeout(() => { if (el === was) rest(); }, 60); // it asked first, and stays
     }, on);
     document.addEventListener("touchcancel", rest, on);
     return () => ac.abort();

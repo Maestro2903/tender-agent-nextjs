@@ -11,6 +11,7 @@ import "@/styles/settings.css";
 import "@/styles/touch.css";
 import "@/styles/motion.css";
 import "@/styles/phone.css";
+import "@/styles/leaving.css";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Mukta } from "next/font/google";
 import { cookies } from "next/headers";

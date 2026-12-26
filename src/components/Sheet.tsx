@@ -4,20 +4,24 @@
  * (`side`) is a panel from the right, with the page still in view beside it. On a phone both come from the bottom.
  * What is shown only once (`once`: a password, recovery codes) closes with its own button and in no other way.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { confirmDialog } from "@/lib/confirm";
+import { leaving } from "@/lib/leaving";
 import { byTouch } from "@/lib/phone";
 import { Icon } from "./Icon";
 
 export function Sheet({ title, about, close, dirty, wide, side, once, children }: { title: string; about?: string; close: () => void; dirty?: () => boolean; wide?: boolean; side?: boolean; once?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!;
     d.showModal();
     if (byTouch()) d.focus(); // the form first, the keyboard when a field is tapped
     else d.querySelector<HTMLElement>("[data-first], .fform input, .fform textarea, .fform select")?.focus();
-    return () => d.close();
+    return () => {
+      leaving(d);
+      d.close();
+    };
   }, []);
   const leave = async () => {
     if (once) return;
