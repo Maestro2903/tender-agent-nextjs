@@ -66,7 +66,7 @@ export async function checkTender(env: Env, settings: Settings, t: Tender, o: { 
 /** Called every 15 minutes: a few tenders at a time, never while a run is using the portals. */
 export async function watchTenders(env: Env, settings: Settings, baseUrl = "", now = new Date(), send?: FetchFn): Promise<string[]> {
   const db = await getDb(env), log: string[] = [];
-  if (await db.prepare("SELECT 1 AS x FROM runs WHERE status = 'running' LIMIT 1").first()) return log;
+  if (await db.prepare(`SELECT 1 AS x FROM runs WHERE status = 'running' AND data NOT LIKE '%"pause":"paused"%' LIMIT 1`).first()) return log;
   const portals = settings.portals.filter((p) => p.kind === "browser" && p.enabled).map((p) => p.portal);
   const due = (await db.prepare(
     `SELECT t.tender_id, t.human_decision FROM tenders t LEFT JOIN watches w ON w.tender_id = t.tender_id

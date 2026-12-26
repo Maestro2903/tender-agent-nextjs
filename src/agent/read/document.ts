@@ -15,7 +15,7 @@ export interface ReadOptions {
   onPages?: (done: number, total: number) => Promise<void> | void;
 }
 export interface DocumentRead {
-  state: "same" | "missing" | "read";
+  state: "same" | "missing" | "read" | "skipped"; // skipped: opening it stopped the server before
   pages: number;
   looked: number;
   read: number;
@@ -33,7 +33,16 @@ export async function readDocument(ctx: { store: TenderStore; router: ChatRouter
   if (same && !same.pages.some((p) => !p.looked && (p.noTextLayer || d.kind !== "bid"))) return { state: "same", ...none, pages: same.pages.length };
   const bytes = await ctx.store.fileBytes(d.key);
   if (!bytes) return { state: "missing", ...none };
-  const pdf = await readPdf(bytes);
+  if ((await ctx.store.opening(d.key)) > 2) {
+    await ctx.store.opened();
+    return { state: "skipped", ...none };
+  }
+  const pdf = await readPdf(bytes).catch(async (e: Error & { code?: string }) => {
+    await ctx.store.opened(); // the server is still here, so this try does not count
+    if (e.code === "ERR_WORKER_OUT_OF_MEMORY") return null;
+    throw e;
+  });
+  if (!pdf) return { state: "skipped", ...none };
   const warnings: string[] = [];
   let pages = pdf.pages;
   let header: Record<string, string> = {};
@@ -69,5 +78,6 @@ export async function readDocument(ctx: { store: TenderStore; router: ChatRouter
   const scans = pages.filter((p) => p.noTextLayer && !p.ocr).length;
   if (scans) warnings.push(`${scans} of ${pages.length} pages are scans nobody has read yet; a person should read those pages`);
   await save(pages, warnings);
+  await ctx.store.opened();
   return out;
 }

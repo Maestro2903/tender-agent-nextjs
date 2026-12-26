@@ -6,11 +6,11 @@
  * something from a scan only when both saw the same words and numbers (see verify/verifier.ts).
  */
 import { PDFDocument, degrees } from "pdf-lib";
-import { getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { BudgetExceeded, type ChatRouter } from "../models/router";
 import type { Figure, PageText } from "../types";
 import { normalise, numericForms } from "../verify/normalise";
+import { pageDrawings } from "./pdf";
 
 /** Who reads when the readers chosen in Settings cannot: measured on real scanned tenders. */
 const FIRST = "anthropic/claude-sonnet-5-5";
@@ -56,37 +56,9 @@ export function agreement(first: string, second: string): number {
 
 /** Pages whose picture says more than their text: a large image, or many lines and few words. */
 export async function pagesWithPictures(bytes: Uint8Array, pages: PageText[]): Promise<Set<number>> {
-  const out = new Set<number>();
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const { OPS } = await import("unpdf/pdfjs");
-  try {
-    for (const p of pages) {
-      if (p.noTextLayer) continue;
-      const page = await pdf.getPage(p.number);
-      const [x0, y0, x1, y1] = page.view;
-      const area = Math.abs((x1 - x0) * (y1 - y0)) || 1;
-      const ops = await page.getOperatorList();
-      let m = [1, 0, 0, 1, 0, 0];
-      const stack: number[][] = [];
-      let paths = 0;
-      let largest = 0;
-      ops.fnArray.forEach((fn: number, i: number) => {
-        const a = ops.argsArray[i] as number[];
-        if (fn === OPS.save) stack.push(m);
-        else if (fn === OPS.restore) m = stack.pop() ?? m;
-        else if (fn === OPS.transform) m = [m[0] * a[0] + m[2] * a[1], m[1] * a[0] + m[3] * a[1], m[0] * a[2] + m[2] * a[3], m[1] * a[2] + m[3] * a[3], 0, 0];
-        else if (fn === OPS.constructPath) paths++;
-        else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) largest = Math.max(largest, Math.abs(m[0] * m[3] - m[1] * m[2]) / area);
-      });
-      if (largest > 0.12 || (paths > 250 && p.text.length < 1500)) out.add(p.number);
-      page.cleanup();
-    }
-  } catch {
-    // a page PDF.js cannot analyse is simply not looked at
-  } finally {
-    await Promise.resolve((pdf as { destroy?: () => unknown }).destroy?.()).catch(() => undefined);
-  }
-  return out;
+  const seen = await pageDrawings(bytes, pages.filter((p) => !p.noTextLayer && !p.looked).map((p) => p.number));
+  const words = new Map(pages.map((p) => [p.number, p.text.length]));
+  return new Set(seen.filter((d) => d.largest > 0.12 || (d.paths > 250 && words.get(d.n)! < 1500)).map((d) => d.n));
 }
 
 async function pageOf(source: PDFDocument, n: number, turn: number): Promise<string> {

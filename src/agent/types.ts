@@ -354,6 +354,7 @@ export interface RunSummary {
   finishedAt: string | null;
   stage: string;
   progress: { done: number; total: number };
+  pause?: "asked" | "paused"; // asked: it pauses after the step it is on
 }
 
 export type EventLevel = "info" | "warning" | "error";

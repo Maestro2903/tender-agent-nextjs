@@ -7,6 +7,7 @@ import { duration, since, usd } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { Shell } from "@/lib/views";
 import { Icon } from "./Icon";
+import { RunButtons } from "./RunButtons";
 
 const STAGE: Record<string, string> = { starting: "Starting", collecting: "Searching portals", scoring: "Scoring listings", processing: "Reading tenders" };
 
@@ -24,6 +25,7 @@ export function AgentStatus({ shell, refresh }: { shell: Shell; refresh: () => P
   const [busy, setBusy] = useState(false);
   const { run, lastRun, nextRun } = shell;
   const viewer = !(shell.can ?? []).includes("activity.edit");
+  const paused = run?.pause === "paused";
   const failed = !run && lastRun?.status === "failed";
   const alerts = run ? 0 : lastRun?.alerts.length ?? 0;
 
@@ -46,10 +48,10 @@ export function AgentStatus({ shell, refresh }: { shell: Shell; refresh: () => P
   const latest = run ?? lastRun;
   return (
     <section className="agent" aria-label="Agent">
-      <Link className="agent-head" href={latest ? `/runs/${latest.runId}` : "/runs"} data-tip={run ? "Agent is working" : failed || alerts ? "The last run needs a look" : "Agent is ready"}>
-        <span className={`livedot ${run ? "running" : failed || alerts ? "bad" : lastRun ? "" : "idle"}`} />
-        <span>{run ? "Agent is working" : failed ? "Last run failed" : "Agent is ready"}</span>
-        <span className="more">{run ? "Watch" : "Log"}<Icon name="chevronRight" size={12} /></span>
+      <Link className="agent-head" href={latest ? `/runs/${latest.runId}` : "/runs"} data-tip={run ? (paused ? "The run is paused" : "Agent is working") : failed || alerts ? "The last run needs a look" : "Agent is ready"}>
+        <span className={`livedot ${paused ? "paused" : run ? "running" : failed || alerts ? "bad" : lastRun ? "" : "idle"}`} />
+        <span>{paused ? "Run paused" : run?.pause ? "Pausing" : run ? "Agent is working" : failed ? "Last run failed" : "Agent is ready"}</span>
+        <span className="more">{run && !paused ? "Watch" : "Log"}<Icon name="chevronRight" size={12} /></span>
       </Link>
       {run ? (
         <>
@@ -57,7 +59,7 @@ export function AgentStatus({ shell, refresh }: { shell: Shell; refresh: () => P
             <div><dt>{STAGE[run.stage] ?? "Working"}</dt><dd>{total ? `${done} of ${total}` : ""}</dd></div>
           </dl>
           <span className={`meter${total ? "" : " unknown"}`} role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={total || undefined} aria-valuenow={total ? done : undefined}><i style={total ? { width: `${Math.max(3, (done / total) * 100)}%` } : undefined} /></span>
-          <dl><div><dt suppressHydrationWarning>{duration(run.startedAt, new Date().toISOString())}</dt><dd>{usd(run.costUsd)}</dd></div></dl>
+          <dl><div><dt suppressHydrationWarning>{paused ? "Spent so far" : duration(run.startedAt, new Date().toISOString())}</dt><dd>{usd(run.costUsd)}</dd></div></dl>
         </>
       ) : (
         <>
@@ -69,7 +71,7 @@ export function AgentStatus({ shell, refresh }: { shell: Shell; refresh: () => P
         </>
       )}
       {!viewer && (run ? (
-        <button className="btn" type="button" disabled={busy} data-tip="Stop the run" onClick={() => post("/api/run/cancel", "The run did not stop", () => toast("Stopping the run"))}><Icon name="stop" size={13} /><span className="txt">{busy ? "Stopping" : "Stop"}</span></button>
+        <RunButtons pause={run.pause} small after={refresh} />
       ) : (
         <button className="btn" type="button" disabled={busy} data-tip="Run now" onClick={() => post("/api/run", "The run did not start", (d) => d.runId && toast("Run started", { text: "Progress shows here in the sidebar.", action: { label: "Watch", href: `/runs/${d.runId}` } }))}><Icon name="play" size={12} /><span className="txt">{busy ? "Starting" : "Run now"}</span></button>
       ))}

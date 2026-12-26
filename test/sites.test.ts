@@ -6,6 +6,8 @@ import { closing, field, links, rows } from "../src/agent/collect/sites/page";
 import { SITES } from "../src/agent/collect/sites/sites";
 import { officePdf, sheetLines, wordLines } from "../src/agent/read/office";
 import { readPdf } from "../src/agent/read/pdf";
+import type { RunEvent } from "../src/agent/types";
+import { jobsOf } from "../src/lib/run-steps";
 import { DEFAULT_SETTINGS } from "../src/agent/settings";
 import type { Listing } from "../src/agent/types";
 import { isSite, portalLink, shortCompany } from "../src/lib/format";
@@ -152,4 +154,12 @@ describe("downloading", () => {
 
 it("a company is called what people call it", () => {
   expect(["Demo Furniture Works Private Limited (fictional)", "Acme Pvt. Ltd.", "Shree Steel LLP", "Limited", "Godrej & Boyce"].map(shortCompany)).toEqual(["Demo Furniture Works", "Acme", "Shree Steel", "Limited", "Godrej & Boyce"]);
+});
+
+describe("a paused run's log", () => {
+  it("gives a pause, a resume and the end a line each", () => {
+    const at = (n: number, message: string, stage = "run") => ({ n, ts: `2026-12-26T09:00:0${n}Z`, stage, level: "info", message, portal: null, tenderId: null }) as unknown as RunEvent;
+    const lines = jobsOf([at(1, "Run started (started by hand)"), at(2, "Run paused by a person"), at(3, "Run resumed by a person"), at(4, "Run paused by a person"), { ...at(5, "Score 60"), stage: "classify", tenderId: "x" }, at(6, "Run stopped by a person")], {});
+    expect(lines.map((l) => l.name)).toEqual(["Started", "Paused", "Resumed", "Paused", "x", "Finished"]);
+  });
 });

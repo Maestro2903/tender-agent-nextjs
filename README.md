@@ -96,6 +96,12 @@ So the agent does the boring part: search the portals and the buyers' own sites 
 
 ## Screenshots
 
+The agent at work: it has searched the sites and is reading the tenders it picked. Pause, Resume and Stop are on the page and in the sidebar.
+
+<p align="center">
+  <img src="docs/screenshots/live-run.webp" alt="A run in progress: the tender it is reading, the spending so far, and a log that grows as the agent works" width="100%" />
+</p>
+
 The bids, orders, deposits, costs, past prices, history and the PDFs being added are made up, and so are the competitors' names. The tenders and buyers beside them are real public ones; nothing here says anything about those buyers.
 
 | | |
@@ -429,7 +435,7 @@ Inbox, Tenders, Bids, Orders, Products and Past prices work the same way: tabs a
 - **Orders:** what follows a win, and the deposits buyers hold. Add the order, then mark it delivered and accepted, add the invoice, and add the payment, from its own page or from the "…" menu in the list.
 - **Past prices:** winning prices you add by hand or paste from Excel, and who wins most. Choose a product to see its prices on a chart. A bid you mark as won is added for you, and so is a lost one when you type the winner's price.
 - **Assistant:** ask about any tender, or one to three you choose, and about your bids, orders, deposits, dates, past prices, costs and company record. It shows each look-up, writes the answer as you watch, and compares tenders in a table. Asked for a reminder, a note, checklist items or a reading, it prepares a card and you press the button.
-- **Activity:** every run with its cost and its log: a line for each portal and tender, problems in amber or red, and the steps inside. While a run goes, its log, progress and spending update every second, in the sidebar too. Export keeps the agent's own notes.
+- **Activity:** every run with its cost and its log: a line for each portal and tender, problems in amber or red, and the steps inside. While a run goes, its log, progress and spending update every second, in the sidebar too. Pause it and it stops after the step it is on, for as long as you like, and Resume goes on from there. Stop ends it for good and keeps the tenders that are done. Export keeps the agent's own notes.
 - **Notifications:** finished runs, reminders, closing dates, changes by buyers, late orders and problems.
 - **Products:** what every tender is matched against. Add, edit, copy or export.
 - **Company profile:** what every tender is checked against. Edit it, paste rows from a spreadsheet, or fill it in from a certificate.

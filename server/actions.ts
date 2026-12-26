@@ -95,6 +95,13 @@ actions.post("/api/run/cancel", async (c) => {
   return c.redirect("/runs", 303);
 });
 
+/** Pause the run after the step it is on, or go on from there. */
+actions.post("/api/run/:what{pause|resume}", async (c) => {
+  const pause = c.req.param("what") === "pause";
+  if (!(await (pause ? director(env).pause() : director(env).unpause()))) throw new Refused("No run is going now");
+  return c.json({ ok: true });
+});
+
 /** The current run and, for a given run, its log events after `after`. */
 actions.get("/api/run/status", async (c) => {
   const ledger = new Ledger(env);

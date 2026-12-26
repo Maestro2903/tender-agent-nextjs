@@ -7,9 +7,16 @@ This is the long version of the "How it works" section in the README. It covers 
 1. **Start.** Either the cron finds it's past the run time in Settings (`scheduler.ts`), or someone presses Run now (`POST /api/run`). Both call `TenderAgent.startRun()`. Only one run happens at a time; a second request gets the run already going.
 2. **Step.** The director runs graph steps one after another. LangGraph is compiled with `interruptAfter: "*"`, so every step ends at a checkpoint, saved to Postgres by `checkpointer.ts`. The director works in passes of about 45 seconds and starts the next one itself.
 3. **Resume.** If a step throws (network blip, model timeout) it retries with backoff, up to a limit. If the server stops mid-run, the next start resumes from the last checkpoint. Nothing is redone that already finished.
-4. **Cancel.** Stop run sets a flag. The director then marks the run cancelled, but keeps the totals it reached (portals, new tenders, processed) from the last checkpoint.
-5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every pass, so the run's page shows a per-model breakdown. When the per-run budget is used up, the run stops there and the remaining tenders wait for the next one, which takes each up at the step it had reached. Tenders over the "Tenders per run" limit wait too.
-6. **Live.** What the run is doing this second ("900 of 2,153 tenders read") and what it has paid so far are kept in memory (`src/agent/now.ts`), because a run goes on in one process; the database hears of both only between steps. The run's page asks `/api/run/status` every second for new log lines and these two, the sidebar does the same on every other page, and both stop while the tab is hidden. The totals on the page are drawn again by the server when they change.
+4. **Pause.** Pause sets a flag beside the run in `agent_state`, and the director stops after the step it is on. The row and the checkpoint stay, so a paused run survives a restart and Resume goes on from that step. It keeps its place as the current run: no other run starts meanwhile. A paused run does not keep the server awake.
+5. **Cancel.** Stop sets a flag. The director then marks the run cancelled, but keeps the totals it reached (portals, new tenders, processed) from the last checkpoint.
+6. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every pass, so the run's page shows a per-model breakdown. When the per-run budget is used up, the run stops there and the remaining tenders wait for the next one, which takes each up at the step it had reached. Tenders over the "Tenders per run" limit wait too.
+7. **Live.** What the run is doing this second ("900 of 2,153 tenders read") and what it has paid so far are kept in memory (`src/agent/now.ts`), because a run goes on in one process; the database hears of both only between steps. The run's page asks `/api/run/status` every second for new log lines and these two, the sidebar does the same on every other page, and both stop while the tab is hidden. The totals on the page are drawn again by the server when they change.
+
+### Fitting in 512 MB
+
+Render's free plan restarts a server that passes 512 MB. pdf.js unpacks every picture on a page, hundreds of MB for some scanned tenders, and Node gives little of it back. So `read/pdf.ts` opens each PDF in a thread of its own (`read/pdf-worker.mjs`), one at a time, and the memory goes when the thread ends. `npm run start:api` also keeps Node's own heap small. The same 15 real PDFs that took the server to 669 MB now peak at 363 MB.
+
+A PDF that is still too heavy is left for a person: when its thread runs out of memory, or when the server stopped twice while opening it (`TenderStore.opening`), so that one file cannot stop a run again and again.
 
 ## The graph
 

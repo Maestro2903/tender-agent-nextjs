@@ -26,7 +26,7 @@ export function LiveCost({ runId, cost }: { runId: string; cost: number }) {
 }
 
 /** What the server adds up (totals, charts, counts) is drawn again as the run moves on, at most every 3 seconds. */
-export const totalsOf = (r: RunSummary) => [r.portals.length, r.tendersNew, r.tendersUpdated, r.processed, r.costUsd, r.alerts.length, r.stage, r.progress.done].join();
+export const totalsOf = (r: RunSummary) => [r.portals.length, r.tendersNew, r.tendersUpdated, r.processed, r.costUsd, r.alerts.length, r.stage, r.progress.done, r.pause].join();
 export function LiveTotals() {
   const router = useRouter(), heard = useHeard(), was = useRef("");
   const now = heard ? totalsOf(heard) : "";

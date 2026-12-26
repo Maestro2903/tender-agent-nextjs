@@ -51,6 +51,8 @@ const WORDS: Say[] = [
   ["*", /^\/api\/products/, "Products", "Changed a product"],
   ["*", /^\/api\/company\/docs/, "Company", "Changed the company documents"],
   ["*", /^\/api\/company/, "Company", "Changed the company profile"],
+  ["*", /^\/api\/run\/pause$/, "Agent", "Paused a run"],
+  ["*", /^\/api\/run\/resume$/, "Agent", "Resumed a run"],
   ["*", /^\/api\/run/, "Agent", "Started or stopped a run"],
   ["*", /^\/api\/calendar$/, "Settings", "Changed the calendar address"],
   ["*", /^\/api\/settings/, "Settings", "Changed the settings"],

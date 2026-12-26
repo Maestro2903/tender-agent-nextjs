@@ -4,6 +4,7 @@ import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { RecordNav } from "@/components/RecordNav";
 import { LiveCost } from "@/components/LiveCost";
+import { RunButtons } from "@/components/RunButtons";
 import { RunLive } from "@/components/RunLive";
 import { RunLog } from "@/components/RunLog";
 import { RunStatus } from "@/components/RunStatus";
@@ -34,17 +35,11 @@ export default async function Route(props: PageProps<{ id: string }>) {
         <div>
           <h1>Run of {fmtIst(run.startedAt, { time: false })}</h1>
           <p>
-            <RunStatus status={run.status} /><span className="dotsep" aria-hidden="true"></span>
+            <RunStatus status={run.status} pause={run.pause} /><span className="dotsep" aria-hidden="true"></span>
             {run.trigger === "schedule" ? "Scheduled" : run.trigger === "check" ? "Daytime check" : "Started by hand"} at {time(run.startedAt)} IST{run.finishedAt ? `, took ${duration(run.startedAt, run.finishedAt)}` : ""}. Model cost <LiveCost runId={run.runId} cost={run.costUsd} />.
           </p>
         </div>
-        {running && (
-          <div className="actions">
-            <form method="post" action="/api/run/cancel" data-confirm="Stop this run after the step it is on? Finished tenders keep their results.">
-              <button className="btn danger" type="submit"><Icon name="stop" size={14} />Stop run</button>
-            </form>
-          </div>
-        )}
+        {running && <div className="actions"><RunButtons pause={run.pause} /></div>}
       </div>
 
       {running && <RunLive run={run} />}

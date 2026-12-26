@@ -103,7 +103,7 @@ export default async function Route(props: PageProps) {
                         <div className="tiny faint">{r.trigger === "schedule" ? "Scheduled" : r.trigger === "check" ? "Daytime check" : "By hand"}<span className="phone-only">{r.processed ? `, ${r.processed} processed` : ""}</span></div>
                       </td>
                       <td>
-                        <RunStatus status={r.status} />
+                        <RunStatus status={r.status} pause={r.pause} />
                         {r.status === "running" && <div className="tiny faint" style={css("margin-top:4px")}>{r.progress.total ? `${r.stage === "scoring" ? "Scoring listings" : "Reading"}: ${r.progress.done} of ${r.progress.total}` : r.stage}</div>}
                         {r.alerts.length > 0 && <div className="tiny st-bad" style={css("margin-top:4px")}>{r.alerts.length} alert{r.alerts.length === 1 ? "" : "s"}</div>}
                       </td>

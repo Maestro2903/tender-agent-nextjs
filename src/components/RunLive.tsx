@@ -16,12 +16,12 @@ export function RunLive({ run: first }: { run: RunSummary }) {
     addEventListener(RUN_NOW, on);
     return () => removeEventListener(RUN_NOW, on);
   }, []);
-  const { progress: { done, total }, stage } = heard ?? first;
+  const { progress: { done, total }, stage, pause } = heard ?? first;
   return (
     <div className="card card-body runlive" id="live">
       <div>
-        <span><span className="livedot running" /><b>{total ? `${stage === "scoring" ? "Scoring listings" : "Reading tenders"}: ${done} of ${total}` : stage === "collecting" ? "Searching the portals" : "Starting"}</b></span>
-        <span className="faint small" role="status">{online ? "Live" : "No connection, trying again"}</span>
+        <span><span className={`livedot ${pause === "paused" ? "paused" : "running"}`} /><b>{total ? `${stage === "scoring" ? "Scoring listings" : "Reading tenders"}: ${done} of ${total}` : stage === "collecting" ? "Searching the portals" : "Starting"}</b></span>
+        <span className="faint small" role="status">{!online ? "No connection, trying again" : pause === "paused" ? "Paused. Resume goes on from here" : pause ? "Pausing after this step" : "Live"}</span>
       </div>
       <div className="progress"><i style={{ width: `${total ? Math.round((done / total) * 100) : 4}%` }} /></div>
     </div>

@@ -278,6 +278,21 @@ export class TenderStore {
     return files(this.env).stream(key);
   }
 
+  /**
+   * Notes which document is being opened, until `opened`. A note still there means the server stopped in the middle
+   * of it (some PDFs need more memory than it has). Returns which try this is.
+   */
+  async opening(key: string): Promise<number> {
+    const db = await this.db();
+    const was = await db.prepare("SELECT value FROM meta WHERE key = 'opening'").first<{ value: string }>();
+    const old = was ? (JSON.parse(was.value) as { key: string; n: number }) : null, n = old?.key === key ? old.n + 1 : 1;
+    await db.prepare("INSERT INTO meta (key, value) VALUES ('opening', ?1) ON CONFLICT (key) DO UPDATE SET value = ?1").bind(JSON.stringify({ key, n })).run();
+    return n;
+  }
+  async opened(): Promise<void> {
+    await (await this.db()).prepare("DELETE FROM meta WHERE key = 'opening'").run();
+  }
+
   async saveRead(r: ReadResult): Promise<void> {
     const base = `tenders/${r.tenderId}/read/${r.fileId}`;
     const fs = files(this.env);

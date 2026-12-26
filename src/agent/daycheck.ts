@@ -33,7 +33,7 @@ export async function checkPortals(env: Env, settings: Settings, start: (slot: s
   const slot = checkSlot(settings, now);
   if (!slot) return [];
   const db = await getDb(env);
-  if (await db.prepare("SELECT 1 AS x FROM runs WHERE status = 'running' LIMIT 1").first()) return []; // it is using the portals; the next pass looks
+  if (await db.prepare(`SELECT 1 AS x FROM runs WHERE status = 'running' AND data NOT LIKE '%"pause":"paused"%' LIMIT 1`).first()) return []; // it is using the portals; the next pass looks
   const claim = await db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?1, ?2)").bind(`check:${slot}`, nowIso()).run();
   if (!claim.meta.changes) return [];
   const store = new TenderStore(env), portals = settings.portals.filter((p) => p.enabled && p.kind === "browser");

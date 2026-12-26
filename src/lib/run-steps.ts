@@ -11,6 +11,7 @@ export const STEP: Record<string, string> = {
   run: "Run", memory: "Prepare", collect: "Search portals", plan: "Plan", triage: "First score", download: "Download", read: "Read PDF", extract: "Pull out facts",
   classify: "Score", explain: "Write-up", brief: "Items and terms", finalize: "Finish",
 };
+const ASIDE: [RegExp, string][] = [[/^Run paused /, "Paused"], [/^Run resumed /, "Resumed"], [/^The server restarted/, "Restarted"]];
 export const step = (s: string) => STEP[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -73,6 +74,7 @@ export interface Job {
   steps: RunEvent[];
 }
 const ORDER: Record<string, number> = { start: 0, portals: 1, collect: 1, triage: 2, plan: 3, tenders: 4, brief: 5, end: 6 };
+const rank = (place: string) => (/^(Paused|Resumed|Restarted):/.test(place) ? ORDER.tenders : ORDER[place] ?? 5); // among the tenders, by time
 const RANK: Record<EventLevel, number> = { info: 0, warning: 1, error: 2 };
 
 /** What came of one job: a problem first, else its score and write-up, else its last word. */
@@ -92,11 +94,12 @@ export function jobsOf(events: RunEvent[], names: Record<string, { ref: string; 
   const found = new Map<string, { group: Job["group"]; place: string; name: string; start: string; steps: RunEvent[] }>();
   events.forEach((e, i) => {
     const group = e.tenderId && e.stage !== "collect" ? "tenders" : e.portal ? "portals" : "";
-    const place = group || (e.stage === "memory" || (e.stage === "run" && i === 0) ? "start" : e.stage === "run" || e.stage === "finalize" ? "end" : e.stage);
+    const aside = e.stage === "run" ? ASIDE.find(([re]) => re.test(e.message))?.[1] : undefined; // each has a line of its own
+    const place = group || (aside ? `${aside}:${e.n}` : "") || (e.stage === "memory" || (e.stage === "run" && i === 0) ? "start" : e.stage === "run" || e.stage === "finalize" ? "end" : e.stage);
     const key = group === "tenders" ? `t:${e.tenderId}` : group === "portals" ? `p:${e.portal}` : place;
     const job = found.get(key);
     if (job) return void job.steps.push(e);
-    const name = group === "tenders" ? names[e.tenderId!]?.title || e.tenderId! : group === "portals" ? PORTAL_NAME[e.portal!] ?? e.portal! : place === "start" ? "Started" : place === "end" ? "Finished" : step(e.stage);
+    const name = group === "tenders" ? names[e.tenderId!]?.title || e.tenderId! : group === "portals" ? PORTAL_NAME[e.portal!] ?? e.portal! : place === "start" ? "Started" : aside ? aside : place === "end" ? "Finished" : step(e.stage);
     // a line is written when its step ends, so a tender's work began at the line before
     found.set(key, { group, place, name, start: group === "tenders" || place === "plan" ? events[i - 1]?.ts ?? e.ts : e.ts, steps: [e] });
   });
@@ -105,7 +108,7 @@ export function jobsOf(events: RunEvent[], names: Record<string, { ref: string; 
     level: j.steps.reduce<EventLevel>((a, e) => (RANK[e.level] > RANK[a] ? e.level : a), "info"),
     // the start also says how far back it looks, when it searches at all
     result: j.place === "start" && !/added by hand|daytime check/.test(j.steps[0].message) ? j.steps.map((e) => plain(e.message)).join(". ") : j.place === "start" ? plain(j.steps[0].message) : resultOf(j.group, j.steps),
-  })).sort((a, b) => (ORDER[a.place] ?? 5) - (ORDER[b.place] ?? 5)).map(({ place: _, ...j }) => j);
+  })).sort((a, b) => rank(a.place) - rank(b.place)).map(({ place: _, ...j }) => j);
 }
 
 /** The log with the step that is going on now: its own line if it has none yet, else in the words of this second. */

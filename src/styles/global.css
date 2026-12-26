@@ -4877,3 +4877,7 @@ select {
   outline: 0;
 }
 
+
+.livedot.paused {
+  background: var(--warn);
+}

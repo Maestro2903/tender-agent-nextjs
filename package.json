@@ -8,7 +8,7 @@
     "dev:api": "node --env-file=.env --watch --import tsx server/index.ts",
     "build": "next build",
     "start": "next start -p 3100",
-    "start:api": "node --import tsx server/index.ts",
+    "start:api": "node --max-semi-space-size=4 --max-old-space-size=256 --import tsx server/index.ts",
     "check": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "bid": "node --env-file=.env helper/index.ts",

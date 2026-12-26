@@ -614,6 +614,10 @@ async function readDocs(ctx: RunContext, state: State): Promise<Update> {
     for (const d of t.documents) {
       const x = await readDocument(ctx, t, d, { looks, affordable: half, onHeader: (h) => enrichFromHeader(t, h) });
       if (x.state === "missing") t.errors.push(`read ${d.fileId}: file missing from storage`);
+      if (x.state === "skipped") {
+        t.skippedLinks = [...t.skippedLinks.filter((l) => l.url !== d.sourceUrl || !l.reason.startsWith(d.fileId)), { url: d.sourceUrl, reason: `${d.fileId}: too heavy for this server to open. Read it yourself` }];
+        await ctx.event("read", `${d.fileId}: too heavy for this server to open, so it is left for a person`, { tenderId: t.tenderId, level: "warning" });
+      }
       if (x.state !== "read") continue;
       looks -= x.looked;
       pages += x.pages;

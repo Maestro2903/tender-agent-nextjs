@@ -5,6 +5,7 @@
  * - It advances the LangGraph graph step by step; every step is checkpointed to Postgres. The run in
  *   progress is a row in agent_state, so after a deploy, crash or sleep resume() continues it at the last
  *   finished step.
+ * - A person can pause it: the row stays, and it goes on from the same step when they resume it.
  * - A failed step is retried with a pause; after 5 failures in a row the run is marked failed.
  * - Render's free plan stops a service after 15 minutes without a request, even mid-run, so while a run is
  *   going the director requests its own /health every few minutes. When no run is going it lets it sleep.
@@ -15,6 +16,7 @@ import { buildGraph, RunContext } from "./graph";
 import { Ledger, newRun } from "./ledger";
 import { notify } from "./notify";
 import { loadCompany } from "./kb/company";
+import { setDoing } from "./now";
 import { loadSettings } from "./settings";
 import { nowIso } from "./time";
 import type { PortalResult, RunSummary, RunTrigger } from "./types";
@@ -29,6 +31,7 @@ interface Current {
   startedAt: number;
   failures: number;
   cancel?: boolean;
+  pause?: boolean;
   baseUrl?: string;
 }
 
@@ -76,6 +79,7 @@ export class TenderAgent {
   async resume(): Promise<void> {
     const cur = await this.current();
     if (!cur) return this.startWaiting();
+    if (cur.pause && !cur.cancel) return; // it stays paused until someone resumes it
     if (this.working) return;
     await new Ledger(this.env).event(cur.runId, "run", "The server restarted; the run continues from its last finished step", { level: "warning" });
     this.wake(100);
@@ -112,6 +116,28 @@ export class TenderAgent {
     await this.setCurrent({ runId, startedAt: Date.now(), failures: 0, baseUrl, only });
     this.wake(100);
     return { runId, started: true };
+  }
+
+  /** Pause the run after the step it is on. It is kept where it is, through restarts too, until `unpause`. */
+  async pause(): Promise<boolean> {
+    const cur = await this.current();
+    if (!cur || cur.cancel) return false;
+    if (cur.pause) return true;
+    await this.setCurrent({ ...cur, pause: true });
+    await new Ledger(this.env).update(cur.runId, (r) => { r.pause = "asked"; });
+    this.wake(100);
+    return true;
+  }
+
+  async unpause(): Promise<boolean> {
+    const cur = await this.current();
+    if (!cur?.pause) return !!cur;
+    await this.setCurrent({ ...cur, pause: false });
+    const ledger = new Ledger(this.env), was = (await ledger.getRun(cur.runId))?.pause;
+    await ledger.update(cur.runId, (r) => { delete r.pause; });
+    if (was === "paused") await ledger.event(cur.runId, "run", "Run resumed by a person");
+    this.wake(100);
+    return true;
   }
 
   /** Tenders someone asked to score while a run was going; they get their own run right after it. */
@@ -162,9 +188,19 @@ export class TenderAgent {
         r.status = "cancelled";
         r.finishedAt = nowIso();
         r.stage = "cancelled";
+        delete r.pause;
       });
       await ledger.event(cur.runId, "run", "Run stopped by a person", { level: "warning" });
       await this.finish(cur.runId, cur.baseUrl);
+      return;
+    }
+    if (cur.pause) {
+      if (this.awake) clearInterval(this.awake); // nothing to stay awake for
+      this.awake = null;
+      setDoing(cur.runId, null);
+      if ((await ledger.getRun(cur.runId))?.pause === "paused") return;
+      await ledger.update(cur.runId, (r) => { r.pause = "paused"; });
+      await ledger.event(cur.runId, "run", "Run paused by a person");
       return;
     }
     try {
@@ -218,7 +254,7 @@ export class TenderAgent {
         await graph.invoke(null, config);
         snap = await graph.getState(config);
         const fresh = await this.current();
-        if (fresh?.cancel) return false; // the next pass records the cancel
+        if (fresh?.cancel || fresh?.pause) return snap.next.length === 0; // the next pass records it
       }
     } finally {
       // Spend made after the last progress update in this slice is carried to the next slice, not lost.

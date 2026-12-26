@@ -181,7 +181,7 @@ export class Reader {
         looks -= x.looked;
         r.read += x.read;
         r.unread += x.unread;
-        problem ??= x.problem;
+        problem ??= x.state === "skipped" ? "one document is too heavy for this server to open" : x.problem;
       }
       if (router.refused) r.note = `OpenRouter did not read the pages (${plainProblem(new Error(router.refused)).toLowerCase()}), so Claude did`;
       if (r.unread && problem) r.note = `${r.unread} page${r.unread === 1 ? " was" : "s were"} not read: ${plainProblem(new Error(problem)).toLowerCase()}`;

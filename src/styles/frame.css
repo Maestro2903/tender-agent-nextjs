@@ -227,6 +227,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 .agent-problem { display: block; margin-top: 8px; color: var(--bad); font-size: 12px; line-height: 18px; }
 .agent-problem:hover { text-decoration: underline; text-underline-offset: 2px; }
 .agent .btn { width: 100%; height: 30px; margin-top: 12px; margin-left: 0; transition: width var(--fold), margin var(--fold), background-color var(--fast); }
+.agent .runbuttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .agent .btn .txt { overflow: hidden; transition: opacity 0.14s linear; }
 @media (min-width: 768px) {
   html[data-side="collapsed"] .agent { padding: 10px var(--gutter); }
@@ -235,5 +236,6 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
   html[data-side="collapsed"] .agent dl { max-height: 0; margin: 0; opacity: 0; }
   html[data-side="collapsed"] .agent :is(.meter, .agent-problem) { display: none; }
   html[data-side="collapsed"] .agent .btn { gap: 0; width: 32px; margin: 8px 0 0 4px; padding: 0; }
+  html[data-side="collapsed"] .agent .runbuttons { grid-template-columns: 1fr; gap: 0; }
   html[data-side="collapsed"] .agent .btn .txt { width: 0; opacity: 0; }
 }
