@@ -1,4 +1,5 @@
 /** Runs and their event log: what the agent did, step by step, so the team can see it. */
+import { withSpent } from "./now";
 import { getDb } from "./db";
 import { istDate, nowIso } from "./time";
 import type { EventLevel, PortalResult, RunEvent, RunSummary, RunTrigger } from "./types";
@@ -45,7 +46,7 @@ export class Ledger {
   async getRun(runId: string): Promise<RunSummary | null> {
     const db = await this.db();
     const row = await db.prepare("SELECT data FROM runs WHERE run_id = ?1").bind(runId).first<{ data: string }>();
-    return row ? (JSON.parse(row.data) as RunSummary) : null;
+    return row ? withSpent(JSON.parse(row.data) as RunSummary) : null;
   }
 
   async saveRun(run: RunSummary): Promise<void> {
@@ -122,7 +123,7 @@ export class Ledger {
   async recentRuns(limit = 30, offset = 0): Promise<RunSummary[]> {
     const db = await this.db();
     const r = await db.prepare("SELECT data FROM runs ORDER BY started_at DESC LIMIT ?1 OFFSET ?2").bind(limit, offset).all<{ data: string }>();
-    return r.results.map((row) => JSON.parse(row.data) as RunSummary);
+    return r.results.map((row) => withSpent(JSON.parse(row.data) as RunSummary));
   }
 
   async runCount(): Promise<{ n: number; usd: number }> {

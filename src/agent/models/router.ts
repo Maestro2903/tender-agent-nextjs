@@ -50,6 +50,7 @@ export class ModelUnavailable extends Error {}
 
 /** One spend cap per run, shared by every model call in that run. */
 export class RunBudget {
+  onSpend?: () => void;
   private byModel = new Map<string, ModelCost>();
 
   constructor(public capUsd: number, public spentUsd = 0, carried: ModelCost[] = []) {
@@ -73,6 +74,7 @@ export class RunBudget {
     m.cachedTokens = (m.cachedTokens ?? 0) + Math.max(0, cachedTokens || 0);
     m.usd += cost;
     this.byModel.set(model, m);
+    this.onSpend?.();
   }
   /** Per-model spend, most expensive first (dollars rounded to 1/100 of a cent). */
   breakdown(): ModelCost[] {

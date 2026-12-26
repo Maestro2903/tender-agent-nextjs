@@ -88,6 +88,7 @@ export async function collectDirectory(
         const page = Page.safeParse(await call("search_tenders", { sector, sort: "newest", limit: PAGE, offset }));
         if (!page.success) throw new PortalAccessError("drifted", "India Tenders changed the shape of its list");
         for (const f of page.data.tenders) found.set(f.id, f);
+        client.say(`${found.size} tenders read`);
         if (!page.data.more_available) break;
       }
     }
@@ -99,6 +100,7 @@ export async function collectDirectory(
       const held = await known(bare.portalId);
       if (held !== undefined && held === bare.bidEndAt) continue;
       if (budget.remaining <= 0) break;
+      client.say(`${found.size} tenders read, asking about new one ${listings.length + 1}`);
       const d = Detail.safeParse(await call("get_tender", { id: f.id }));
       listings.push(d.success ? directoryListing(cfg.portal, f, d.data, terms)! : bare);
     }

@@ -23,6 +23,7 @@ import { hmToMinutes, istDate, nowIso } from "../src/agent/time";
 import { unheard } from "../src/lib/access";
 import type { Listing } from "../src/agent/types";
 import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/lib/auth";
+import { doing } from "../src/agent/now";
 import { answerSources, docViewUrl, isSite, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
 import { can, COOKIE_FLAGS, env, formOf, publicUrl, read, Refused, type App } from "./context";
@@ -103,7 +104,11 @@ actions.get("/api/run/status", async (c) => {
   const after = whole(c.req.query("after"));
   const events = watch ? await ledger.events(watch, after) : [];
   const watched = watch && watch !== runId ? await ledger.getRun(watch) : null;
-  return c.json({ running: !!runId, runId, run, watched, events });
+  // the names of tenders the page has not met yet
+  const ids = [...new Set(events.flatMap((e) => (e.tenderId ? [e.tenderId] : [])))];
+  const known = ids.length ? await (await getDb(env)).prepare("SELECT tender_id, ref_no, title FROM tenders WHERE tender_id = ANY(string_to_array(?1, ','))").bind(ids.join(",")).all<{ tender_id: string; ref_no: string; title: string }>() : null;
+  const names = Object.fromEntries((known?.results ?? []).map((t) => [t.tender_id, { ref: t.ref_no, title: t.title }]));
+  return c.json({ running: !!runId, runId, run, watched, events, names, doing: watch && watch === runId ? doing(watch) : null });
 });
 
 /** Run the schedule check now. The Vercel cron calls this, which also wakes the server. */

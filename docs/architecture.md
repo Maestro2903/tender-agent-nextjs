@@ -9,6 +9,7 @@ This is the long version of the "How it works" section in the README. It covers 
 3. **Resume.** If a step throws (network blip, model timeout) it retries with backoff, up to a limit. If the server stops mid-run, the next start resumes from the last checkpoint. Nothing is redone that already finished.
 4. **Cancel.** Stop run sets a flag. The director then marks the run cancelled, but keeps the totals it reached (portals, new tenders, processed) from the last checkpoint.
 5. **Cost.** Every model call records its dollars, tokens and model id in a `RunBudget`. That's saved on the run after every tender and at the end of every pass, so the run's page shows a per-model breakdown. When the per-run budget is used up, the run stops there and the remaining tenders wait for the next one, which takes each up at the step it had reached. Tenders over the "Tenders per run" limit wait too.
+6. **Live.** What the run is doing this second ("900 of 2,153 tenders read") and what it has paid so far are kept in memory (`src/agent/now.ts`), because a run goes on in one process; the database hears of both only between steps. The run's page asks `/api/run/status` every second for new log lines and these two, the sidebar does the same on every other page, and both stop while the tab is hidden. The totals on the page are drawn again by the server when they change.
 
 ## The graph
 

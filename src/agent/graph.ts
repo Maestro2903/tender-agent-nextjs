@@ -31,6 +31,7 @@ import { memoryMap, runbook } from "./text";
 import { BudgetExceeded, ChatRouter, RunBudget } from "./models/router";
 import { JevScorer, LLMScorer, type Scorer } from "./models/scorers";
 import { notify } from "./notify";
+import { setDoing, setSpent } from "./now";
 import { chunkPages } from "./read/chunker";
 import { PROMPT_VERSION } from "./prompts";
 import { gemHeaderFields, stripGemarptsPages } from "./read/gem";
@@ -44,7 +45,7 @@ import { listingVerdict, readPriority, TRIAGE_RULES } from "./score/triage";
 import type { PortalConfig, Settings } from "./settings";
 import { tenderIdOf, TenderStore } from "./store";
 import { fmtIstGem, nowIso } from "./time";
-import type { Answer, EventLevel, Gate, ModelCost, PortalResult, PortalStatus, ReadResult, RunTrigger, Tender } from "./types";
+import type { Answer, EventLevel, Gate, ModelCost, PortalResult, PortalStatus, ReadResult, RunSummary, RunTrigger, Tender } from "./types";
 import { isSoftNote } from "./types";
 
 const SLICE_MS = 50_000; // a collect slice stops starting new requests after this
@@ -110,6 +111,7 @@ export class RunContext {
     this.ledger = new Ledger(env);
     this.kb = getKb();
     this.budget = new RunBudget(settings.budgetUsdPerRun, spentUsd, costByModel);
+    this.budget.onSpend = () => setSpent(runId, this.budget.spentUsd, this.budget.breakdown());
     this.router = new ChatRouter(env, settings, this.budget);
     this.jev = new JevScorer(env, settings, this.budget);
     this.llm = new LLMScorer(this.router);
@@ -240,6 +242,7 @@ async function collect(ctx: RunContext, state: State): Promise<Update> {
 
   if (!cfg.enabled) return next({ ...emptyResult(cfg.portal, "skipped"), finishedAt: nowIso(), message: "Switched off in Settings" });
   const keywords = cfg.keywords.length ? cfg.keywords : ctx.settings.keywords;
+  setDoing(ctx.runId, { stage: "collect", portal: cfg.portal, text: "Opening it" });
 
   if (cfg.kind === "browser") {
     // GePNIC portals: the public JSON feed first (no browser, no model); the browser only if the feed is gone.
@@ -422,6 +425,7 @@ async function triage(ctx: RunContext, state: State): Promise<Update> {
     }
     return { toScore: need, triaged: counts };
   }
+  setDoing(ctx.runId, { stage: "triage", text: `${counts.total - state.toScore.length} of ${counts.total} listings scored` });
   const batch = state.toScore.slice(0, TRIAGE_BATCH);
   const rest = state.toScore.slice(TRIAGE_BATCH);
   let jevDown = !!state.jevDown;
@@ -503,6 +507,8 @@ export async function next(ctx: RunContext, state: State): Promise<Update> {
 
 // ------------------------------------------------------------------ per-tender nodes
 
+const DOING: Record<string, string> = { download: "Downloading its documents", read: "Reading its pages", extract: "Finding the dates, money and terms", classify: "Checking eligibility and scoring", explain: "Writing the reasons" };
+
 async function withTender(ctx: RunContext, state: State, stage: string, fn: (t: Tender) => Promise<Update | void>): Promise<Update> {
   const id = state.current;
   if (!id) return {};
@@ -511,6 +517,7 @@ async function withTender(ctx: RunContext, state: State, stage: string, fn: (t: 
     await ctx.event(stage, "Tender vanished from the store", { level: "error", tenderId: id });
     return {};
   }
+  setDoing(ctx.runId, { stage, tenderId: id, ref: t.listing.refNo, title: t.listing.title, text: DOING[stage] ?? "Working on it" });
   try {
     return (await fn(t)) ?? {};
   } catch (e) {
@@ -778,17 +785,32 @@ async function publish(ctx: RunContext, state: State): Promise<Update> {
   return { processed: [{ tenderId: id, version: t.version, decision: s?.decision ?? null, escalated: !!s?.escalate, errors: hard.length }], current: null };
 }
 
+/** The run's totals. Written after each portal and each tender too, so its page counts along. */
+function tally(r: RunSummary, s: Pick<State, "portals" | "changes" | "processed" | "escalated">): void {
+  const changed = Object.values(s.changes ?? {}), done = s.processed ?? [];
+  r.portals = s.portals ?? [];
+  r.tendersNew = changed.filter((c) => c === "new").length;
+  r.tendersUpdated = changed.filter((c) => c === "updated").length;
+  r.processed = done.length;
+  r.shortlisted = done.filter((p) => p.decision === "shortlist").length;
+  r.review = done.filter((p) => p.decision === "review" || p.decision === "expiring").length;
+  r.escalated = s.escalated ?? 0;
+}
+const counted = (fn: (ctx: RunContext, s: State) => Promise<Update>) => async (ctx: RunContext, state: State): Promise<Update> => {
+  const u = await fn(ctx, state);
+  await ctx.ledger.update(ctx.runId, (r) => tally(r, {
+    portals: (u.portals as PortalResult[]) ?? state.portals, changes: (u.changes as State["changes"]) ?? state.changes,
+    processed: (state.processed ?? []).concat((u.processed as Processed[]) ?? []), escalated: state.escalated,
+  }));
+  return u;
+};
+
 async function finalize(ctx: RunContext, state: State): Promise<Update> {
+  setDoing(ctx.runId, null);
   const processed = state.processed;
   const alerts = [...new Set(state.alerts)];
   const run = await ctx.ledger.update(ctx.runId, (r) => {
-    r.portals = state.portals;
-    r.tendersNew = Object.values(state.changes).filter((c) => c === "new").length;
-    r.tendersUpdated = Object.values(state.changes).filter((c) => c === "updated").length;
-    r.processed = processed.length;
-    r.shortlisted = processed.filter((p) => p.decision === "shortlist").length;
-    r.review = processed.filter((p) => p.decision === "review" || p.decision === "expiring").length;
-    r.escalated = state.escalated;
+    tally(r, state);
     r.costUsd = Math.round(ctx.budget.spentUsd * 10_000) / 10_000;
     r.costByModel = ctx.budget.breakdown();
     r.alerts = alerts;
@@ -821,7 +843,7 @@ export function buildGraph(ctx: RunContext) {
   const node = (fn: (ctx: RunContext, s: State) => Promise<Update>) => (s: State) => fn(ctx, s);
   return new StateGraph(RunState)
     .addNode("load_memory", node(loadMemory))
-    .addNode("collect", node(collect))
+    .addNode("collect", node(counted(collect)))
     .addNode("triage", node(triage))
     .addNode("plan", node(plan))
     .addNode("next", node(next))
@@ -831,7 +853,7 @@ export function buildGraph(ctx: RunContext) {
     .addNode("classify", node(classify))
     .addNode("brief", node(briefNode))
     .addNode("explain", node(explainNode))
-    .addNode("publish", node(publish))
+    .addNode("publish", node(counted(publish)))
     .addNode("finalize", node(finalize))
     .addEdge(START, "load_memory")
     .addEdge("load_memory", "collect")

@@ -6,7 +6,6 @@ import { reportProblem } from "@/lib/report";
 const BEHAVIOURS = {
   settings: () => import("../lib/settings-form").then((m) => m.initSettingsForm),
   pdf: () => import("../lib/pdf-viewer").then((m) => m.initPdfViewer),
-  runLog: () => import("../lib/run-log").then((m) => m.initRunLog),
   viewer3d: () => import("../lib/viewer").then((m) => m.enable3d),
 };
 

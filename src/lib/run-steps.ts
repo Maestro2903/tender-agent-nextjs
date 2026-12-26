@@ -3,6 +3,7 @@
  * writes its log for itself; `plain` says the same in the words of the people who read it, for old runs too.
  */
 import type { EventLevel, RunEvent } from "../agent/types";
+import type { Doing } from "../agent/now";
 import { DECISION_LABEL, DOC_LABEL, PORTAL_NAME } from "./format";
 
 /** The agent's own names for its steps, in the words a person would use. */
@@ -105,6 +106,15 @@ export function jobsOf(events: RunEvent[], names: Record<string, { ref: string; 
     // the start also says how far back it looks, when it searches at all
     result: j.place === "start" && !/added by hand|daytime check/.test(j.steps[0].message) ? j.steps.map((e) => plain(e.message)).join(". ") : j.place === "start" ? plain(j.steps[0].message) : resultOf(j.group, j.steps),
   })).sort((a, b) => (ORDER[a.place] ?? 5) - (ORDER[b.place] ?? 5)).map(({ place: _, ...j }) => j);
+}
+
+/** The log with the step that is going on now: its own line if it has none yet, else in the words of this second. */
+export function withDoing(jobs: Job[], d: Doing | null): { jobs: Job[]; live?: string } {
+  if (!d) return { jobs };
+  const key = d.tenderId ? `t:${d.tenderId}` : d.portal ? `p:${d.portal}` : d.stage, at = jobs.findIndex((j) => j.key === key);
+  if (at >= 0) return { jobs: jobs.map((j, i) => (i === at ? { ...j, result: d.text } : j)), live: key };
+  const name = d.tenderId ? d.title || d.tenderId : d.portal ? PORTAL_NAME[d.portal] ?? d.portal : step(d.stage);
+  return { jobs: [...jobs, { key, group: d.tenderId ? "tenders" : d.portal ? "portals" : "", name, tenderId: d.tenderId, result: d.text, level: "info", start: d.since, end: d.since, steps: [] }], live: key };
 }
 
 /** Steps worth opening a row for: more than its result already says. */

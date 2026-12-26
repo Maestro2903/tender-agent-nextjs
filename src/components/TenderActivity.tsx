@@ -3,6 +3,7 @@
  * The agent's work on this tender, shown on the tender itself. Reading and scoring start here, report here and
  * end here; the person can leave and come back, and the page is up to date when they do.
  */
+import { usd } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { Reading } from "@/agent/reading";
@@ -76,7 +77,7 @@ export function ReadPanel({ id, first, viewer, documents, problem }: { id: strin
   if (r?.status === "queued" || r?.status === "running") return (
     <section className="card reading" aria-live="polite">
       <header>
-        <div><h2>{r.status === "queued" ? "Next in line to be read" : "Reading the documents"}</h2><p>{now.lost ? "Connection lost. The agent keeps reading, and this page catches up when you are back online." : "You can leave this page. You get a notification when it is done."}</p></div>
+        <div><h2>{r.status === "queued" ? "Next in line to be read" : "Reading the documents"}</h2><p>{now.lost ? "Connection lost. The agent keeps reading, and this page catches up when you are back online." : "You can leave this page. You get a notification when it is done."}{!viewer && r.costUsd > 0 && <span className="spentnow"> {usd(r.costUsd)} so far.</span>}</p></div>
         {!viewer && <button type="button" className="btn sm" disabled={now.busy} onClick={() => go(id, "DELETE", "read")}>{r.status === "queued" ? "Cancel" : "Stop"}</button>}
       </header>
       <Steps r={r} />

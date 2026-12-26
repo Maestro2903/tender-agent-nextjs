@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Page } from "@/components/Page";
-import { Behaviour } from "@/components/Behaviour";
 import { BackLink } from "@/components/BackLink";
 import { Icon } from "@/components/Icon";
 import { RecordNav } from "@/components/RecordNav";
+import { LiveCost } from "@/components/LiveCost";
+import { RunLive } from "@/components/RunLive";
 import { RunLog } from "@/components/RunLog";
 import { RunStatus } from "@/components/RunStatus";
 import { Tabs } from "@/components/Tabs";
@@ -23,7 +24,6 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const maxSeen = Math.max(1, ...run.portals.map((p) => p.seen));
   const tenderParam = (await query(props)).get("tender");
   const running = run.status === "running";
-  const pctDone = run.progress.total ? Math.round((run.progress.done / run.progress.total) * 100) : 4;
   const costs = run.costByModel ?? [];
   const calls = costs.reduce((n, m) => n + m.calls, 0);
   const maxCost = Math.max(...costs.map((m) => m.usd), 0.0001);
@@ -35,7 +35,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           <h1>Run of {fmtIst(run.startedAt, { time: false })}</h1>
           <p>
             <RunStatus status={run.status} /><span className="dotsep" aria-hidden="true"></span>
-            {run.trigger === "schedule" ? "Scheduled" : run.trigger === "check" ? "Daytime check" : "Started by hand"} at {time(run.startedAt)} IST{run.finishedAt ? `, took ${duration(run.startedAt, run.finishedAt)}` : ""}. Model cost {usd(run.costUsd)}.
+            {run.trigger === "schedule" ? "Scheduled" : run.trigger === "check" ? "Daytime check" : "Started by hand"} at {time(run.startedAt)} IST{run.finishedAt ? `, took ${duration(run.startedAt, run.finishedAt)}` : ""}. Model cost <LiveCost runId={run.runId} cost={run.costUsd} />.
           </p>
         </div>
         {running && (
@@ -47,15 +47,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
         )}
       </div>
 
-      {running && (
-        <div className="card card-body" style={css("margin-bottom:16px")} id="live">
-          <div style={css("display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px")}>
-            <span style={css("display:flex;align-items:center;gap:10px")}><span className="livedot running" /><b data-stage style={css("font-weight:500")}>{run.progress.total ? `${run.stage === "scoring" ? "Scoring listings" : "Reading tenders"}: ${run.progress.done} of ${run.progress.total}` : run.stage === "collecting" ? "Searching the portals" : "Starting"}</b></span>
-            <span className="faint small">Updates by itself</span>
-          </div>
-          <div className="progress"><i data-bar style={css(`width:${pctDone}%`)} /></div>
-        </div>
-      )}
+      {running && <RunLive run={run} />}
       {!running && tenderParam && <div className="notice ok"><Icon name="check" /><span>Done. <Link transitionTypes={FORWARD} className="link" href={`/tenders/${encodeURIComponent(tenderParam)}`}>Open the tender</Link></span></div>}
       {run.alerts.length > 0 && (
         <div className="notice bad runalerts">
@@ -71,7 +63,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
         <div className="stat"><div className="label">New or changed</div><div className="value">{run.tendersNew + run.tendersUpdated}</div><div className="sub">{run.tendersNew} new, {run.tendersUpdated} updated</div></div>
         <div className="stat"><div className="label">Processed</div><div className="value">{run.processed}</div><div className="sub">{run.progress.total ? `of ${run.progress.total} planned` : "tenders read and scored"}</div></div>
         <div className="stat"><div className="label">Shortlisted</div><div className="value">{run.shortlisted}</div><div className="sub">{run.review} to review, {run.escalated} write-ups</div></div>
-        <div className="stat"><div className="label">Model cost</div><div className="value" data-cost>{usd(run.costUsd)}</div><div className="sub">{costs.length ? `${int(calls)} call${calls === 1 ? "" : "s"} across ${costs.length} model${costs.length === 1 ? "" : "s"}` : "across all model calls"}</div></div>
+        <div className="stat"><div className="label">Model cost</div><div className="value"><LiveCost runId={run.runId} cost={run.costUsd} /></div><div className="sub">{costs.length ? `${int(calls)} call${calls === 1 ? "" : "s"} across ${costs.length} model${costs.length === 1 ? "" : "s"}` : "across all model calls"}</div></div>
       </div>
 
       <Tabs label="About this run" tabs={[
@@ -102,7 +94,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
         ) }] : []),
         ...(costs.length ? [{ id: "cost", label: "Model cost", body: (
       <section className="card table-card scrollcard">
-        <div className="card-head"><div><h2>Model cost</h2><p>What each model was paid for this run, most expensive first</p></div><b className="mono costtotal">{usd(run.costUsd)}</b></div>
+        <div className="card-head"><div><h2>Model cost</h2><p>What each model was paid for this run, most expensive first</p></div><b className="mono costtotal"><LiveCost runId={run.runId} cost={run.costUsd} /></b></div>
         <div className="table-wrap scrollbody">
             <table className="costtable cards">
               <thead><tr><th>Model</th><th className="num">Calls</th><th className="num">Tokens in</th><th className="num" title="Input tokens served from the prompt cache, billed at a tenth">From cache</th><th className="num">Tokens out</th><th>Share</th><th className="num">Cost</th></tr></thead>
@@ -124,7 +116,6 @@ export default async function Route(props: PageProps<{ id: string }>) {
       </section>
         ) }] : []),
       ]} />
-        {running && <Behaviour name="runLog" />}
     </Page>
   );
 }

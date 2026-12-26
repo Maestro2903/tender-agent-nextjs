@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RunEvent } from "../src/agent/types";
-import { inside, jobsOf, plain, words } from "../src/lib/run-steps";
+import { inside, jobsOf, plain, words, withDoing } from "../src/lib/run-steps";
+import { doing, sayDoing, setDoing, setSpent, withSpent } from "../src/agent/now";
 
 let n = 0;
 const ev = (stage: string, message: string, o: Partial<RunEvent> = {}): RunEvent => ({ n: ++n, runId: "r", ts: `2026-12-26T02:38:${String(n % 60).padStart(2, "0")}Z`, level: "info", stage, portal: null, tenderId: null, message, ...o });
@@ -31,5 +32,40 @@ describe("a run's log", () => {
     expect(jobs[0].result).toBe("Started by the schedule. Looks for tenders published since 25 Dec, 10:58");
     expect(jobs[3]).toMatchObject({ level: "error", result: "Failed: Model budget is used up" });
     expect(jobs.map((j) => inside(j).length)).toEqual([0, 0, 0, 2, 0, 0]); // only the row with more to say opens
+  });
+});
+
+describe("while a run is going", () => {
+  const at = "2026-12-26T14:00:00+05:30";
+  const e = (n: number, stage: string, message: string, more = {}) => ({ n, runId: "r", ts: at, level: "info" as const, stage, portal: null, tenderId: null, message, ...more });
+  const jobs = jobsOf([e(1, "run", "Run started (started by hand)"), e(2, "collect", "Telangana tenders: reading the tenders on its own site", { portal: "telangana" })]);
+  const d = { stage: "collect", portal: null, tenderId: null, ref: "", title: "", text: "x", since: at };
+  it("a source's line says how far it is", () => {
+    const r = withDoing(jobs, { ...d, portal: "telangana", text: "900 of 2,153 tenders read" });
+    expect(r.live).toBe("p:telangana");
+    expect(r.jobs.map((j) => j.result).at(-1)).toBe("900 of 2,153 tenders read");
+    expect(r.jobs).toHaveLength(jobs.length);
+  });
+  it("a tender has a line from its first second", () => {
+    const r = withDoing(jobs, { ...d, stage: "download", tenderId: "t1", title: "Steel chairs", text: "Downloading its documents" });
+    expect(r.jobs.at(-1)).toMatchObject({ key: "t:t1", group: "tenders", name: "Steel chairs", result: "Downloading its documents", start: at });
+    expect(inside(r.jobs.at(-1)!)).toEqual([]);
+  });
+  it("nothing is added when nothing is going on", () => expect(withDoing(jobs, null)).toEqual({ jobs }));
+  it("only the source the run is on can speak", () => {
+    setDoing("r", { stage: "collect", portal: "uco", text: "Opening it" });
+    sayDoing("cppp", "from a daytime check");
+    expect(doing("r")?.text).toBe("Opening it");
+    sayDoing("uco", "300 tenders read");
+    expect([doing("r")?.text, doing("other")]).toEqual(["300 tenders read", null]);
+    setDoing("r", null);
+  });
+  it("spending is shown as it happens, for that run only and never less than what was saved", () => {
+    setSpent("r", 0.12345, []);
+    const run = { runId: "r", status: "running", costUsd: 0.1, costByModel: [] } as never;
+    expect(withSpent(run).costUsd).toBe(0.1235);
+    expect(withSpent({ ...(run as object), costUsd: 0.2 } as never).costUsd).toBe(0.2);
+    expect(withSpent({ ...(run as object), runId: "other" } as never).costUsd).toBe(0.1);
+    expect(withSpent({ ...(run as object), status: "done" } as never).costUsd).toBe(0.1);
   });
 });

@@ -4,6 +4,7 @@ import { activity } from "./activity";
 import { Hono, type Context } from "hono";
 import { priceOptions } from "../src/agent/bids/pricing";
 import { lastCheck } from "../src/agent/daycheck";
+import { withSpent } from "../src/agent/now";
 import { nextRunAt } from "../src/agent/scheduler";
 import { type Bid, Bids } from "../src/agent/bids/store";
 import { getDb } from "../src/agent/db";
@@ -52,7 +53,7 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
   ]);
   // what a run cost and what went wrong in it belong to Agent runs
   const seen = (r: { data: string } | null | undefined): RunSummary | null => {
-    const run = r ? (JSON.parse(r.data) as RunSummary) : null;
+    const run = r ? withSpent(JSON.parse(r.data) as RunSummary) : null;
     return run && !can(c, "activity.see") ? { ...run, costUsd: 0, costByModel: [], alerts: [] } : run;
   };
   return {

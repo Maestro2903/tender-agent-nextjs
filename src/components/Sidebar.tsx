@@ -14,6 +14,7 @@ import { AgentStatus } from "./AgentStatus";
 import { CommandMenu } from "./CommandMenu";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { RUN_NOW, type RunNow } from "./RunLive";
 import { alertHref } from "@/lib/orders";
 import { isActive, navFor, type NavItem } from "./nav";
 
@@ -64,6 +65,30 @@ function useShell(initial: Shell) {
     const t = setInterval(() => document.visibilityState === "visible" && void refresh(), running ? 4000 : 30_000);
     return () => clearInterval(t);
   }, [running, refresh]);
+  // While a run goes, its stage, time and spending are asked every second and told to the page (LiveCost); the run's own page asks for itself.
+  const runId = shell.run?.runId, sees = (shell.can ?? []).includes("activity.see");
+  useEffect(() => {
+    if (!runId || !sees) return;
+    let heard = 0, mine = false;
+    const on = (e: Event) => {
+      const run = (e as CustomEvent<RunNow>).detail.run;
+      if (!mine) heard = Date.now();
+      if (run?.runId === runId) setShell((s) => (s.run ? { ...s, run } : s));
+    };
+    addEventListener(RUN_NOW, on);
+    const t = setInterval(async () => {
+      if (document.hidden || Date.now() - heard < 3000) return;
+      const r = await fetch("/api/run/status").catch(() => null), d = r?.ok ? ((await r.json()) as { run: RunNow["run"] }) : null;
+      if (!d?.run) return;
+      mine = true;
+      dispatchEvent(new CustomEvent(RUN_NOW, { detail: { run: d.run, online: true } satisfies RunNow }));
+      mine = false;
+    }, 1000);
+    return () => {
+      removeEventListener(RUN_NOW, on);
+      clearInterval(t);
+    };
+  }, [runId, sees]);
   return { shell, refresh };
 }
 

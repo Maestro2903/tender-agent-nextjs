@@ -52,6 +52,7 @@ export function plainProblem(e: unknown): string {
 
 export class Reader {
   private going = new Map<string, { stop: boolean }>();
+  private spent = new Map<string, number>(); // what a reading has paid so far, between two saves
   private awake: NodeJS.Timeout | null = null;
   private closing = false;
 
@@ -59,7 +60,8 @@ export class Reader {
 
   async status(tenderId: string): Promise<Reading | null> {
     const row = await (await getDb(this.env)).prepare("SELECT json FROM readings WHERE tender_id = ?1").bind(tenderId).first<{ json: string }>();
-    return row ? (JSON.parse(row.json) as Reading) : null;
+    const r = row ? (JSON.parse(row.json) as Reading) : null;
+    return r?.status === "running" ? { ...r, costUsd: Math.max(r.costUsd, this.spent.get(tenderId) ?? 0) } : r;
   }
 
   private async put(r: Reading): Promise<void> {
@@ -157,6 +159,8 @@ export class Reader {
     const store = new TenderStore(this.env);
     const [settings] = await Promise.all([loadSettings(this.env), loadCompany(this.env)]);
     const budget = new RunBudget(settings.budgetUsdPerRead);
+    budget.onSpend = () => this.spent.set(r.tenderId, budget.spentUsd);
+    this.spent.delete(r.tenderId);
     const router = new ChatRouter(this.env, settings, budget);
     const go = async (change: Partial<Reading>) => {
       if (job.stop) throw new Stopped();

@@ -103,6 +103,7 @@ const central: Site = {
         const time = (h: string) => /datetime="([^"]+)"/.exec(h)?.[1] ?? words(h), ref = words(cells[1]), title = words(cells[2]);
         if (title) out.push({ id: idOf(ref, title), refNo: gem(title) || ref, title, publishedAt: day(time(cells[3])), bidEndAt: closing(time(cells[4])), detailUrl: at(base, ref || title), files: links(cells[5]).filter((a) => isFile(a.href)).map((a) => abs(a.href, base)) });
       }
+      c.say(`${out.length} tenders read`);
       if (!html.includes(`?page=${n + 1}"`)) break;
     }
     return out;
@@ -131,6 +132,7 @@ const pnb: Site = {
           },
         });
       }
+      c.say(`${out.length} tenders read`);
       const more = links(visible(html)).find((x) => x.text === String(n + 1) && target(x.href).includes("rptPager"));
       if (!more || n >= pages) return out;
       html = (await page(c, base, press(html, target(more.href)))).html;
@@ -156,6 +158,7 @@ const bob: Site = {
         const title = words(t.title), id = t.tenid.replace(/[{}]/g, "");
         out.set(id, { id, refNo: gem(title), title, office: [t.region, t.zone].filter(Boolean).join(", "), publishedAt: day(t.pubDate ?? ""), bidEndAt: closing(t.expDate), detailUrl: abs(t.cta, base), files: [] });
       }
+      c.say(`${out.size} tenders read`);
       if (!got.showLoadMore || out.size === before) break;
     }
     return [...out.values()];
@@ -205,6 +208,7 @@ const telangana: Site = {
         const [office, id, ref, category, title, , published, , ends, act = ""] = r.map((x, i) => (i === 9 ? x : words(x))), doc = /fnviewTenderDocuments\((\d+),\s*(\d+)\)/.exec(act);
         if (id && title) out.set(id, { id, refNo: ref || id, title, office, location: "Telangana", publishedAt: day(published), bidEndAt: closing(ends), detailUrl: at(base, id), files: doc ? [abs(`/ViewTenderDocuments.html#${doc[1]}-${doc[2]}`, base)] : [], works: !/product/i.test(category) });
       }
+      c.say(`${out.size.toLocaleString("en-IN")} of ${got.iTotalDisplayRecords.toLocaleString("en-IN")} tenders read`);
       if ((n + 1) * SIZE >= got.iTotalDisplayRecords || !got.aaData.length) break;
     }
     return [...out.values()];
@@ -232,6 +236,7 @@ const nmdc: Site = {
     for (let n = 1; n <= pages; n++) {
       const got = await json(c, `${root}/Home/GetData`, Nmdc, form({ PageNumber: String(n), PageSize: "50", Search: "", from_date: "", to_date: "", location_id: "", dept_id: "" }));
       for (const t of got.data) out.push({ id: idOf(t.tender_Number ?? "", t.title), refNo: words(t.tender_Number ?? ""), title: words(t.title), location: words(t.location ?? ""), publishedAt: day(t.notification_Date ?? ""), bidEndAt: closing(t.tender_Submit_Last_Date), detailUrl: `${root}/home/tender-details?enc=${encodeURIComponent(t.enc_Id)}`, files: [] });
+      c.say(`${out.length} tenders read`);
       if (n >= (got.totalPages ?? 1)) break;
     }
     return out;

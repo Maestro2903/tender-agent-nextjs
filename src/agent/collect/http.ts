@@ -3,6 +3,7 @@
  * same portal, a per-run request budget, and explicit portal statuses instead of exceptions that could
  * be mistaken for "0 tenders".
  */
+import { sayDoing } from "../now";
 import type { PortalStatus } from "../types";
 
 export class PortalAccessError extends Error {
@@ -40,6 +41,11 @@ export class PacedClient {
     this.minDelayMs = Math.max(3000, minDelayMs);
   }
 
+  /** For the live log, when a source can say more than how often it was asked. */
+  say(text: string): void {
+    sayDoing(this.portal, text);
+  }
+
   cookie(name: string): string | undefined {
     return this.cookies.get(name);
   }
@@ -54,6 +60,7 @@ export class PacedClient {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastRequestAt.set(this.portal, Date.now());
     this.requests++;
+    if (this.requests === 1) this.say("Waiting for its answer");
 
     const headers = new Headers(init.headers);
     headers.set("user-agent", this.agent);
@@ -64,6 +71,7 @@ export class PacedClient {
     // A dropped connection is retried twice (still paced); a portal is only "down" when it keeps failing.
     for (let attempt = 0; attempt < 3 && !res; attempt++) {
       if (attempt) {
+        this.say(`No answer yet, try ${attempt + 1} of 3`);
         await new Promise((r) => setTimeout(r, this.minDelayMs * attempt));
         lastRequestAt.set(this.portal, Date.now());
       }

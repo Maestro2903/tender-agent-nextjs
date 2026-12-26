@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Page } from "@/components/Page";
 import { Icon } from "@/components/Icon";
+import { LiveCost, LiveTotals } from "@/components/LiveCost";
 import { Pager } from "@/components/Pager";
 import { RunStatus } from "@/components/RunStatus";
 import { duration, fmtIst, int, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@/lib/format";
@@ -38,6 +39,7 @@ export default async function Route(props: PageProps) {
   const troubled = runs.filter((r) => r.status === "failed" || r.status === "partial").length;
   return (
     <Page title="Activity" reloadOnRunEnd fill>
+      <LiveTotals />
       <div className="head"><div><h1>Activity</h1><p>Every run of the agent: what it searched, what it read and what it cost.{check && ` Last daytime check ${fmtIst(check.at)}: ${check.seen} newest tenders seen, ${check.found} new or changed${check.failed.length ? `, no answer from ${check.failed.join(" and ")}` : ""}.`}</p></div></div>
       {runs.length > 0 && (
         <section className="card spendcard" aria-label="Model spend per run">
@@ -113,7 +115,7 @@ export default async function Route(props: PageProps) {
                       <td className="num mono">{r.shortlisted}</td>
                       <td className="num mono">{r.review}</td>
                       <td className="num" title={(r.costByModel ?? []).map((m) => `${modelLabel(m.model)}: ${usd(m.usd)} (${m.calls} calls)`).join("\n")}>
-                        <span className="mono" style={css("font-weight:500")}>{usd(r.costUsd)}</span>
+                        <span className="mono" style={css("font-weight:500")}><LiveCost runId={r.runId} cost={r.costUsd} /></span>
                         {r.costByModel?.length ? <div className="costline">{mainModel(r.costByModel)}</div> : null}
                       </td>
                       <td className="num faint nowrap">{duration(r.startedAt, r.finishedAt)}</td>

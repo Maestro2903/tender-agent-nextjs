@@ -628,3 +628,11 @@ button.pbtn:disabled { opacity: 0.4; cursor: default; }
 .gemrows em { flex: 0 1 auto; max-width: 46%; color: var(--ink-3); font: 400 12.5px/18px var(--font); text-align: right; }
 .gemrows em.st-ok { color: var(--ok); } .gemrows em.st-bad { color: var(--bad); } .gemrows em.st-warn { color: var(--warn); }
 @media (max-width: 600px) { .gemrows li { display: grid; gap: 2px; } .gemrows em { max-width: none; text-align: left; } }
+
+/* a run that is going */
+.runlive { margin-bottom: 16px; }
+.runlive > div:first-child { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.runlive > div:first-child > span:first-child { display: flex; align-items: center; gap: 10px; }
+.runlive b { font-weight: 500; }
+.runlive .progress i { transition: width 0.6s ease; }
+.counting { display: inline-flex; align-items: center; gap: 8px; }
