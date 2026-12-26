@@ -30,12 +30,12 @@
 .sp-row code { display: block; color: var(--ink-3); font: 400 11.5px/18px var(--mono); }
 .sp-control { display: flex; justify-content: flex-end; min-width: 0; }
 .sp-control > :is(input, select, textarea) { width: 100%; min-width: 0; }
-.sp-control > input.sp-time { width: 140px; }
+.sp-control > .timebox { width: 140px; }
 .sp-control .switch { padding: 0; }
 .sp-value { font-size: 13.5px; font-variant-numeric: tabular-nums; }
 /* the unit sits inside the box, so boxes with and without one line up */
 .sp-num { display: inline-flex; align-items: center; width: 140px; height: 32px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink-3); font-size: 13px; }
-.sp-num:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.sp-num:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
 .sp-num > span { flex: none; padding-right: 12px; }
 .main .sp-num input:not(.x) { flex: 1; width: 0; min-width: 0; height: 100%; min-height: 0 !important; padding: 0 6px 0 12px; border: 0; outline: 0; box-shadow: none; background: none; font-variant-numeric: tabular-nums; appearance: textfield; }
 .sp-num input::-webkit-inner-spin-button, .sp-table input::-webkit-inner-spin-button { display: none; }
@@ -78,8 +78,8 @@
 }
 @media (max-width: 640px) {
   .sp-row { gap: 10px; padding: 14px 16px; }
-  .sp-row:has(> .sp-control > :is(input:not(.sp-time), select, textarea, .days)) { grid-template-columns: minmax(0, 1fr); }
-  .sp-row:not(:has(> .sp-control > :is(input:not(.sp-time), select, textarea, .days))) { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+  .sp-row:has(> .sp-control > :is(input, select, textarea, .days)) { grid-template-columns: minmax(0, 1fr); }
+  .sp-row:not(:has(> .sp-control > :is(input, select, textarea, .days))) { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
   .sp-control { justify-content: flex-start; }
   .sp-control .days { flex: 1; } .sp-control .days label { flex: 1; width: auto; }
   .sp-num { width: 116px; height: 40px; }

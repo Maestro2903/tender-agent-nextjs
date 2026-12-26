@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { deadline, tidyTitle } from "@/lib/format";
 import type { TenderOption } from "@/lib/views";
+import { byTouch } from "@/lib/phone";
 import { Icon, type IconName } from "./Icon";
 import { ScoreRing } from "./ScoreRing";
 
@@ -69,7 +70,7 @@ export function TenderPicker({ label, icon, className, options, href }: Props) {
           setOpen(now);
           setQ("");
           setAt(0);
-          if (now) input.current?.focus();
+          if (now && !byTouch()) input.current?.focus();
         }}
       >
         <div className="picker-search">

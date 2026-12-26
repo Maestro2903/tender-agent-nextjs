@@ -1,6 +1,6 @@
 /** Costs, papers, past prices and people. */
 .numbox { display: inline-flex; align-items: center; height: 30px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink-3); font-size: 13px; }
-.numbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.numbox:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
 .numbox:has(:disabled) { border-color: transparent; background: none; }
 .numbox i { padding-left: 9px; font-style: normal; }
 .numbox.pc i { padding: 0 8px 0 0; }

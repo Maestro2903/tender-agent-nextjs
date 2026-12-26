@@ -2,6 +2,8 @@
  * The company record as a list of sections and fields. One definition drives the page, the "what is missing"
  * marks, the edit forms and reading a record out of a document, so they cannot disagree.
  */
+import type { Tidy } from "./typed";
+
 export type FieldType = "text" | "number" | "rupees" | "date" | "datetime" | "select" | "switch" | "code" | "tags" | "choices" | "textarea";
 export interface Field {
   k: string; // where it lives: "profile.legal_name"
@@ -17,6 +19,11 @@ export interface Field {
   check?: (v: string) => string;
   /** Written as typed, or tidied: upper case for IDs. */
   upper?: boolean;
+  /** A number that may have a part after the point. */
+  decimal?: boolean;
+  /** Cleaned as it is typed (lib/typed.ts). */
+  tidy?: Tidy;
+  max?: number; // the most characters
   /** For a code from an app: a recovery code may be given instead. */
   recovery?: boolean;
 }
@@ -65,12 +72,12 @@ export const COMPANY: Section[] = [
   {
     id: "registrations", label: "Registrations", icon: "shield", about: "The numbers every bid form asks for. MSE and startup status can remove the EMD.",
     fields: [
-      { k: "profile.ids.gstin", label: "GSTIN", type: "text", required: true, half: true, upper: true, hint: "15 characters, as on the GST certificate", check: pattern(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "A GSTIN has 15 characters, like 33ABCDE1234F1Z5") },
-      { k: "profile.ids.pan", label: "PAN", type: "text", required: true, half: true, upper: true, hint: "10 characters", check: pattern(/^[A-Z]{5}\d{4}[A-Z]$/, "A PAN has 10 characters, like ABCDE1234F") },
-      { k: "profile.ids.cin", label: "CIN", type: "text", half: true, upper: true, hint: "Companies only", check: pattern(/^[A-Z]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/, "A CIN has 21 characters") },
+      { k: "profile.ids.gstin", label: "GSTIN", type: "text", tidy: "id", max: 15, required: true, half: true, upper: true, hint: "15 characters, as on the GST certificate", check: pattern(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "A GSTIN has 15 characters, like 33ABCDE1234F1Z5") },
+      { k: "profile.ids.pan", label: "PAN", type: "text", tidy: "id", max: 10, required: true, half: true, upper: true, hint: "10 characters", check: pattern(/^[A-Z]{5}\d{4}[A-Z]$/, "A PAN has 10 characters, like ABCDE1234F") },
+      { k: "profile.ids.cin", label: "CIN", type: "text", tidy: "id", max: 21, half: true, upper: true, hint: "Companies only", check: pattern(/^[A-Z]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/, "A CIN has 21 characters") },
       { k: "profile.ids.gem_seller_id", label: "GeM seller ID", type: "text", required: true, half: true },
       { k: "mse_udyam", label: "Registered MSE (Udyam)", type: "switch" },
-      { k: "udyam_no", label: "Udyam number", type: "text", half: true, upper: true, hint: "Starts with UDYAM", check: pattern(/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, "It looks like UDYAM-TN-00-0000000") },
+      { k: "udyam_no", label: "Udyam number", type: "text", tidy: "id", max: 19, half: true, upper: true, hint: "Starts with UDYAM", check: pattern(/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, "It looks like UDYAM-TN-00-0000000") },
       { k: "mse_category", label: "MSE category", type: "select", half: true, options: ["Micro", "Small", "Medium"] },
       { k: "startup_dpiit", label: "DPIIT-recognised startup", type: "switch" },
     ],
@@ -79,8 +86,8 @@ export const COMPANY: Section[] = [
     id: "contact", label: "Contact and signatory", icon: "building", about: "Printed on the papers made for each bid. The signatory is the person authorised to sign for the company.",
     fields: [
       { k: "profile.address", label: "Address", type: "textarea", required: true, hint: "As on your GST certificate, with the PIN code" },
-      { k: "profile.phone", label: "Phone", type: "text", required: true, half: true },
-      { k: "profile.email", label: "Email", type: "text", required: true, half: true, check: pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That is not an email address") },
+      { k: "profile.phone", label: "Phone", type: "text", tidy: "phone", required: true, half: true, check: pattern(/(\d\D*){8,}/, "A phone number has at least 8 digits") },
+      { k: "profile.email", label: "Email", type: "text", tidy: "email", required: true, half: true, check: pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That is not an email address") },
       { k: "profile.signatory_name", label: "Who signs", type: "text", required: true, half: true },
       { k: "profile.signatory_title", label: "Their post", type: "text", required: true, half: true, hint: "Printed under the signature" },
     ],
@@ -94,7 +101,7 @@ export const COMPANY: Section[] = [
     records: {
       key: "financials", one: "year", empty: "Add the last three financial years.",
       fields: [
-        { k: "fy", label: "Financial year", type: "text", required: true, hint: "Written like 2025-26", check: year },
+        { k: "fy", label: "Financial year", type: "text", tidy: "fy", max: 9, required: true, hint: "Written like 2025-26", check: year },
         { k: "turnover_inr", label: "Turnover", type: "rupees", required: true },
         { k: "net_profit_inr", label: "Net profit", type: "rupees" },
       ],
@@ -106,8 +113,8 @@ export const COMPANY: Section[] = [
       { k: "is_manufacturer", label: "We manufacture what we sell (OEM)", type: "switch", hint: "Off means a trader or reseller" },
       { k: "blacklisted", label: "Blacklisted or debarred", type: "switch", hint: "By any government buyer, now" },
       { k: "make_in_india.class", label: "Make in India class", type: "select", required: true, half: true, options: ["Class-I local supplier", "Class-II local supplier", "Non-local supplier"] },
-      { k: "make_in_india.local_content_pct", label: "Local content", type: "number", required: true, half: true, unit: "%", check: (v) => (Number(v) > 100 ? "At most 100" : "") },
-      { k: "gem.seller_rating", label: "GeM seller rating", type: "number", half: true, unit: "of 5", check: (v) => (Number(v) > 5 ? "At most 5" : "") },
+      { k: "make_in_india.local_content_pct", label: "Local content", type: "number", decimal: true, required: true, half: true, unit: "%", check: (v) => (Number(v) > 100 ? "At most 100" : "") },
+      { k: "gem.seller_rating", label: "GeM seller rating", type: "number", decimal: true, half: true, unit: "of 5", check: (v) => (Number(v) > 5 ? "At most 5" : "") },
       { k: "gem.orders_completed", label: "GeM orders completed", type: "number", half: true },
       { k: "gem.vendor_assessment", label: "Vendor assessment", type: "text", hint: "What GeM shows on your profile" },
     ],
@@ -140,11 +147,11 @@ export const COMPANY: Section[] = [
     records: {
       key: "past_orders", one: "order", empty: "Add government orders you have delivered.",
       fields: [
-        { k: "fy", label: "Financial year", type: "text", required: true, hint: "Written like 2025-26", check: year },
+        { k: "fy", label: "Financial year", type: "text", tidy: "fy", max: 9, required: true, hint: "Written like 2025-26", check: year },
         { k: "buyer", label: "Buyer", type: "text", required: true },
         { k: "items", label: "Items", type: "text", required: true },
         { k: "segment", label: "Segment", type: "select", options: SEGMENTS },
-        { k: "quantity", label: "Quantity", type: "number" },
+        { k: "quantity", label: "Quantity", type: "number", decimal: true },
         { k: "value_inr", label: "Order value", type: "rupees", required: true },
         { k: "portal", label: "Portal", type: "text" },
         { k: "status", label: "Status", type: "select", options: ["Completed", "In delivery", "Awarded"] },
@@ -170,7 +177,7 @@ export const COMPANY: Section[] = [
       { k: "delivery.fastest_days", label: "Fastest delivery", type: "number", half: true, unit: "days" },
       { k: "min_order_inr", label: "Smallest order we take", type: "rupees", required: true, half: true },
       { k: "max_order_inr", label: "Largest order we take", type: "rupees", required: true, half: true },
-      { k: "delivery.warranty_years", label: "Warranty", type: "number", half: true, unit: "years" },
+      { k: "delivery.warranty_years", label: "Warranty", type: "number", decimal: true, half: true, unit: "years" },
       { k: "commercial.quote_validity_days", label: "Quote stays valid", type: "number", half: true, unit: "days" },
       { k: "commercial.payment_terms", label: "Payment terms", type: "text" },
       { k: "delivery.installation_cities", label: "Installation teams in", type: "tags" },
@@ -207,7 +214,7 @@ export const TENDER: Field[] = [
   { k: "title", label: "Title", type: "textarea", required: true },
   { k: "buyer", label: "Buyer", type: "text" },
   { k: "refNo", label: "Bid number", type: "text", required: true, half: true },
-  { k: "totalQuantity", label: "Quantity", type: "number", half: true },
+  { k: "totalQuantity", label: "Quantity", type: "number", decimal: true, half: true },
   { k: "bidEndAt", label: "Closes (IST)", type: "datetime", half: true },
   { k: "prebidAt", label: "Pre-bid meeting (IST)", type: "datetime", half: true },
   { k: "estimatedValueInr", label: "Estimated value", type: "rupees", half: true },

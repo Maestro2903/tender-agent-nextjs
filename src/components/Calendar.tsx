@@ -9,7 +9,9 @@ import { useAct } from "@/lib/act";
 import { addDays, addMonths, longDay, monthName } from "@/lib/month";
 import { FORWARD } from "@/lib/motion";
 import { toast } from "@/lib/toast";
+import { DAY } from "@/lib/typed";
 import type { CalendarItem, CalendarView } from "@/lib/views";
+import { DateInput, TimeInput } from "./DateInput";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 
@@ -66,7 +68,11 @@ export function Calendar({ month, grid, view, first, show: firstShow }: { month:
   const groups = Object.entries(KIND).sort((a, b) => a[1].rank - b[1].rank).map(([kind, k]) => ({ ...k, kind, items: chosen.filter((i) => i.kind === kind).sort(best) })).filter((g) => g.items.length);
   // with a filter on, what comes up of that kind: from the first few dates ahead, then from this month
   const ahead = show ? [...new Map([...view.next, ...view.items.filter((i) => i.day >= view.today)].filter(has).map((i) => [i.id, i])).values()].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 6) : view.next;
-  const drop = async (i: CalendarItem) => void ((await act("DELETE", `/api/reminders/${i.id.slice("reminder:".length)}`)) && toast("Reminder removed"));
+  const drop = async (i: CalendarItem) => {
+    if (!(await act("DELETE", `/api/reminders/${i.id.slice("reminder:".length)}`))) return;
+    const back = { title: i.title, at: new Date(i.at).toISOString(), tenderId: i.href?.startsWith("/tenders/") ? decodeURIComponent(i.href.slice("/tenders/".length)) : undefined };
+    toast("Reminder removed", Date.parse(i.at) > Date.now() ? { action: { label: "Undo", run: () => void act("POST", "/api/reminders", back) } } : undefined);
+  };
 
   return (
     <>
@@ -77,12 +83,12 @@ export function Calendar({ month, grid, view, first, show: firstShow }: { month:
         </div>
       </div>
       <div className="calbar">
-        <h2 aria-live="polite">{monthName(month)}</h2>
+        {view.today.startsWith(month) ? <button className="btn" type="button" onClick={() => setDay(view.today)}>Today</button> : <Link className="btn" href={href(view.today.slice(0, 7))}>Today</Link>}
         <div className="recnav" data-pager data-prev={href(addMonths(month, -1))} data-next={href(addMonths(month, 1))}><div>
           <Link href={href(addMonths(month, -1))} aria-label="Previous month" title="Previous month ([)"><Icon name="chevronLeft" size={15} /></Link>
           <Link href={href(addMonths(month, 1))} aria-label="Next month" title="Next month (])"><Icon name="chevronRight" size={15} /></Link>
         </div></div>
-        {view.today.startsWith(month) ? <button className="btn" type="button" onClick={() => setDay(view.today)}>Today</button> : <Link className="btn" href={href(view.today.slice(0, 7))}>Today</Link>}
+        <h2 aria-live="polite">{monthName(month)}</h2>
         <div className="tabs intool" role="group" aria-label="Show">
           {SHOW.map((s) => <button key={s.id} type="button" aria-pressed={show === s.id} onClick={() => setShow(s.id)}>{s.dot && <i className={`k-${s.dot}`} />}{s.label}<span className="count">{view.items.filter((i) => i.day.startsWith(month) && s.has(i)).length}</span></button>)}
         </div>
@@ -144,6 +150,7 @@ export function ReminderSheet({ day, tender, close }: { day: string; tender?: { 
   const [at, setAt] = useState("10:00");
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!DAY.test(on) || !/^\d{2}:\d{2}$/.test(at)) return void toast("Check the day and the time", { text: "Like 27/08/2026 and 10:30", tone: "warn" });
     if (!(await act("POST", "/api/reminders", { title, at: `${on}T${at}:00+05:30`, tenderId: tender?.id }))) return;
     toast("Reminder set", { text: `${longDay(on)}, ${at} IST` });
     close();
@@ -153,8 +160,8 @@ export function ReminderSheet({ day, tender, close }: { day: string; tender?: { 
       <form className="fform" onSubmit={(e) => void save(e)}>
         <div className="fform-body">
           <div className="field"><label htmlFor="r-title">Remind me to</label><input id="r-title" data-first required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoComplete="off" /></div>
-          <div className="field half"><label htmlFor="r-day">Day</label><input id="r-day" type="date" required value={on} onChange={(e) => setOn(e.target.value)} /></div>
-          <div className="field half"><label htmlFor="r-time">Time, IST</label><input id="r-time" type="time" required value={at} onChange={(e) => setAt(e.target.value)} /></div>
+          <div className="field half"><label htmlFor="r-day">Day</label><DateInput id="r-day" label="Day" required value={on} change={setOn} /></div>
+          <div className="field half"><label htmlFor="r-time">Time, IST</label><TimeInput id="r-time" label="Time, IST" required value={at} change={setAt} /></div>
         </div>
         <footer className="fform-foot"><button className="btn" type="button" onClick={close}>Cancel</button><button className="btn primary" type="submit" disabled={busy}>Add reminder</button></footer>
       </form>

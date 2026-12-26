@@ -43,7 +43,7 @@ Everything Tender Desk does, page by page, with pictures.
 - **Gives each person a login and a role.** Four ready-made roles, or your own: no access, see, or see and edit for most areas, with sensitive actions given one by one.
 - **Asks for more than a password.** Each person can turn on two-step sign-in with an authenticator app. Approving a price needs it unless an admin switches that rule off, because an approved price is binding.
 - **Remembers who changed what**, with the old and new value for prices, costs, orders, deposits, roles and settings.
-- **Works on a phone**, with the main pages in a bar at the bottom and an Assistant that fills the screen.
+- **Works on a phone**, with the main pages in a bar at the bottom, the rest under More, and every menu, form and date in a panel from the bottom that you pull down to close.
 
 ### Run it
 
@@ -102,10 +102,26 @@ The bids, orders, deposits, costs, past prices, history and the PDFs being added
 | ![Roles](screenshots/roles.webp) | ![History](screenshots/history.webp) |
 | **Roles.** What each role can open and do. | **History.** Who changed what, and what it was before. |
 
+### What opens over a page
+
+| A short task | A long record |
+|---|---|
+| ![A dialog in the middle: adding a document](screenshots/dialog.webp) | ![A panel from the right: changing an order](screenshots/panel.webp) |
+| **Something that is final** | **A quick choice** |
+| ![A question: approving the exact price](screenshots/question.webp) | ![A small form at its button: deciding on a tender](screenshots/popover.webp) |
+
+### On a phone
+
 <p align="center">
   <img src="screenshots/phone.webp" alt="On a phone: the tenders, a lost bid, an order and the Assistant" width="100%" />
 </p>
 
 <p align="center"><b>On a phone.</b> The tenders, a lost bid, an order and the Assistant.</p>
+
+<p align="center">
+  <img src="screenshots/phone-panels.webp" alt="On a phone: adding a document, a payment, a time, and the menu of a tender" width="100%" />
+</p>
+
+<p align="center"><b>What opens on a phone.</b> Adding a document, a payment, a time, and the menu of a tender.</p>
 
 More in [`docs/screenshots`](screenshots): activity, a run's cost, company profile, health, sign-in, the compact list and dark mode.

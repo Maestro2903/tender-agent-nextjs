@@ -92,7 +92,7 @@ export function People({ me, main, people, roles, mine, main_two_step }: PeopleV
         </Sheet>
       )}
       {fresh && (
-        <Sheet title={`${fresh.name}'s password`} about="Shown only now. Pass it on in person or by phone." close={() => setFresh(null)}>
+        <Sheet once title={`${fresh.name}'s password`} about="Shown only now. Pass it on in person or by phone." close={() => setFresh(null)}>
           <div className="fform"><div className="fform-body"><dl className="onetime"><div><dt>Login ID</dt><dd className="mono">{fresh.login}</dd></div><div><dt>One-time password</dt><dd className="mono">{fresh.password}</dd></div></dl></div>
             <footer className="fform-foot"><button className="btn" type="button" data-copy={fresh.password} data-copy-note="Paste it to the person it is for"><Icon name="copy" size={14} />Copy password</button><button className="btn primary" type="button" onClick={() => setFresh(null)}>Done</button></footer></div>
         </Sheet>

@@ -19,7 +19,7 @@ export function ProductSheet({ mode, base, segment = "", close, saved }: { mode:
   const [id, setId] = useState(mode === "edit" ? base?.id : undefined);
   const dirty = useRef(false);
   return (
-    <Sheet title={mode === "edit" ? "Edit product" : mode === "copy" ? "Duplicate product" : "Add product"} about="Tenders are matched by its names and specifications, and priced from its price range." close={close} dirty={() => dirty.current}>
+    <Sheet side title={mode === "edit" ? "Edit product" : mode === "copy" ? "Duplicate product" : "Add product"} about="Tenders are matched by its names and specifications, and priced from its price range." close={close} dirty={() => dirty.current}>
       <FieldForm
         fields={PRODUCT}
         values={{ ...toValues(base, segment), ...(mode === "copy" ? { name: `${base!.name} (copy)` } : {}) }}

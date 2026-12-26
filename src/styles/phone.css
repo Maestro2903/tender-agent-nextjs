@@ -1,0 +1,109 @@
+/* On a phone, whatever opens over the page comes from the bottom, near the thumb, with a grip to pull it down by. The pull itself is in lib/phone.ts. */
+@media (max-width: 767px) {
+  html:has(dialog[open], :popover-open) { overflow: hidden; }
+
+  :is(.menu, .picker, .popbox, .datepop, .datepop:not(.timepop)) { inset: auto 0 0 !important; position-area: none; margin: 0; width: 100% !important; min-width: 0; max-width: none; max-height: min(78dvh, 640px); padding: 22px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.25); overflow-y: auto; overscroll-behavior: contain; }
+  :is(.menu, .picker, .popbox, .datepop):popover-open { animation: more-up 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+  :is(.menu, .picker, .popbox, .datepop)::backdrop { background: rgb(0 0 0 / 0.36); animation: arrive-fade 160ms linear; }
+  :is(.menu, .picker, .popbox, .datepop, .sheet-in, .more-in, dialog.confirm)::before { content: ""; position: absolute; top: 8px; left: 50%; z-index: 2; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-2); }
+
+  /* a menu says what it is about; its rows are for a finger */
+  .menu[aria-label]::after { content: attr(aria-label); order: -1; padding: 2px 12px 8px; color: var(--ink-3); font: 500 13px/20px var(--font); }
+  .menu:popover-open { display: flex; flex-direction: column; }
+  .menu :is(a, button) { flex: none; gap: 14px; height: 48px; padding: 0 12px; border-radius: 10px; font-size: 16px; }
+  .menu .icon { width: 18px; height: 18px; }
+  .menu hr { margin: 6px 0; }
+
+  .picker { padding-inline: 0; height: 78dvh; overflow: hidden; }
+  .picker-list { padding-inline: 8px; }
+  .picker-row { min-height: 56px; }
+
+  /* the calendar and the time */
+  .datepop header { height: 44px; margin: 0 0 4px; }
+  .datepop header .iconbtn { width: 44px; height: 44px; }
+  .datecap { height: 40px; font-size: 16px; }
+  .dateweek span { font-size: 13px; }
+  .dategrid button { width: 44px; height: 44px; max-width: 100%; border-radius: 50%; font-size: 16px; }
+  .datemonths { height: 304px; }
+  .datemonths button { height: 52px; font-size: 16px; }
+  .datepop footer { margin: 10px 0 0; padding: 12px 0 0; }
+  .datepop footer .btn { height: 44px; padding-inline: 18px; font-size: 15px; }
+  .datepop footer .timebox > input { height: 44px !important; }
+  .datepop.wheels { overflow: hidden; }
+  .wheelhead, .wheelrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wheelhead span { color: var(--ink-3); font: 500 13px/24px var(--font); text-align: center; }
+  .wheelrow > div { height: 240px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .wheelrow button { height: 48px; font-size: 18px; line-height: 48px; text-align: center; }
+  .wheels > .btn { width: 100%; height: 48px; margin-top: 12px; font-size: 16px; line-height: 1; text-align: center; background: var(--accent); color: #fff; }
+
+  /* dialogs: the two buttons share the width */
+  .sheet-in > header { padding: 22px 8px 12px 16px; }
+  .sheet-in > header .iconbtn { width: 40px; height: 40px; margin-top: -8px; }
+  .sheet-in > header h2 { font-size: 18px; }
+  .sheet-in > header p { font-size: 14px; line-height: 20px; }
+  .sheet .fform-body { overscroll-behavior: contain; }
+  .sheet .fform-foot { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .sheet .fform-foot > .btn { flex: 1; height: 48px; justify-content: center; font-size: 16px; }
+  .sheet .fform-foot > :not(.btn) { flex: 1 0 100%; }
+  .sheet .fform-foot:has(> :not(.btn)) { flex-wrap: wrap; }
+  dialog.confirm { inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding: 26px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 18px 18px 0 0; }
+  dialog.confirm[open] { animation: more-up 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .confirm h2 { font-size: 18px; line-height: 24px; }
+  .confirm p { font-size: 15px; line-height: 22px; }
+  .confirm > div .btn { flex: 1; height: 48px; justify-content: center; font-size: 16px; }
+
+  /* words and moments need the whole width; numbers, days and choices share a line */
+  .fform-body > .half.long { grid-column: 1 / -1; }
+  .ffield :is(input:not([type="checkbox"], [type="file"]), select) { height: 44px !important; }
+  .affix i, .affix em { font-size: 15px; line-height: 44px; }
+  .affix.rupee input { padding-left: 28px; padding-right: 10px; }
+  .affix.rupee em { display: none; } /* the whole number needs the room */
+  .ffield .tagbox { min-height: 44px; }
+  .ffield .tagbox input { height: 34px !important; }
+
+  .popbox .decide { gap: 16px; padding: 4px 4px 0; }
+  .popbox .decide h2 { font-size: 18px; line-height: 24px; }
+  .popbox .choices { grid-template-columns: repeat(3, 1fr); }
+  .popbox .choices label { height: 48px; font-size: 15px; }
+  .popbox .decide > .btn { height: 48px; font-size: 16px; }
+
+  /* search takes the whole screen, with the field at the top and the keyboard under the results */
+  .cmd { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+  .cmd-box { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top, 0px); border: 0; border-radius: 0; box-shadow: none; }
+  .cmd-input { flex: none; height: 56px; }
+  .cmd-input kbd { display: none; }
+  .cmd-cancel { display: block; height: 44px; margin-right: -6px; padding: 0 6px; border: 0; background: none; color: var(--accent); font: 500 16px var(--font); }
+  .cmd-list { flex: 1; max-height: none; overscroll-behavior: contain; }
+  .cmd-list button { height: 48px; font-size: 15px; }
+}
+/* a short list to choose from, where the browser lets us draw it */
+@media (max-width: 767px) {
+  @supports (appearance: base-select) {
+    .main select::picker(select) { position: fixed; position-anchor: none; position-area: none; inset: auto 0 0; box-sizing: border-box; width: 100%; min-width: 0; max-width: none; max-height: 70dvh; margin: 0; padding: 14px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.36); }
+    .main select:open::picker(select) { animation: more-up 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .main select option { min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: 16px; }
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) { :is(.menu, .picker, .popbox, .datepop):popover-open, dialog.confirm[open] { animation: none; } }
+
+/* a finger, on any width: the control stays as it is drawn, what can be hit is 44 px */
+@media (pointer: coarse) {
+  .switch input::before { content: ""; position: absolute; inset: -13px -6px; }
+  .tagbox > span { min-height: 34px; padding-right: 0; font-size: 14px; }
+  .tagbox > span button { width: 34px; height: 34px; }
+  .bulkbar { height: 52px; }
+  .bulkbar :is(button, a) { height: 44px; }
+  :is(.v3d-bar, .v3d-shade, .v3d-tools) button { height: 40px; }
+  :is(.v3d-shade, .v3d-tools) button { width: 40px; }
+  .pview button { width: 40px; height: 36px; }
+  :is(.pview button, .v3d-nav button, .toast .x, .toast button, .ohist summary) { position: relative; }
+  :is(.pview button, .v3d-nav button, .toast button)::before { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; min-width: 40px; height: 44px; transform: translate(-50%, -50%); }
+  .ohist summary { line-height: 44px; }
+  :is(.rowlink, .ptable td a, .ptable th button) { position: relative; }
+  :is(.rowlink, .ptable td a, .ptable th button)::before { content: ""; position: absolute; inset: -12px 0; }
+  .t-x { position: relative; }
+  .t-x::before { content: ""; position: absolute; inset: -10px; }
+  .menu:popover-open :is(a, button):focus-visible { background: none; }
+  .menu:popover-open :is(a, button):active { background: var(--tint-2); }
+}
+@media (max-width: 767px) { .ring *, .tabbar b { font-size: 11px !important; } }

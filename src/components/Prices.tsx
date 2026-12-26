@@ -20,7 +20,7 @@ import { BulkBar, useTicks } from "./Ticks";
 const full = (n: number) => `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(n)}`;
 const ROW: Field[] = [
   { k: "item", label: "Item", type: "text", required: true, hint: "What was bought, as the bid names it" },
-  { k: "quantity", label: "Quantity", type: "number", required: true, half: true },
+  { k: "quantity", label: "Quantity", type: "number", decimal: true, required: true, half: true },
   { k: "amount", label: "Winning amount", type: "rupees", required: true, half: true, hint: "The whole bid, as the portal shows it" },
   { k: "winner", label: "Won by", type: "text", half: true },
   { k: "awarded_on", label: "Decided on", type: "date", half: true },
@@ -149,7 +149,7 @@ export function Prices({ awards, products, viewer, wanted, add, of }: PricesView
         </>
       )}
       {sheet && sheet !== "paste" && (
-        <Sheet title={editing ? "Edit price" : "Add price"} about="From the bid result on the portal." close={() => setSheet(null)}>
+        <Sheet side title={editing ? "Edit price" : "Add price"} about="From the bid result on the portal." close={() => setSheet(null)}>
           <FieldForm fields={[...ROW, { k: "product_id", label: "Your product", type: "select", options: [{ value: "", label: editing ? "None" : "Match it for me" }, ...products.map((p) => ({ value: p.id, label: p.name }))] }]} values={sheet === "add" ? {} : { ...sheet }} busy={busy} cancel={() => setSheet(null)} save={async (_, all) => save(all)} />
         </Sheet>
       )}

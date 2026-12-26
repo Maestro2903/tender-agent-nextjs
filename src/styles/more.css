@@ -1,0 +1,29 @@
+/* the phone's More: a panel from the bottom, with what is not in the bar */
+.moresheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; max-height: none; margin: 0 auto; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; }
+.moresheet::backdrop { background: rgb(0 0 0 / 0.36); animation: arrive-fade 160ms linear; }
+.moresheet[open] { animation: more-up 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes more-up { from { transform: translateY(100%); } }
+.more-in { position: relative; max-height: calc(100dvh - 48px); padding: 14px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; background: var(--surface); box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.25); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.more-in > header { display: flex; align-items: center; justify-content: space-between; height: 48px; margin-right: -8px; padding-left: 4px; }
+.more-in > header h2 { overflow: hidden; font: 600 16px/22px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.more-in > header .iconbtn { width: 40px; height: 40px; }
+
+.more-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.more-grid a { display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 80px; padding: 8px 2px 6px; border-radius: 12px; color: var(--ink-2); font: 500 12px/15px var(--font); text-align: center; text-wrap: balance; }
+.more-grid a > span { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--tint); color: var(--ink); }
+.more-grid a:active { background: var(--tint); }
+.more-grid a[aria-current="page"] { color: var(--accent-ink); }
+.more-grid a[aria-current="page"] > span { background: var(--accent-soft); color: var(--accent); }
+.more-grid b { position: absolute; top: -4px; right: -6px; min-width: 18px; padding: 0 5px; border: 2px solid var(--surface); border-radius: 11px; box-sizing: border-box; background: var(--accent); color: #fff; font: 600 11px/16px var(--font); font-variant-numeric: tabular-nums; }
+
+.moresheet .agent { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.moresheet .agent .btn { height: 40px; }
+.more-me { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 0 0 4px; }
+.more-me .avatar { flex: none; width: 34px; height: 34px; border-radius: 10px; font-size: 12px; }
+.more-me > span:nth-child(2) { flex: 1; min-width: 0; }
+.more-me b, .more-me small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-me b { font: 600 13.5px/18px var(--font); }
+.more-me small { color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.more-me .themes button { width: 36px; height: 34px; }
+.more-me .iconbtn { width: 42px; height: 42px; }
+@media (prefers-reduced-motion: reduce) { .moresheet[open] { animation: none; } }

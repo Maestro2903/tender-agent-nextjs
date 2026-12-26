@@ -29,6 +29,7 @@
   --ink-3: #737373;
   --ink-4: #a3a3a3;
   --accent: #2b46ff;
+  --ring: 0 0 0 1px var(--accent);
   --accent-ink: #1d34d8;
   --accent-soft: #eef1ff;
   --accent-line: #c9d0ff;
@@ -659,11 +660,18 @@ select {
   background-position: right 11px center;
 }
 
-/* a field has one soft ring, close to its border; ticks and switches keep the outline */
-:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):focus-visible {
+/* the field being typed in has a crisp line, two pixels thick, and no glow; ticks and switches keep the outline */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   border-color: var(--accent);
   outline: 0;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: var(--ring);
+}
+
+input:is([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focus-visible {
+  outline: 2px solid var(--accent);
+  box-shadow: none;
 }
 
 input[type="file"] {
@@ -1666,28 +1674,21 @@ a.trow:hover .chev {
 }
 
 /* popovers built on <details>, so they work without JS */
-details.pop {
-  position: relative;
-}
-
-details.pop > summary {
-  list-style: none;
-}
-
-details.pop > summary::-webkit-details-marker {
-  display: none;
-}
-
-details.pop > .pop-body {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 8px);
-  left: 0;
+.popbox {
+  position: fixed;
+  inset: auto;
   width: min(420px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
   background: var(--surface);
+  color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-pop);
+}
+
+.popbox:popover-open {
+  animation: open 120ms var(--ease);
 }
 
 .decide {
@@ -3239,11 +3240,6 @@ details.pop > .pop-body {
   font: 500 13px var(--mono);
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.pagejump input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .pdfgrid {
@@ -4893,7 +4889,7 @@ select {
 .codeboxes > input, .codeboxes > input:focus-visible { position: absolute; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; padding: 0; border: 0; outline: 0; box-shadow: none !important; background: none !important; color: transparent !important; caret-color: transparent; font-size: 16px !important; letter-spacing: 1.6em; }
 .codeboxes > input::selection { background: transparent; color: transparent; }
 .codeboxes > span { display: grid; place-items: center; height: 48px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); font: 500 20px/1 var(--mono); transition: border-color var(--fast), box-shadow var(--fast); }
-.codeboxes > .at { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.codeboxes > .at { border-color: var(--accent); box-shadow: var(--ring); }
 .codeboxes > .at:empty::after { width: 1.5px; height: 20px; background: var(--ink); animation: caret 1.1s steps(1) infinite; content: ""; }
 .codeboxes[data-bad] > span { border-color: var(--bad); }
 .login .codeboxes { max-width: none; }

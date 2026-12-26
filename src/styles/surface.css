@@ -135,7 +135,16 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 
 /* ------------------------------------------------------------------ files */
 .filedrop { position: relative; display: grid; justify-items: center; gap: 2px; padding: 28px 20px; border: 1px dashed var(--line-2); border-radius: 10px; background: var(--surface-2); text-align: center; transition: border-color var(--fast), background-color var(--fast); }
-.filedrop:is(:hover, .over, :focus-within) { border-color: var(--accent); background: var(--accent-soft); }
+.filedrop:hover { border-color: var(--ink-4); background: var(--tint); }
+.filedrop.over, html[data-keys] .filedrop:has(:focus-visible) { border-color: var(--accent); background: var(--accent-soft); }
+.filedrop u { color: var(--accent); text-decoration: none; }
+.filelist { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.filelist li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 9px; }
+.filelist li > span:nth-child(2) { flex: 1; min-width: 0; }
+.filelist b { display: block; overflow: hidden; font: 500 13px/18px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.filelist small { display: block; color: var(--ink-3); font-size: 12px; line-height: 16px; }
+.filelist small.st-bad { color: var(--bad); }
+.filelist .iconbtn { flex: none; width: 28px; height: 28px; }
 .filedrop .icon { margin-bottom: 6px; color: var(--ink-3); }
 .filedrop b { font: 500 13px/20px var(--font); }
 .filedrop > span { color: var(--ink-3); font-size: 12.5px; line-height: 18px; overflow-wrap: anywhere; }
@@ -146,7 +155,7 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 /* ------------------------------------------------------------------ record fields */
 .mini { display: grid; gap: 4px; min-width: 0; }
 .mini > span:first-child { color: var(--ink-3); font: 400 12px/16px var(--font); }
-.mini > input { width: 100%; }
+.mini > input, .mini > .datebox { width: 100%; }
 .srow:has(.mini) { align-items: start; }
 .srow:has(.mini) > .srow-l { padding-top: 20px; }
 .srow-r.split:has(.mini) { align-items: end; }
@@ -303,7 +312,6 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 .rec-fact { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; color: var(--ink-2); font-size: 13px; line-height: 20px; }
 .rec-fact .icon { flex: none; color: var(--ink-3); }
 .rec-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.rec-actions .pop > .pop-body { right: 0; left: auto; }
 .factstrip { display: grid; grid-template-columns: 1.25fr repeat(4, 1fr) 1.25fr; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .factstrip > div { display: grid; align-content: center; min-width: 0; min-height: 84px; padding: 12px 20px; }
 .factstrip > div + div { border-left: 1px solid var(--line); }
@@ -334,8 +342,7 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 @media (max-width: 1240px) {
   .rec-head { flex-direction: column; }
   .rec-actions { justify-content: flex-start; }
-  .rec-actions .pop { order: -1; }
-  .rec-actions .pop > .pop-body { right: auto; left: 0; }
+  .rec-actions .popbtn { order: -1; }
   .factstrip { grid-template-columns: repeat(3, 1fr); }
   .factstrip > div:nth-child(4) { border-left: 0; }
   .factstrip > div:nth-child(n + 4) { border-top: 1px solid var(--line); }
@@ -369,7 +376,7 @@ td .link:hover, tr:hover td .link { text-decoration: underline; text-decoration-
 form:not([data-dirty]) > .setbar { visibility: hidden; opacity: 0; transform: translateY(8px); pointer-events: none; }
 
 /* ------------------------------------------------------------------ things that open */
-.pop .pop-body, .account-menu { animation: open 120ms var(--ease); transform-origin: top left; }
+.account-menu { animation: open 120ms var(--ease); transform-origin: top left; }
 .account-menu { transform-origin: bottom left; }
 @keyframes open { from { opacity: 0; transform: scale(0.97); } }
 .cmd[open] { animation: cmd 140ms var(--ease); }
@@ -488,7 +495,7 @@ button.ctxadd { background: none; cursor: pointer; font: 500 12.5px var(--font);
 .sendbtn:hover { background: color-mix(in srgb, var(--accent) 88%, #000); opacity: 1; }
 :root[data-theme="dark"] .sendbtn:not(:disabled) { background: #3d55ff; }
 .sendbtn:disabled { background: var(--accent-soft); color: var(--accent); }
-.composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer-box:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
 
 /* `intool`: the same tabs inside a card's toolbar, on its bottom edge */
 .tabs > :is(a, button) > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--lv, var(--k, var(--ink-3))); }

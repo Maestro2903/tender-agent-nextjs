@@ -8,23 +8,12 @@ import { fmtIst, inr, since } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { OfficeView } from "@/lib/views";
 import { Icon } from "./Icon";
+import { NumberInput } from "./NumberInput";
 
 const full = (n: number) => `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(n)}`;
-const num = (s: string): number | null => {
-  const n = Number(s.replace(/[,\s₹%]/g, ""));
-  return s.trim() === "" || !Number.isFinite(n) || n < 0 ? null : n;
-};
-
-/** Keeps what is being typed, so "12." or an empty box does not jump. */
-function Num({ value, set, label, unit, disabled }: { value: number | null; set: (n: number | null) => void; label: string; unit?: "₹" | "%"; disabled?: boolean }) {
-  const [text, setText] = useState<string | null>(null);
-  return (
-    <span className={`numbox${unit === "%" ? " pc" : ""}`}>{unit === "₹" && <i aria-hidden="true">₹</i>}
-      <input inputMode="decimal" autoComplete="off" aria-label={label} disabled={disabled} value={text ?? (value === null ? "" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value))} placeholder="0"
-        onChange={(e) => { setText(e.target.value); set(num(e.target.value)); }} onBlur={() => setText(null)} />
-      {unit === "%" && <i aria-hidden="true">%</i>}</span>
-  );
-}
+const Num = ({ value, set, label, unit, disabled }: { value: number | null; set: (n: number | null) => void; label: string; unit?: "₹" | "%"; disabled?: boolean }) => (
+  <span className={`numbox${unit === "%" ? " pc" : ""}`}>{unit === "₹" && <i aria-hidden="true">₹</i>}<NumberInput aria-label={label} disabled={disabled} value={value} change={set} placeholder="0" />{unit === "%" && <i aria-hidden="true">%</i>}</span>
+);
 
 export function Costs({ tenderId, office, viewer, bidding, prices }: { prices: boolean; tenderId: string; office: OfficeView; viewer: boolean; bidding: boolean }) {
   const { act, busy } = useAct();

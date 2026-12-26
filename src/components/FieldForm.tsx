@@ -3,20 +3,23 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { inr } from "@/lib/format";
 import type { Field } from "@/lib/company-schema";
+import { DAY, MOMENT, TIDY } from "@/lib/typed";
 import { CodeInput } from "./CodeInput";
+import { DateInput } from "./DateInput";
 import { Icon } from "./Icon";
+import { NumberInput } from "./NumberInput";
 
 export type Values = Record<string, unknown>;
 const optionsOf = (f: Field) => (f.options ?? []).map((o) => (typeof o === "string" ? { value: o, label: o } : o));
 const isNumber = (f: Field) => f.type === "number" || f.type === "rupees";
-const group = (n: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
-const toNumber = (s: string) => Number(s.replace(/[,₹\s]/g, ""));
 
 /** What is wrong with a value, or "". */
 function problem(f: Field, v: unknown): string {
   const blank = v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
   if (blank) return f.required ? `${f.label} is needed` : "";
   if (isNumber(f) && (typeof v !== "number" || !Number.isFinite(v))) return "Write a number";
+  if (f.type === "date" && !DAY.test(String(v))) return "Write a date, like 27/08/2026";
+  if (f.type === "datetime" && !MOMENT.test(String(v))) return DAY.test(String(v).split("T")[0]) ? "Add the time, like 18:00" : "Write a date and time, like 27/08/2026, 18:00";
   if (isNumber(f) && (v as number) < 0) return "It cannot be below zero";
   return f.check?.(String(v)) ?? "";
 }
@@ -100,7 +103,6 @@ interface Props {
 export function FieldForm({ fields, values, save, cancel, label = "Save", busy, focus, onDirty, derive, extra, footer }: Props) {
   const uid = useId();
   const [now, setNow] = useState<Values>(values);
-  const [text, setText] = useState<Record<string, string>>({}); // numbers as typed, so "4." survives
   const [shown, setShown] = useState<Record<string, string>>({});
   const form = useRef<HTMLFormElement>(null);
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
@@ -138,26 +140,14 @@ export function FieldForm({ fields, values, save, cancel, label = "Save", busy, 
       return (
         <span className={`affix${f.type === "rupees" ? " rupee" : ""}`}>
           {f.type === "rupees" && <i aria-hidden="true">₹</i>}
-          <input
-            {...common}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder={f.placeholder}
-            value={text[f.k] ?? (v === null || v === undefined || v === "" ? "" : f.k.endsWith("incorporated") ? String(v) : group(v as number))}
-            onChange={(e) => {
-              setText((t) => ({ ...t, [f.k]: e.target.value }));
-              set(f, e.target.value.trim() === "" ? null : toNumber(e.target.value));
-            }}
-            onBlur={() => {
-              common.onBlur();
-              setText(({ [f.k]: _, ...t }) => (Number.isFinite(v) || v === null ? t : { ...t, [f.k]: _ }));
-            }}
-          />
+          <NumberInput {...common} whole={f.type === "number" && !f.decimal} plain={f.k.endsWith("incorporated")} digits={f.k.endsWith("incorporated") ? 4 : undefined} value={typeof v === "number" ? v : null} change={(n) => set(f, n)} />
           {f.type === "rupees" ? <em>{typeof v === "number" && v >= 100_000 ? inr(v) : ""}</em> : f.unit && <em>{f.unit}</em>}
         </span>
       );
     }
-    return <input {...common} type={f.type === "date" ? "date" : f.type === "datetime" ? "datetime-local" : "text"} autoComplete="off" spellCheck={f.upper ? false : undefined} value={String(v ?? "")} placeholder={f.placeholder} onChange={(e) => set(f, f.upper ? e.target.value.toUpperCase().trimStart() : e.target.value)} />;
+if (f.type === "date" || f.type === "datetime") return <DateInput id={id} time={f.type === "datetime"} label={f.label} value={String(v ?? "").slice(0, 16)} change={(x) => set(f, x)} required={f.required} first={focus === f.k} invalid={!!shown[f.k]} describedBy={shown[f.k] || f.hint ? `${id}-note` : undefined} onBlur={common.onBlur} />;
+    const tidy = f.tidy ? TIDY[f.tidy] : f.upper ? (x: string) => x.toUpperCase().trimStart() : (x: string) => x;
+    return <input {...common} type="text" inputMode={f.tidy === "phone" ? "tel" : f.tidy === "email" ? "email" : undefined} maxLength={f.max} autoComplete="off" autoCapitalize={f.tidy === "email" ? "none" : undefined} spellCheck={f.tidy || f.upper ? false : undefined} value={String(v ?? "")} placeholder={f.placeholder} onChange={(e) => set(f, tidy(e.target.value))} />;
   };
 
   return (
@@ -178,7 +168,7 @@ export function FieldForm({ fields, values, save, cancel, label = "Save", busy, 
           f.type === "switch" ? (
             <label key={f.k} className="ffield fswitch switch"><input type="checkbox" checked={!!now[f.k]} onChange={(e) => set(f, e.target.checked)} /><span><b>{f.label}</b>{f.hint && <small>{f.hint}</small>}</span></label>
           ) : (
-            <div key={f.k} className={`ffield${f.half ? " half" : ""}`}>
+            <div key={f.k} className={`ffield${f.half ? " half" : ""}${f.half && (f.type === "text" || f.type === "datetime") ? " long" : ""}`}>
               <label htmlFor={`${uid}-${f.k}`}>{f.label}{!f.required && <small>Optional</small>}</label>
               {control(f)}
               {(shown[f.k] || f.hint) && <p id={`${uid}-${f.k}-note`} className={shown[f.k] ? "wrong" : undefined} role={shown[f.k] ? "alert" : undefined}>{shown[f.k] || f.hint}</p>}

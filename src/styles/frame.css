@@ -91,10 +91,10 @@ body { background: var(--sidebar); }
 .acct [role="menuitem"]:is(:hover, :focus-visible) { background: var(--tint); outline: 0; }
 .acct [role="menuitem"] .icon { color: var(--ink-3); }
 .acct-theme { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 4px 0 8px; font: 400 13.5px var(--font); }
-.acct-theme > div { display: flex; padding: 2px; border-radius: 8px; background: var(--tint); }
-.acct-theme button { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
-.acct-theme button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 0 0 1px var(--line); }
-.acct-theme button:focus-visible { outline: 2px solid var(--accent); }
+.themes { display: flex; padding: 2px; border-radius: 8px; background: var(--tint); }
+.themes button { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
+.themes button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 0 0 1px var(--line); }
+.themes button:focus-visible { outline: 2px solid var(--accent); }
 .phonebar-end { display: flex; }
 .nav-count.fresh { background: var(--accent-soft); color: var(--accent); }
 dialog.keys { width: min(420px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); }
@@ -140,12 +140,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
   .shell { display: block; }
   .phonebar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; height: calc(var(--bar) + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0 16px; border-bottom: 1px solid var(--line); background: var(--sidebar); }
   .phonebar .iconbtn { width: 40px; height: 40px; }
-  .side { position: fixed; inset: 0 auto 0 0; width: min(280px, 84vw); background: var(--sidebar); border-right: 1px solid var(--line); visibility: hidden; transform: translateX(-100%); transition: transform 0.22s var(--ease), visibility 0s 0.22s; }
-  .side.open { visibility: visible; transform: none; transition: transform 0.22s var(--ease); }
-  .side-fold { display: none; }
-  .sidemenu.top { width: 100%; }
-  .nav-item { height: 40px; }
-  .scrim { position: fixed; inset: 0; z-index: 35; background: rgb(12 10 8 / 0.35); }
+  .side { display: none; }
   .panel { min-height: calc(100dvh - var(--bar)); margin: 0; border: 0; border-radius: 0; box-shadow: none; }
   .main, .main.fill { height: auto; padding: 16px 16px 40px; }
 }
@@ -156,6 +151,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 .cmd-box { overflow: hidden; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-pop); }
 .cmd-input { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); color: var(--ink-3); }
 .cmd-input input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: none; color: var(--ink); font: 400 15px var(--font); }
+.cmd-cancel { display: none; }
 .cmd-list { max-height: min(400px, 60vh); padding: 8px; overflow-y: auto; }
 .cmd-list div + div > .nav-title { margin-top: 10px; }
 .cmd-list .nav-title { padding: 0 10px; }
@@ -197,7 +193,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 .bid-amount > label { display: block; margin-bottom: 6px; font-weight: 500; }
 .bid-amount > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .bid-field { display: flex; align-items: center; gap: 6px; width: 220px; padding-left: 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink-3); }
-.bid-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.bid-field:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
 .bid-field input { flex: 1; min-width: 0; padding-left: 0; border: 0; outline: 0; box-shadow: none; background: none; font: 500 15px var(--mono); }
 .bid-total { font: 500 28px/36px var(--mono); letter-spacing: -0.03em; }
 .bid-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

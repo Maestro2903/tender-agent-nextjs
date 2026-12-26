@@ -1,7 +1,7 @@
 "use client";
 /**
  * The sidebar. 240 px open, 56 px folded; 32 px rows, 16 px icons, 8 px radius, one 8 px gutter all round, so
- * an icon stays on the same line whether it is open or folded. On phones it is a drawer.
+ * an icon stays on the same line whether it is open or folded. On a phone there is a bar at the bottom instead, and MoreSheet for the rest.
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,6 +17,8 @@ import { Logo } from "./Logo";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 import { RUN_NOW, type RunNow } from "./RunLive";
 import { alertHref } from "@/lib/orders";
+import { usePullDown } from "@/lib/phone";
+import { MoreSheet } from "./MoreSheet";
 import { isActive, navFor, type NavItem } from "./nav";
 
 function fold() {
@@ -120,6 +122,8 @@ export function Sidebar({ initial }: { initial: Shell }) {
   const head = (href: string) => startTransition(() => go(href));
   const [search, setSearch] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  usePullDown();
+  const shut = useCallback(() => setDrawer(false), []);
   const [warm, setWarm] = useState(false);
   const [keys, setKeys] = useState(false);
 
@@ -145,9 +149,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
       } else if (e.key === "/" && !mod && !typing(e.target)) {
         e.preventDefault();
         setSearch(true);
-      } else if (e.key === "Escape") {
-        setDrawer(false);
-          }
+      }
     }, { signal: ac.signal });
     return () => ac.abort();
   }, []);
@@ -183,8 +185,8 @@ export function Sidebar({ initial }: { initial: Shell }) {
           <span><Icon name="menu" size={20} />{shell.unread > 0 && <i aria-label="Unread notifications" />}</span>More
         </button>
       </nav>
-      {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
-      <aside className={`side${drawer ? " open" : ""}`}>
+      {drawer && <MoreSheet shell={shell} at={at} refresh={refresh} close={shut} />}
+      <aside className="side">
         <div className="side-top">
           <WorkspaceMenu company={shell.company || "Tender desk"} can={can} />
           <button className="iconbtn side-fold" type="button" onClick={fold} aria-label="Fold or open the sidebar" title="Fold or open (⌘ B)"><Icon name="panelLeft" /></button>

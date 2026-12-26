@@ -26,6 +26,7 @@ export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tend
   const can = useCan();
   const router = useRouter();
   const [sheet, setSheet] = useState<"edit" | "files" | "remind" | null>(null);
+  const [chosen, setChosen] = useState(0); // files picked in the box
   const dirty = useRef(false);
   const f = t.fields as unknown as Record<string, unknown>;
   const values: Values = Object.fromEntries(TENDER.map((x) => [x.k, x.k === "title" ? t.listing.title : x.k === "buyer" ? t.listing.buyerOffice || t.listing.buyerOrg : x.k === "refNo" ? t.listing.refNo : x.type === "datetime" ? local((f[x.k] as string | null) ?? (x.k === "bidEndAt" ? t.listing.bidEndAt : null)) : f[x.k] ?? null]));
@@ -48,7 +49,7 @@ export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tend
       ]} />
       {sheet === "remind" && <ReminderSheet day={istDate()} tender={{ id: t.tenderId, title: tidyTitle(t.listing.title) || t.listing.refNo }} close={() => setSheet(null)} />}
       {sheet === "edit" && (
-        <Sheet title="Edit details" about="Your value wins over the document's, and the eligibility checks and score use it straight away." close={() => setSheet(null)} dirty={() => dirty.current}>
+        <Sheet side title="Edit details" about="Your value wins over the document's, and the eligibility checks and score use it straight away." close={() => setSheet(null)} dirty={() => dirty.current}>
           <FieldForm
             fields={TENDER.map((x) => (edits[x.k] ? { ...x, hint: `Changed by ${edits[x.k].by}. ${x.required ? "" : "Clear the box to use the document's value again"}` } : x))}
             values={values}
@@ -72,7 +73,7 @@ export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tend
         </Sheet>
       )}
       {sheet === "files" && (
-        <Sheet title="Add a document" about="A corrigendum, the buyer's terms, or a BoQ you downloaded. The agent reads the tender again with it." close={() => setSheet(null)}>
+        <Sheet title="Add a document" about="A corrigendum, the buyer's terms, or a BoQ you downloaded. The agent reads the tender again with it." close={() => { setSheet(null); setChosen(0); }}>
           <form className="fform" onSubmit={async (e) => {
             e.preventDefault();
             const r = await act<{ added: number; runId: string | null }>("POST", `/api/tenders/${encodeURIComponent(t.tenderId)}/documents`, new FormData(e.currentTarget));
@@ -80,8 +81,8 @@ export function TenderMenu({ tender: t, edits, decided, viewer }: { tender: Tend
             setSheet(null);
             toast(`${r.added} document${r.added === 1 ? "" : "s"} added`, { text: r.runId ? "The agent is reading the tender again." : "It is read in the next run.", action: r.runId ? { label: "Watch", href: `/runs/${r.runId}` } : undefined });
           }}>
-            <div className="fform-body"><FileDrop id="more-files" name="files" accept="application/pdf" hint="PDF, up to 8 files, 24 MB each" /></div>
-            <footer className="fform-foot"><button type="button" className="btn" onClick={() => setSheet(null)}>Cancel</button><button type="submit" className="btn primary" disabled={busy} aria-busy={busy || undefined}><span className="spin" aria-hidden="true" />Add and read</button></footer>
+            <div className="fform-body"><FileDrop id="more-files" name="files" accept="application/pdf" hint="Up to 8 files, 24 MB each" onFiles={setChosen} /></div>
+            <footer className="fform-foot"><button type="button" className="btn" onClick={() => setSheet(null)}>Cancel</button><button type="submit" className="btn primary" disabled={busy || !chosen} aria-busy={busy || undefined}><span className="spin" aria-hidden="true" />{chosen > 1 ? `Add ${chosen} files` : "Add and read"}</button></footer>
           </form>
         </Sheet>
       )}

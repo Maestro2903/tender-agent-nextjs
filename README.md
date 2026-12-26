@@ -69,7 +69,15 @@ Tender Desk does the slow part. Every morning it searches the portals, scores wh
   </tr>
 </table>
 
-It also fills in the paperwork for a bid, sends reminders by email, phone and calendar, gives each person a role, and works on a phone. The [guide](docs/guide.md) has every page, with pictures.
+It also fills in the paperwork for a bid, sends reminders by email, phone and calendar, and gives each person a role. The [guide](docs/guide.md) has every page, with pictures.
+
+## On your phone
+
+<p align="center">
+  <img src="docs/readme/phone.webp" alt="On a phone: the tenders, deciding on one, choosing a date and the menu" width="100%" />
+</p>
+
+The same desk, made for a thumb. Every menu, form and date comes up from the bottom, and a pull down puts it away.
 
 ## Watch it work
 

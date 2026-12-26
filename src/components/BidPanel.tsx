@@ -9,6 +9,7 @@ import { BID_STATUS } from "@/lib/bids";
 import { inr, since } from "@/lib/format";
 import { confirmDialog } from "@/lib/confirm";
 import { toast } from "@/lib/toast";
+import { NumberInput } from "./NumberInput";
 import { Icon } from "./Icon";
 
 const full = (n: number) => `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n)}`;
@@ -30,15 +31,14 @@ export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, ne
   const admin = mayApprove && !needsTwoStep;
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
-  const amount = Number(text.replace(/[,\s₹]/g, ""));
-  const valid = text.trim() !== "" && Number.isFinite(amount) && amount > 0;
+  const [typed, setTyped] = useState<number | null>(null);
+  const amount = typed ?? 0, valid = amount > 0;
   const bid = current?.bid;
 
   // "Use for the bid" on the Costs tab
   useEffect(() => {
     const take = (e: Event) => {
-      setText(new Intl.NumberFormat("en-IN").format((e as CustomEvent<number>).detail));
+      setTyped((e as CustomEvent<number>).detail);
       setEditing(true);
     };
     addEventListener("bid:amount", take);
@@ -99,7 +99,7 @@ export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, ne
             {pricing.options.length > 0 && (
               <div className="bid-prices" role="group" aria-label="Price options">
                 {pricing.options.map((o) => (
-                  <button key={o.id} type="button" aria-pressed={amount === o.amount} onClick={() => setText(new Intl.NumberFormat("en-IN").format(o.amount))}>
+                  <button key={o.id} type="button" aria-pressed={amount === o.amount} onClick={() => setTyped(o.amount)}>
                     <span>{o.label}</span><b>{inr(o.amount)}</b><small>{o.note}</small>
                   </button>
                 ))}
@@ -114,7 +114,7 @@ export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, ne
             <form className="bid-amount" onSubmit={(e) => { e.preventDefault(); if (valid) void approve(); }}>
               <label htmlFor="amount">Total bid amount, as the portal asks for it</label>
               <div>
-                <span className="bid-field"><span aria-hidden="true">₹</span><input id="amount" inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} placeholder="0" /></span>
+                <span className="bid-field"><span aria-hidden="true">₹</span><NumberInput id="amount" value={typed} change={setTyped} placeholder="0" /></span>
                 <button className="btn primary" type="submit" disabled={!valid || busy || !admin}>{valid ? `Approve ${full(amount)}` : "Approve"}</button>
                 {editing && <button className="btn ghost" type="button" onClick={() => setEditing(false)}>Keep the old price</button>}
               </div>
@@ -131,7 +131,7 @@ export function BidPanel({ tenderId, version, gem, viewer, admin: mayApprove, ne
         )}
         {!viewer && (
           <div className="bid-actions">
-            {open && !editing && <button className="btn" type="button" disabled={busy} onClick={() => { setText(bid.amount ? new Intl.NumberFormat("en-IN").format(bid.amount) : ""); setEditing(true); }}>{changed || bid.status === "needs_person" ? "Approve again" : "Change the price"}</button>}
+            {open && !editing && <button className="btn" type="button" disabled={busy} onClick={() => { setTyped(bid.amount || null); setEditing(true); }}>{changed || bid.status === "needs_person" ? "Approve again" : "Change the price"}</button>}
             {open && !changed && <button className="btn" type="button" disabled={busy} onClick={async () => (await confirmDialog({ title: "Did the portal confirm this bid?", text: "Mark it only when GeM or the portal shows it as submitted.", action: "Yes, it is submitted" })) && post(`/api/bids/${bid.id}/submitted`, {}, "Marked as submitted")}><Icon name="check" size={14} />I submitted it</button>}
             {(open || bid.status === "price") && <button className="btn ghost" type="button" disabled={busy} onClick={async () => (await confirmDialog({ title: "Withdraw this bid?", text: "Nothing will be submitted. You can start a new bid for this tender later.", action: "Withdraw", danger: true })) && post(`/api/bids/${bid.id}/withdraw`, {}, "Bid withdrawn")}>Withdraw</button>}
           </div>

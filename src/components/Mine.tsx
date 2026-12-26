@@ -42,7 +42,7 @@ export function SignIn({ kind, twoStep: t, approves, rule, mayRule }: MeView) {
         </Sheet>
       )}
       {codes && (
-        <Sheet title="Keep these recovery codes" about="Each one signs you in once if you lose your phone. They are shown only now." close={() => setCodes(null)}>
+        <Sheet once title="Keep these recovery codes" about="Each one signs you in once if you lose your phone. They are shown only now." close={() => setCodes(null)}>
           <div className="fform"><div className="fform-body"><ol className="recodes">{codes.map((c) => <li key={c}>{c}</li>)}</ol></div>
             <footer className="fform-foot"><button className="btn" type="button" data-copy={codes.join("\n")} data-copy-note="Paste them somewhere safe"><Icon name="copy" size={14} />Copy all</button><button className="btn primary" type="button" onClick={() => setCodes(null)}>I have kept them</button></footer></div>
         </Sheet>

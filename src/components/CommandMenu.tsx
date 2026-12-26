@@ -82,7 +82,7 @@ export function CommandMenu({ can, close }: { can: string[]; close: () => void }
               }
             }}
           />
-          <kbd>Esc</kbd>
+          <kbd>Esc</kbd><button type="button" className="cmd-cancel" onClick={() => dialog.current?.close()}>Cancel</button>
         </label>
         <div className="cmd-list" id="cmd-list" role="listbox" aria-label="Results">
           {rows.map((r, i) => (

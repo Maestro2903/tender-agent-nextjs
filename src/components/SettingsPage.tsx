@@ -17,6 +17,8 @@ import { Health } from "./Health";
 import { Flash } from "./Flash";
 import { History } from "./History";
 import { Phone, SignIn } from "./Mine";
+import { TimeInput } from "./DateInput";
+import { CountInput } from "./NumberInput";
 import { Icon, type IconName } from "./Icon";
 import { Page } from "./Page";
 import { People } from "./People";
@@ -79,7 +81,7 @@ function Row({ id, label, hint, children, tall }: { id?: string; label: string; 
   return <div className={`sp-row${tall ? " tall" : ""}`}><div>{id ? <label htmlFor={id}>{label}</label> : <b>{label}</b>}{hint && <p>{hint}</p>}</div><div className="sp-control">{children}</div></div>;
 }
 const Num = ({ id, value, unit, min = 0, max = 100, step = 1 }: { id: string; value: number; unit?: string; min?: number; max?: number; step?: number }) => (
-  <span className="sp-num"><input id={id} name={id} type="number" inputMode="decimal" min={min} max={max} step={step} defaultValue={value} />{unit && <span>{unit}</span>}</span>
+  <span className="sp-num"><CountInput id={id} name={id} whole={Number.isInteger(step)} min={min} max={max} step={step} defaultValue={value} />{unit && <span>{unit}</span>}</span>
 );
 const Pick = ({ id, name, value, role, prices = true }: { id: string; name: string; value: string; role: string; prices?: boolean }) => (
   <select id={id} name={name} defaultValue={value}>{MODEL_OPTIONS.filter((m) => m.roles.includes(role)).map((m) => <option key={m.id} value={m.id}>{nameOf(m)}{prices ? `, ${price(m)}` : ""}</option>)}</select>
@@ -112,7 +114,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
     return {
     schedule: <>
       <Card title="Runs" about="Checked every 15 minutes from 07:00 to 22:00, and about once an hour at night.">
-        <Row id="runTime" label="Morning run"><input id="runTime" name="runTime" type="time" defaultValue={s.runTime} required className="sp-time" /></Row>
+        <Row id="runTime" label="Morning run"><TimeInput id="runTime" name="runTime" start={s.runTime} required /></Row>
         <Row label="Days"><div className="days" role="group" aria-label="Days">{DAYS.map((d, i) => <label key={d}><input type="checkbox" name="runDays" value={i} defaultChecked={s.runDays.includes(i)} />{d}</label>)}</div></Row>
         <Row id="checkEveryHours" label="Daytime checks" hint="Looks at the newest tenders on CPPP and the state portals until 21:00. Starts a run only when it finds something"><select id="checkEveryHours" name="checkEveryHours" defaultValue={s.checkEveryHours}><option value={0}>Off</option>{[2, 3, 4, 6].map((n) => <option key={n} value={n}>Every {n} hours</option>)}</select></Row>
       </Card>
@@ -131,8 +133,8 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
               <div role="row" key={p.portal}>
                 <span role="cell"><b>{p.label}</b><small>{new URL(p.baseUrl).hostname.replace(/^www\./, "")}</small></span>
                 <span role="cell" data-label="Keywords"><input aria-label={`Keywords for ${p.label}`} name={`portal.${p.portal}.keywords`} type="text" defaultValue={p.keywords.join(", ")} placeholder="Same as below" /></span>
-                <span role="cell" data-label="Requests a run"><input aria-label={`Requests a run for ${p.label}`} name={`portal.${p.portal}.maxRequests`} type="number" min="1" max="1000" defaultValue={p.maxRequests} /></span>
-                <span role="cell" data-label="Pages"><input aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="40" defaultValue={p.maxPagesPerQuery} /></span>
+                <span role="cell" data-label="Requests a run"><CountInput aria-label={`Requests a run for ${p.label}`} name={`portal.${p.portal}.maxRequests`} type="number" min="1" max="1000" defaultValue={p.maxRequests} /></span>
+                <span role="cell" data-label="Pages"><CountInput aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="40" defaultValue={p.maxPagesPerQuery} /></span>
                 <span role="cell"><label className="switch"><input type="checkbox" aria-label={`Search ${p.label}`} name={`portal.${p.portal}.enabled`} defaultChecked={p.enabled} /></label></span>
               </div>
             ))}
@@ -183,7 +185,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
     alerts: <>
       <Card title="Email" about={mail ? undefined : "Starts once GMAIL_USER and GMAIL_APP_PASSWORD are set on Vercel."}>
         <Row id="alertEmails" label="Send to" hint="Up to 10 addresses, with commas between"><input id="alertEmails" name="alertEmails" type="text" inputMode="email" autoComplete="off" defaultValue={(s.alertEmails ?? []).join(", ")} placeholder="name@company.com" /></Row>
-        <Row id="digestTime" label="Morning summary" hint="Clear the time to stop it"><input id="digestTime" name="digestTime" type="time" defaultValue={s.digestTime} className="sp-time" /></Row>
+        <Row id="digestTime" label="Morning summary" hint="Clear the time to stop it"><TimeInput id="digestTime" name="digestTime" start={s.digestTime} /></Row>
         <Row label="Test" hint="Sends one now to the saved addresses"><TestMail ready={mail && admin} saved={s.alertEmails?.length ?? 0} /></Row>
       </Card>
       <Card title="Slack"><Row id="notifyWebhook" label="Webhook address" hint="Alerts and reminders are posted here too"><input id="notifyWebhook" name="notifyWebhook" type="url" defaultValue={s.notifyWebhook} placeholder="https://hooks.slack.com/services/…" /></Row></Card>

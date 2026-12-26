@@ -9,11 +9,12 @@
 
 .calbar { display: flex; flex: none; align-items: center; gap: 10px; margin-bottom: 12px; }
 .calbar { min-height: 40px; } .calbar .tabs.intool { margin-left: auto; } .main .calbar .tabs.intool > button { min-height: 40px; } .calbar .tabs i { background: var(--k); }
-.calbar h2 { min-width: 148px; font: 600 16px/24px var(--font); letter-spacing: -0.01em; }
+.calbar h2 { margin-left: 4px; font: 600 16px/24px var(--font); letter-spacing: -0.01em; }
 
 .main.fill > .content > .cal { display: grid; flex: 1 1 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 320px; min-height: 420px; overflow: hidden; }
 .cal :is(section, h3, h4, ul) { margin: 0; }
 .cal-month { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+/* one line down each day: the weekday, the number, the dots and "+3 more" all start 10 px in */
 .cal-week { display: grid; flex: none; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .cal-week span { padding: 0 10px; color: var(--ink-3); font: 500 12px/32px var(--font); }
 .cal-grid { display: grid; flex: 1; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; }
@@ -23,9 +24,9 @@
 .cal-day.out { background: var(--surface-2); }
 .cal-day.on { background: var(--accent-soft); }
 .cal-day > button { display: flex; flex: none; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
-.cal-day > button > span { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; color: var(--ink); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+.cal-day > button > span { height: 22px; padding: 0 5px; border-radius: 11px; color: var(--ink); font: 500 12px/22px var(--font); font-variant-numeric: tabular-nums; }
 .cal-day:is(.out, .past) > button > span { color: var(--ink-3); }
-.cal-day.today > button > span { background: var(--accent); color: #fff; }
+.cal-day.today > button > span { min-width: 22px; margin-left: 1px; padding: 0 4px; background: var(--accent); color: #fff; text-align: center; }
 .cal-day > button:focus-visible { outline: 0; }
 .cal-day > button:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cal-items { display: grid; gap: 2px; min-height: 0; }
@@ -36,13 +37,14 @@
 .cal-item.k-bid { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .cal-item.k-bid time { color: inherit; }
 .cal-day.on .cal-item.k-bid { background: var(--surface); }
-.cal-day.past .cal-item { opacity: 0.55; }
+.cal-day.past .cal-item, .cal-day.past .cal-item.k-bid { background: none; color: var(--ink-3); font-weight: 400; }
+.cal-day.past .cal-item i { opacity: 0.5; }
 .cal-more { padding: 0 5px; color: var(--ink-3); font: 500 11.5px/18px var(--font); }
 .cal-dots { display: none; }
 
 .cal-side { display: flex; flex-direction: column; min-height: 0; }
-.cal-side header { display: flex; flex: none; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 20px 12px; border-bottom: 1px solid var(--line); }
-.cal-side h3 { font: 600 14px/20px var(--font); }
+.cal-side header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; height: 33px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); } /* level with the weekdays */
+.cal-side h3 { font: 600 13px/20px var(--font); }
 .cal-side header span { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
 .cal-list { flex: 1; min-height: 0; padding-bottom: 8px; overflow-y: auto; scrollbar-width: thin; }
 .cal-none { padding: 20px 20px 4px; color: var(--ink-3); font-size: 13px; }
@@ -70,12 +72,13 @@
   .cal-grid { grid-template-rows: none !important; grid-auto-rows: 56px; }
   .cal-day { align-items: center; padding: 6px 2px; }
   .cal-day > button { justify-content: center; }
-  .cal-day > button > span { min-width: 26px; height: 26px; border-radius: 13px; font-size: 14px; }
+  .cal-day > button > span, .cal-day.today > button > span { min-width: 26px; height: 26px; margin: 0; padding: 0 4px; border-radius: 13px; font-size: 14px; line-height: 26px; text-align: center; }
+  .cal-side header { height: 48px; background: none; }
+  .cal-side h3 { font-size: 15px; }
   .cal-items { display: none; }
   .cal-dots { display: flex; gap: 3px; height: 6px; }
   .cal-list { overflow: visible; }
-  .calbar h2 { flex: 1; min-width: 0; }
+  .calbar h2 { flex: 1; order: -1; min-width: 0; margin: 0; }
 }
 
-.sheet .fform input:is([type="date"], [type="time"]) { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: 400 13px var(--font); }
 @media (max-width: 1240px) { .main .calbar .tabs.intool { order: 3; width: 100%; margin: 0; } }

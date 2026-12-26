@@ -42,7 +42,7 @@ export function OrderSheet({ order, tenderId, title, step, today, close }: { ord
   const fields = step ? ASK[step].keys.map((k) => ({ ...ORDER.find((f) => f.k === k)!, ...(k === step ? { required: true } : {}) })) : ORDER;
   const had: Values = { ...order };
   return (
-    <Sheet title={step ? ASK[step].button : "Order"} about={tidyTitle(title).slice(0, 120)} close={close} dirty={() => dirty} wide={!step}>
+    <Sheet title={step ? ASK[step].button : "Order"} about={tidyTitle(title).slice(0, 120)} close={close} dirty={() => dirty} wide={!step} side={!step}>
       <FieldForm fields={fields} values={step && !had[step] ? { ...had, [step]: today } : had} busy={busy} cancel={close} onDirty={setDirty} save={async (changed, all) => {
         const body = cleaned(step ? Object.fromEntries(fields.map((f) => [f.k, all[f.k]])) : changed);
         if (Object.keys(body).length && !(await act("PUT", `/api/tenders/${encodeURIComponent(tenderId)}/order`, body))) return false;
@@ -68,7 +68,7 @@ function DepositSheet({ row, tenders, close }: { row: DepositStart; tenders: Ord
   const { act, busy } = useAct();
   const [dirty, setDirty] = useState(false);
   return (
-    <Sheet title={row.id ? "Change deposit" : "Add deposit"} about="Money the buyer holds and has to give back." close={close} dirty={() => dirty} wide>
+    <Sheet title={row.id ? "Change deposit" : "Add deposit"} about="Money the buyer holds and has to give back." close={close} dirty={() => dirty} wide side>
       <FieldForm fields={DEPOSIT(tenders)} values={{ kind: "emd", form: "online", ...row }} busy={busy} cancel={close} onDirty={setDirty} save={async (changed, all) => {
         const keys = ["tender_id", "kind", "form", "amount", "reference", "bank", "paid_on", "expires_on", "back_by", "note"];
         const ok = row.id ? await act("PATCH", `/api/deposits/${row.id}`, cleaned(changed)) : await act("POST", "/api/deposits", cleaned(Object.fromEntries(keys.map((k) => [k, all[k]]))));

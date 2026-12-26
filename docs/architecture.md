@@ -325,6 +325,22 @@ One set of pages for every width. `src/styles/touch.css` holds what changes: up 
 
 **Sidebar.** `SideMenu.tsx` is the one menu behind both corners: `WorkspaceMenu.tsx` at the top for the company, whose name comes from the company profile, and `AccountMenu.tsx` at the bottom for the person. An entry is there only when the person's role opens that page. The numbers beside the pages refresh every 30 seconds, and a run's stage, time and spending every second.
 
+**On a phone** the bar at the bottom holds the five things used most. Its last button opens `MoreSheet.tsx`, a panel that rises from the bottom with every other page, the agent and the account.
+
+**What opens where.** One rule for everything that opens over a page:
+
+| Kind | Used for | Examples | Built in |
+|---|---|---|---|
+| **Dialog** in the middle, as tall as its content | a short task: up to five fields, a file, a list to paste | Add a document, Add person, Add the payment | `Sheet.tsx` |
+| **Panel** from the right, the page still in view | a long record | Edit details, an order, a product, a price | `Sheet.tsx` with `side` |
+| **Question** in the middle | what cannot be undone, and approving a price | Approve ₹4,87,500?, Leave without saving? | `lib/confirm.ts` |
+| **Popover** at its button | a choice, a menu, one small form | Decide, Compare, the calendar, row menus | `Pop.tsx`, `Menu.tsx`, `DateInput.tsx` |
+| **Undo** in a message, no question | what can be taken back | deleting a product, a note, a reminder | `lib/toast.ts` |
+
+A box that shows something only once, such as a new password or recovery codes, closes with its own button and in no other way (`once`). A form with something typed in it asks before it closes. On a phone all of them except search come from the bottom: `src/styles/phone.css` gives them that shape, and `src/lib/phone.ts` one pull down that closes them.
+
+**Fields.** `FieldForm.tsx` draws every record's form. Numbers take only digits and are grouped the Indian way as they are typed (`NumberInput.tsx`), and a day or a time can be typed in any usual way or chosen (`DateInput.tsx`). How typed text is read is in `src/lib/typed.ts`. Help stands under a field; a hint inside one is only ever a format, and `test/fields.test.ts` checks that.
+
 **Lists.** Inbox, Tenders, Bids, Orders, Products, Past prices, Activity and Trash share one frame: `<Page fill>` makes the page as tall as the window, `.boardbar` holds the tabs and the search (Activity and Trash have none), and only `.scrollbody` inside the card scrolls, so the column names and the paging stay put. `ListPager.tsx` pages lists that are already in the browser, `Pager.tsx` those the server pages. `Ticks.tsx` gives Bids, Orders, Products and Past prices their tick boxes, with Shift for a range, and the bar that acts on the ticked rows; Inbox and Tenders have their own. The ones from `Ticks.tsx` are hidden up to 767 px. Up to 900 px wide the page itself scrolls.
 
 **Assistant on a phone.** The chat fills the screen under its own bar, with past chats and tenders in side drawers. Its height follows the visible part of the screen, so that the keyboard does not cover the question box.

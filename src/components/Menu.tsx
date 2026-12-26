@@ -19,6 +19,7 @@ export function Menu({ label, items, className = "iconbtn", children }: { label:
   const list = items.filter((x): x is MenuItem => !!x);
   const focusables = () => [...box.current!.querySelectorAll<HTMLElement>("[role=menuitem]:not([aria-disabled])")];
   const place = () => {
+    if (CSS.supports("position-area: bottom")) return; // the stylesheet does it, even before this script has loaded
     const b = button.current!.getBoundingClientRect();
     const s = box.current!.style;
     const h = list.length * 32 + 24;

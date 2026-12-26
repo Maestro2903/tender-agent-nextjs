@@ -27,7 +27,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   // On a narrow screen the row scrolls; keep the open tab in sight.
   useEffect(() => {
     const row = list.current, tab = document.getElementById(`tab-${at}`);
-    if (row && tab && row.scrollWidth > row.clientWidth) row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2 });
+    if (row && tab && row.scrollWidth > row.clientWidth) row.scrollTo({ left: tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2 });
   }, [at]);
   const open = (id: string) => {
     setAt(id);

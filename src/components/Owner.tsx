@@ -17,8 +17,8 @@ export function Owner({ tenderId, owner, people, me, viewer }: { tenderId: strin
   return (
     <>
       <button ref={button} type="button" className="rec-fact ownerbtn" popoverTarget={id} aria-haspopup="menu" disabled={busy} title="Who works on this tender"><Icon name="user" size={14} />{owner ?? "Give to someone"}<Icon name="chevronDown" size={12} /></button>
-      <div ref={box} id={id} popover="auto" role="menu" aria-label="Who has it" className="menu" onBeforeToggle={(e) => {
-        if (e.newState !== "open") return;
+      <div ref={box} id={id} popover="auto" role="menu" aria-label="Who has it" className="menu start" onBeforeToggle={(e) => {
+        if (e.newState !== "open" || CSS.supports("position-area: bottom")) return;
         const b = button.current!.getBoundingClientRect();
         box.current!.style.left = `${Math.min(b.left, innerWidth - 232)}px`;
         box.current!.style.top = `${b.bottom + 6}px`;

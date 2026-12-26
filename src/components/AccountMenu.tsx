@@ -1,6 +1,6 @@
 "use client";
 /** Who is signed in, and what is theirs alone: sign-in, phone alerts, theme, log out. */
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { initials } from "@/lib/format";
 import { Icon } from "./Icon";
 import { SideLink, SideMenu } from "./SideMenu";
@@ -17,18 +17,24 @@ function setTheme(t: Theme) {
   } catch {} // private window: it lasts until the page is closed
 }
 
+/** System, light or dark. Drawn after the page is up, because only the browser knows which is on. */
+export function ThemePicker({ labelledBy }: { labelledBy?: string }) {
+  const [theme, show] = useState<Theme>("system");
+  useEffect(() => show((document.documentElement.dataset.theme as Theme) ?? "system"), []);
+  return <div className="themes" role="radiogroup" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : "Theme"}>{THEMES.map((t) => <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} aria-label={t.label} title={t.label} onClick={() => { setTheme(t.id); show(t.id); }}><Icon name={t.icon} size={14} /></button>)}</div>;
+}
+
 export function AccountMenu({ user, role, shortcuts }: { user: string; role: string; shortcuts: () => void }) {
   const id = useId();
-  const [theme, show] = useState<Theme>("system");
   return (
-    <SideMenu label="Your account" mark={<span className="avatar">{initials(user)}</span>} name={user} note={role} up onOpen={() => show((document.documentElement.dataset.theme as Theme) ?? "system")}>
+    <SideMenu label="Your account" mark={<span className="avatar">{initials(user)}</span>} name={user} note={role} up>
       {(close) => <>
         <SideLink href="/settings/signin" icon="lock" close={close}>Sign-in and security</SideLink>
         <SideLink href="/settings/phone" icon="phone" close={close}>Phone alerts</SideLink>
         <button role="menuitem" type="button" onClick={() => { close(); shortcuts(); }}><Icon name="keyboard" />Keyboard shortcuts</button>
         <hr />
         <div className="acct-theme"><span id={id}>Theme</span>
-          <div role="radiogroup" aria-labelledby={id}>{THEMES.map((t) => <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} aria-label={t.label} title={t.label} onClick={() => { setTheme(t.id); show(t.id); }}><Icon name={t.icon} size={14} /></button>)}</div>
+          <ThemePicker labelledBy={id} />
         </div>
         <hr />
         <form method="post" action="/api/logout"><button role="menuitem" type="submit"><Icon name="logout" />Log out</button></form>

@@ -206,7 +206,7 @@ export function CompanyRecord({ company, docs, viewer }: { company: ClientProfil
         const rows = rowsOf(s);
         const start = from ?? (index === null ? {} : rows[index]);
         return (
-          <Sheet title={index === null ? `Add ${/^[aeiou]/.test(s.records!.one) ? "an" : "a"} ${s.records!.one}` : `Edit ${s.records!.one}`} about={s.about} close={() => setRow(null)} dirty={() => dirty.current}>
+          <Sheet side={s.records!.fields.length > 5} title={index === null ? `Add ${/^[aeiou]/.test(s.records!.one) ? "an" : "a"} ${s.records!.one}` : `Edit ${s.records!.one}`} about={s.about} close={() => setRow(null)} dirty={() => dirty.current}>
             <FieldForm
               fields={s.records!.fields}
               values={valuesOf(s.records!.fields, start)}
@@ -294,7 +294,7 @@ function ReadDocument({ company, close, save }: { company: ClientProfile; close:
             <>
               {state.step === "failed" && <div className="notice bad"><Icon name="alert" /><span>{state.why}</span></div>}
               <div className={`filedrop${over ? " over" : ""}`} onDragEnter={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}>
-                <Icon name="upload" size={18} /><b>Drop a file here, or choose one</b><span>PDF, TXT or CSV, up to 20 MB. A scan needs a text layer.</span>
+                <Icon name="upload" size={18} /><b>Drop a file here, or <u>choose one</u></b><span>PDF, TXT or CSV, up to 20 MB. A scan needs a text layer.</span>
                 <input type="file" accept=".pdf,.txt,.md,.csv,application/pdf" aria-label="Document to read" onChange={(e) => void read(e.target.files?.[0])} />
               </div>
             </>

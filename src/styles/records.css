@@ -8,6 +8,13 @@ dialog.sheet { position: fixed; inset: 0; width: 100%; max-width: none; height: 
 dialog.sheet::backdrop, dialog.confirm::backdrop { background: rgb(0 0 0 / 0.28); animation: arrive-fade 160ms linear; }
 .sheet-in { position: absolute; inset: 8px 8px 8px auto; display: flex; flex-direction: column; width: min(520px, calc(100vw - 16px)); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.3); animation: sheet-in 220ms var(--ease); overflow: hidden; }
 .sheet.wide .sheet-in { width: min(680px, calc(100vw - 16px)); }
+.sheet.box { display: none; }
+.sheet.box[open] { display: grid; place-items: center; }
+.sheet.box .sheet-in { position: relative; inset: auto; width: min(480px, calc(100vw - 32px)); max-height: min(760px, calc(100dvh - 48px)); animation-name: box-in; animation-duration: 160ms; }
+.sheet.box.wide .sheet-in { width: min(640px, calc(100vw - 32px)); }
+.sheet.box .fform { flex: 0 1 auto; }
+.sheet.box .fform-body { padding-bottom: 24px; }
+@keyframes box-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateX(24px); } }
 .sheet-in > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 16px 14px 24px; border-bottom: 1px solid var(--line); }
 .sheet-in > header h2 { font: 600 16px/24px var(--font); }
@@ -15,7 +22,8 @@ dialog.sheet::backdrop, dialog.confirm::backdrop { background: rgb(0 0 0 / 0.28)
 .sheet .fform { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .sheet .fform-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 20px 24px 28px; scrollbar-width: thin; }
 .sheet .fform-foot { padding: 12px 16px 12px 24px; border-top: 1px solid var(--line); background: var(--surface-2); }
-dialog.confirm { width: min(420px, calc(100vw - 32px)); margin: 22vh auto auto; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.3); font-family: var(--font); }
+dialog.confirm { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.3); font-family: var(--font); }
+html:has(dialog.sheet[open]) dialog.confirm::backdrop { background: rgb(0 0 0 / 0.2); } /* the page is dimmed already */
 dialog.confirm[open] { animation: cmd 140ms var(--ease); }
 .confirm h2 { font: 600 15px/22px var(--font); text-wrap: balance; }
 .confirm p { margin-top: 6px; color: var(--ink-2); font-size: 13px; line-height: 20px; }
@@ -24,7 +32,12 @@ dialog.confirm[open] { animation: cmd 140ms var(--ease); }
 .btn.destroy:hover { background: #b42318; border-color: transparent; }
 
 /* ------------------------------------------------------------------ row menu */
-.menu { position: fixed; inset: auto; width: 208px; margin: 0; padding: 4px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.05); font-family: var(--font); }
+.menu { text-align: left; white-space: normal; position: fixed; inset: auto; width: 208px; margin: 0; padding: 4px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.05); font-family: var(--font); }
+/* under its button, right edges level, or above it when there is no room */
+@supports (position-area: bottom) {
+  .menu { position-area: bottom span-left; position-try-fallbacks: flip-block; margin: 4px 0; }
+  .menu.start { position-area: bottom span-right; }
+}
 .menu:popover-open { animation: open 110ms var(--ease); }
 .menu :is(a, button) { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: 400 13px var(--font); text-align: left; cursor: pointer; }
 .menu .icon { color: var(--ink-3); }
@@ -44,13 +57,11 @@ td.rowmenu { width: 48px; padding-block: 0 !important; text-align: right; }
 .ffield > label small, .flabel small { color: var(--ink-3); font-weight: 400; font-size: 12px; }
 .ffield :is(input:not([type="checkbox"], [type="file"]), select, textarea) { width: 100%; min-width: 0; font-size: 13.5px; }
 .ffield :is(input:not([type="checkbox"], [type="file"]), select) { height: 34px !important; }
-.ffield input:is([type="date"], [type="datetime-local"]) { padding: 0 11px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font-family: var(--font); font-variant-numeric: tabular-nums; }
-.ffield input:is([type="date"], [type="datetime-local"]):focus-visible { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 3px var(--accent-soft); }
 .ffield textarea { height: auto; padding: 8px 11px; line-height: 20px; resize: vertical; }
 .ffield p { margin-top: 5px; color: var(--ink-3); font-size: 12.5px; line-height: 17px; }
 .ffield p.wrong { color: var(--bad); }
 .ffield [aria-invalid] { border-color: var(--bad); }
-.ffield [aria-invalid]:focus-visible { box-shadow: 0 0 0 3px var(--bad-soft); }
+.ffield [aria-invalid]:focus-visible { box-shadow: 0 0 0 1px var(--bad); }
 .fswitch { display: flex; align-items: flex-start; gap: 12px; padding: 2px 0; cursor: pointer; }
 .fswitch b { display: block; font: 500 13px/20px var(--font); }
 .fswitch small { display: block; color: var(--ink-3); font-size: 12.5px; line-height: 17px; }
@@ -63,7 +74,7 @@ td.rowmenu { width: 48px; padding-block: 0 !important; text-align: right; }
 .fform-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .fform-foot > small { margin-right: auto; color: var(--ink-3); font-size: 12.5px; }
 .tagbox { display: flex; flex-wrap: wrap; gap: 4px; min-height: 34px; padding: 4px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); cursor: text; }
-.tagbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.tagbox:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
 .tagbox > span, .cchips > span { display: inline-flex; align-items: center; gap: 2px; min-height: 24px; padding: 0 8px; border-radius: 6px; background: var(--press); font-size: 12.5px; line-height: 18px; }
 .tagbox > span { padding-right: 2px; }
 .tagbox > span button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 5px; background: none; color: var(--ink-3); cursor: pointer; }
@@ -247,7 +258,7 @@ button.t-act { cursor: pointer; }
 @media (max-width: 520px) {
   .sheet-in, .sheet.wide .sheet-in { inset: 24px 0 0; width: 100%; border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation-name: sheet; }
   .fform-body { gap: 16px 12px; }
-  .sheet .fform-body { padding: 16px 16px 24px; }
+  .sheet .fform-body, .sheet.box .fform-body { padding: 16px 16px 24px; }
   .ffield :is(input:not([type="checkbox"], [type="file"]), select, textarea) { font-size: 16px; }
   .csec-act { width: 100%; }
   .checks small { display: block; margin: 0; }
@@ -637,3 +648,9 @@ button.pbtn:disabled { opacity: 0.4; cursor: default; }
 .runlive b { font-weight: 500; }
 .runlive .progress i { transition: width 0.6s ease; }
 .counting { display: inline-flex; align-items: center; gap: 8px; }
+
+/* on a phone a small task comes from the bottom too, as tall as it needs */
+@media (max-width: 767px) {
+  .sheet.box[open] { place-items: end stretch; }
+  .sheet.box .sheet-in, .sheet.box.wide .sheet-in { inset: auto; width: 100%; max-height: calc(100dvh - 24px); border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation-name: sheet; animation-duration: 220ms; }
+}

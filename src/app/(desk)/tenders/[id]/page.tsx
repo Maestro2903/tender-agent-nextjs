@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { Page } from "@/components/Page";
+import { Pop } from "@/components/Pop";
 import { Behaviour } from "@/components/Behaviour";
 import { Flash } from "@/components/Flash";
 import { GateBar } from "@/components/GateBar";
@@ -133,9 +134,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           {others.length > 0 && <TenderPicker label="Compare" icon="compare" className="btn" options={others} href={`/compare?a=${encodeURIComponent(id)}&b=`} />}
           {mainDoc && <Link transitionTypes={FORWARD} className="btn" href={docViewUrl(t.tenderId, mainDoc.fileId)} title="Read the bid document here, beside what the agent took from it"><Icon name="file" size={14} />Open PDF</Link>}
           {onPortal && <a className="btn" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note} title={`Opens ${onPortal.name} and copies ${onPortal.copy} to search there`}><Icon name="external" size={14} />Open on {onPortal.name}</a>}
-            {may("decide") && <details className="pop" open={saved === "error" ? true : undefined}>
-              <summary className="btn primary"><Icon name="check" size={15} />{row.human_decision ? "Change decision" : "Decide"}</summary>
-              <div className="pop-body">
+            {may("decide") && <Pop icon="check" label={row.human_decision ? "Change decision" : "Decide"} open={saved === "error"}>
                 <form className="decide" method="post" action={`/api/tenders/${encodeURIComponent(id)}/decide`}>
                   <div>
                     <h2>Your decision</h2>
@@ -152,8 +151,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
                   </div>
                   <button className="btn primary" type="submit"><span className="spin" aria-hidden="true"></span>Save decision</button>
                 </form>
-              </div>
-            </details>}
+            </Pop>}
           <TenderMenu tender={{ ...t, claims: [], brief: null, chunksRead: [] }} edits={edits} decided={!!row.human_decision} viewer={viewer} />
         </div>
       </header>

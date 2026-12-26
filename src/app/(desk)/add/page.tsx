@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DateInput } from "@/components/DateInput";
 import { FileDrop } from "@/components/FileDrop";
 import { GemDrop } from "@/components/GemDrop";
 import { BackLink } from "@/components/BackLink";
@@ -33,7 +34,7 @@ export default async function Route(props: PageProps) {
           <div className="srow-r idgrid">
             <label className="mini"><span>Buyer</span><input name="buyer" type="text" /></label>
             <label className="mini"><span>Reference number</span><input name="ref" type="text" /></label>
-            <label className="mini"><span>Closes (IST)</span><input name="closes" type="datetime-local" /></label>
+            <div className="mini"><span>Closes (IST)</span><DateInput time name="closes" label="Closes (IST)" /></div>
             <label className="mini"><span>Delivery location</span><input name="location" type="text" /></label>
           </div>
         </div>

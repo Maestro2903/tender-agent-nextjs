@@ -61,7 +61,6 @@
   html:has(.main :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea):focus) { --tabbar: 0px; }
 
   .side { z-index: 41; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-  .scrim { z-index: 40; }
   .nav-item { height: 44px; font-size: 15px; }
   .main, .main.fill { padding-bottom: calc(24px + var(--tabbar)); }
   /* the chat has a bar of its own, so the app's steps aside; the menu below stays */
