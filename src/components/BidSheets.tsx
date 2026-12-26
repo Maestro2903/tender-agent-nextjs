@@ -13,11 +13,11 @@ import { Sheet } from "./Sheet";
 
 const list = (o: Record<string, string>) => Object.entries(o).map(([value, label]) => ({ value, label }));
 const RANK: Field = { k: "rank", label: "Our position", type: "number", half: true, hint: "By price: 1 is L1, the lowest" };
-const PROGRESS: Field[] = [{ k: "stage", label: "Where it stands", type: "select", required: true, half: true, options: list(STAGES) }, RANK, { k: "note", label: "Note", type: "textarea", placeholder: "What the portal says" }];
+const PROGRESS: Field[] = [{ k: "stage", label: "Where it stands", type: "select", required: true, half: true, options: list(STAGES) }, RANK, { k: "note", label: "Note", type: "textarea", hint: "What the portal says" }];
 const RESULT: Field[] = [
   { k: "reason", label: "Why it was lost", type: "select", required: true, options: list(LOST) },
   { k: "winner", label: "Who won", type: "text", half: true }, { k: "winning_amount", label: "Winning amount", type: "rupees", half: true, hint: "Kept under Past prices too" }, RANK,
-  { k: "note", label: "Note", type: "textarea", placeholder: "What to do differently next time" },
+  { k: "note", label: "Note", type: "textarea", hint: "What to do differently next time" },
 ];
 const sent = (fields: Field[], v: Values) => Object.fromEntries(fields.map((f) => [f.k, v[f.k] === "" || v[f.k] === undefined ? null : v[f.k]]));
 

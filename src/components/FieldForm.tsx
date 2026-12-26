@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { inr } from "@/lib/format";
 import type { Field } from "@/lib/company-schema";
+import { CodeInput } from "./CodeInput";
 import { Icon } from "./Icon";
 
 export type Values = Record<string, unknown>;
@@ -129,6 +130,7 @@ export function FieldForm({ fields, values, save, cancel, label = "Save", busy, 
       const own = v && !opts.some((o) => o.value === v) ? [{ value: String(v), label: String(v) }] : [];
       return <select {...common} value={String(v ?? "")} onChange={(e) => set(f, e.target.value)}><option value="">Choose</option>{[...own, ...opts].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
     }
+    if (f.type === "code") return <CodeInput id={id} value={String(v ?? "")} change={(x) => set(f, x)} recovery={f.recovery} invalid={!!shown[f.k]} describedBy={shown[f.k] ? `${id}-note` : undefined} />;
     if (f.type === "textarea") return <textarea {...common} rows={3} value={String(v ?? "")} placeholder={f.placeholder} onChange={(e) => set(f, e.target.value)} />;
     if (f.type === "tags") return <Tags id={id} value={(v as string[]) ?? []} change={(x) => set(f, x)} placeholder={f.placeholder} />;
     if (f.type === "choices") return <Choices id={id} field={f} value={(v as string[]) ?? []} change={(x) => set(f, x)} />;

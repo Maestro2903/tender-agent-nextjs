@@ -152,7 +152,7 @@ export function Notes({ tenderId, notes, me, viewer }: { tenderId: string; notes
           e.preventDefault();
           if (text.trim() && (await act("POST", base, { text }))) setText("");
         }}>
-          <textarea rows={2} value={text} placeholder="Site visit, a call with the buyer, a price we heard" aria-label="New note" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.currentTarget.form?.requestSubmit()} />
+          <textarea rows={2} value={text} placeholder="Write a note" aria-label="New note" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.currentTarget.form?.requestSubmit()} />
           <button className="btn sm primary" type="submit" disabled={!text.trim() || busy}>Add note</button>
         </form>
       )}

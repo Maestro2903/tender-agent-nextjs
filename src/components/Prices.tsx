@@ -19,7 +19,7 @@ import { BulkBar, useTicks } from "./Ticks";
 
 const full = (n: number) => `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(n)}`;
 const ROW: Field[] = [
-  { k: "item", label: "Item", type: "text", required: true, placeholder: "Dual desk and bench for classroom" },
+  { k: "item", label: "Item", type: "text", required: true, hint: "What was bought, as the bid names it" },
   { k: "quantity", label: "Quantity", type: "number", required: true, half: true },
   { k: "amount", label: "Winning amount", type: "rupees", required: true, half: true, hint: "The whole bid, as the portal shows it" },
   { k: "winner", label: "Won by", type: "text", half: true },

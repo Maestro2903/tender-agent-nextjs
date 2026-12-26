@@ -28,13 +28,13 @@ export default async function Route(props: PageProps) {
         <div className="srow block">
           <FileDrop id="files" name="files" accept="application/pdf" hint="Up to 8 files, 24 MB each." />
         </div>
-        <div className="srow"><div className="srow-l"><label htmlFor="title">Title</label></div><div className="srow-r"><input id="title" name="title" type="text" required placeholder="Supply of hostel furniture for Government ITI, Salem" /></div></div>
+        <div className="srow"><div className="srow-l"><label htmlFor="title">Title</label><span className="shint">What is being bought, as the notice says it</span></div><div className="srow-r"><input id="title" name="title" type="text" required /></div></div>
         <div className="srow"><div className="srow-l"><span className="slabel">From the listing</span><span className="shint">Optional. For a GeM bid the agent reads these from the PDF.</span></div>
           <div className="srow-r idgrid">
-            <label className="mini"><span>Buyer</span><input name="buyer" type="text" placeholder="Department or office" /></label>
+            <label className="mini"><span>Buyer</span><input name="buyer" type="text" /></label>
             <label className="mini"><span>Reference number</span><input name="ref" type="text" /></label>
             <label className="mini"><span>Closes (IST)</span><input name="closes" type="datetime-local" /></label>
-            <label className="mini"><span>Delivery location</span><input name="location" type="text" placeholder="City or state" /></label>
+            <label className="mini"><span>Delivery location</span><input name="location" type="text" /></label>
           </div>
         </div>
         <div className="srow end"><button className="btn primary" type="submit"><span className="spin" aria-hidden="true" />Upload and score</button></div>

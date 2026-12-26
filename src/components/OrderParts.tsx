@@ -18,13 +18,13 @@ export const full = (n: number | null) => (n === null ? "–" : `₹${new Intl.N
 export const sum = (n: number) => (n ? inr(n) : "₹0");
 
 const ORDER: Field[] = [
-  { k: "order_no", label: "Order number", type: "text", half: true, placeholder: "GEMC-5116877…" }, { k: "ordered_on", label: "Order date", type: "date", half: true },
+  { k: "order_no", label: "Order number", type: "text", half: true, hint: "On GeM it starts with GEMC" }, { k: "ordered_on", label: "Order date", type: "date", half: true },
   { k: "amount", label: "Order amount", type: "rupees", half: true, hint: "With GST" }, { k: "deliver_by", label: "Deliver by", type: "date", half: true, hint: "You are reminded 7, 3 and 1 days before" },
   { k: "delivered_on", label: "Delivered on", type: "date", half: true }, { k: "inspected_on", label: "Accepted on", type: "date", half: true, hint: "Inspection passed, or CRAC given on GeM" },
   { k: "invoice_no", label: "Invoice number", type: "text", half: true }, { k: "invoiced_on", label: "Invoice date", type: "date", half: true },
   { k: "pay_by", label: "Payment due", type: "date", half: true }, { k: "paid_on", label: "Paid on", type: "date", half: true },
   { k: "paid_amount", label: "Amount received", type: "rupees", hint: "All of it so far, after any cuts. Leave it empty if it was paid in full" },
-  { k: "contact", label: "Buyer's contact", type: "text", placeholder: "Name and phone of the person who receives it" }, { k: "note", label: "Note", type: "textarea" },
+  { k: "contact", label: "Buyer's contact", type: "text", hint: "Name and phone of the person who receives it" }, { k: "note", label: "Note", type: "textarea" },
 ];
 /** What one press on "next step" asks for. */
 export const ASK: Record<Step, { button: string; keys: string[] }> = {

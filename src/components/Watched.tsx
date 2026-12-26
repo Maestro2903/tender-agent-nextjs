@@ -34,7 +34,7 @@ export function Watched({ tenderId, portal, open, closes, after: { automatic, wa
       {writing && (
         <Sheet title="What changed?" about="The tender is scored again, and an approved price has to be approved again." close={() => setWriting(false)}>
           <FieldForm label="Save the change" busy={busy} cancel={() => setWriting(false)} values={{ closes, what: "" }}
-            fields={[{ k: "closes", label: "Bid closes", type: "datetime", hint: "As the portal shows it now" }, { k: "what", label: "Anything else", type: "textarea", placeholder: "New corrigendum: quantity is now 120" }]}
+            fields={[{ k: "closes", label: "Bid closes", type: "datetime", hint: "As the portal shows it now" }, { k: "what", label: "Anything else", type: "textarea", hint: "Quantity, EMD, a new corrigendum" }]}
             save={async (_, all) => {
               const ok = await act("POST", `${path}/checked`, { changed: true, closes: all.closes || null, what: all.what || null });
               if (ok) { toast("Change saved", { text: "Add the new PDF from the menu if the buyer published one." }); setWriting(false); }

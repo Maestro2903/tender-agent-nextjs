@@ -148,7 +148,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
                   </div>
                   <div className="field">
                     <label htmlFor="reason">Reason</label>
-                    <textarea id="reason" name="reason" rows={3} required placeholder="What decided it, for the team and for next time" defaultValue={row.human_reason ?? ""} />
+                    <textarea id="reason" name="reason" rows={3} required defaultValue={row.human_reason ?? ""} />
                   </div>
                   <button className="btn primary" type="submit"><span className="spin" aria-hidden="true"></span>Save decision</button>
                 </form>

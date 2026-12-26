@@ -80,8 +80,8 @@ function Editor({ first, mine, has, busy, close, copy, save }: { first: Draft; m
         </section>
       ) : (
       <section className="sp-card">
-        <div className="sp-row"><div><label htmlFor="r-name">Name</label></div><div className="sp-control"><input id="r-name" value={d.name} maxLength={40} required placeholder="Estimator" autoFocus={!first.id} onChange={(e) => setD({ ...d, name: e.target.value })} /></div></div>
-        <div className="sp-row"><div><label htmlFor="r-about">What it is for</label></div><div className="sp-control"><input id="r-about" value={d.about} maxLength={160} placeholder="Works out prices" onChange={(e) => setD({ ...d, about: e.target.value })} /></div></div>
+        <div className="sp-row"><div><label htmlFor="r-name">Name</label></div><div className="sp-control"><input id="r-name" value={d.name} maxLength={40} required autoFocus={!first.id} onChange={(e) => setD({ ...d, name: e.target.value })} /></div></div>
+        <div className="sp-row"><div><label htmlFor="r-about">What it is for</label><p>Shown to whoever gives out roles</p></div><div className="sp-control"><input id="r-about" value={d.about} maxLength={160} onChange={(e) => setD({ ...d, about: e.target.value })} /></div></div>
       </section>
       )}
       <section className="sp-card">

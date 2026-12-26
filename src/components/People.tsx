@@ -1,6 +1,6 @@
 "use client";
 /** Settings, People: who can sign in and what they may do. A new password is shown once, here, and kept nowhere. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Person } from "@/agent/people";
 import { covers } from "@/lib/access";
 import { useAct } from "@/lib/act";
@@ -15,6 +15,9 @@ import { Sheet } from "./Sheet";
 
 const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
+/** A login from a name: "Asha Kumar" gives asha.kumar. */
+const loginOf = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9\s.-]/g, "").trim().replace(/\s+/g, ".").slice(0, 40);
+
 export function People({ me, main, people, roles, mine, main_two_step }: PeopleView) {
   const { act, busy } = useAct();
   const [giving, setGiving] = useState<Person | null>(null);
@@ -22,6 +25,7 @@ export function People({ me, main, people, roles, mine, main_two_step }: PeopleV
   const mayManage = (p: Person) => p.id !== me && covers(mine, roleOf(p.role)?.perms ?? []);
   const offer = roles.filter((r) => covers(mine, r.perms));
   const [adding, setAdding] = useState(false);
+  const named = useRef("");
   const [fresh, setFresh] = useState<{ name: string; login: string; password: string } | null>(null);
   const patch = (p: Person, body: object) => act<{ password?: string }>("PATCH", `/api/people/${p.id}`, body);
   return (
@@ -51,12 +55,19 @@ export function People({ me, main, people, roles, mine, main_two_step }: PeopleV
             ]} />}
           </div>
         ))}
-        <div className="srow"><div className="srow-l"><span className="shint">Each person signs in with their own login, so every decision carries their name.</span></div><div className="srow-r end"><button className="btn" type="button" onClick={() => setAdding(true)}><Icon name="plus" size={14} />Add person</button></div></div>
+        <div className="srow"><div className="srow-l"><span className="shint">Each person signs in with their own login, so every decision carries their name.</span></div><div className="srow-r end"><button className="btn" type="button" onClick={() => { named.current = ""; setAdding(true); }}><Icon name="plus" size={14} />Add person</button></div></div>
       </div>
       {adding && (
         <Sheet title="Add person" about="You get a one-time password to pass on. They choose their own when they first sign in." close={() => setAdding(false)}>
           <FieldForm label="Add" busy={busy} cancel={() => setAdding(false)} values={{ role: "member" }}
-            fields={[{ k: "name", label: "Name", type: "text", required: true, placeholder: "Asha Kumar" }, { k: "login", label: "Login ID", type: "text", required: true, placeholder: "asha", hint: "Small letters, numbers, dots or dashes" }, { k: "role", label: "Role", type: "select", required: true, options: offer.map((r) => ({ value: r.id, label: r.name })), hint: "What each role allows is under Roles" }]}
+            derive={(k, v, all) => {
+              // the login follows the name until someone types their own
+              const was = loginOf(named.current);
+              if (k !== "name") return {};
+              named.current = String(v ?? "");
+              return !all.login || all.login === was ? { login: loginOf(named.current) } : {};
+            }}
+            fields={[{ k: "name", label: "Name", type: "text", required: true }, { k: "login", label: "Login ID", type: "text", required: true, hint: "Small letters, numbers, dots or dashes" }, { k: "role", label: "Role", type: "select", required: true, options: offer.map((r) => ({ value: r.id, label: r.name })), hint: "What each role allows is under Roles" }]}
             save={async (_, v) => {
               const d = await act<{ password: string }>("POST", "/api/people", v);
               if (!d) return false;

@@ -19,7 +19,7 @@ export function DecideSheet({ ids, decision, close, done }: { ids: string[]; dec
         close();
         done?.();
       }}>
-        <div className="fform-body"><div className="ffield"><label htmlFor="bulk-reason">Reason</label><textarea id="bulk-reason" data-first rows={3} value={reason} placeholder="Outside the states we serve" onChange={(e) => setReason(e.target.value)} /></div></div>
+        <div className="fform-body"><div className="ffield"><label htmlFor="bulk-reason">Reason</label><textarea id="bulk-reason" data-first rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></div></div>
         <footer className="fform-foot"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn primary" disabled={!reason.trim() || busy}>{hold ? "Hold" : "No bid"}</button></footer>
       </form>
     </Sheet>

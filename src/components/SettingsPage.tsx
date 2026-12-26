@@ -117,7 +117,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
         <Row id="checkEveryHours" label="Daytime checks" hint="Looks at the newest tenders on CPPP and the state portals until 21:00. Starts a run only when it finds something"><select id="checkEveryHours" name="checkEveryHours" defaultValue={s.checkEveryHours}><option value={0}>Off</option>{[2, 3, 4, 6].map((n) => <option key={n} value={n}>Every {n} hours</option>)}</select></Row>
       </Card>
       <Card title="Reminders" about="Sent only when something is waiting.">
-        <Row id="reminders" label="Undecided tenders" hint="Times of day, with commas between"><input id="reminders" name="reminders" type="text" defaultValue={s.reminders.join(", ")} placeholder="10:30, 16:00" /></Row>
+        <Row id="reminders" label="Undecided tenders" hint="Times of day with commas between, like 10:30, 16:00"><input id="reminders" name="reminders" type="text" defaultValue={s.reminders.join(", ")} /></Row>
         <Row id="deadlineReminderDays" label="Bids about to close" hint="How long before a tender marked Bid closes"><Num id="deadlineReminderDays" value={s.deadlineReminderDays} max={30} unit="days" /></Row>
       </Card>
     </>,

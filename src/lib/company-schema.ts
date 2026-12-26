@@ -2,7 +2,7 @@
  * The company record as a list of sections and fields. One definition drives the page, the "what is missing"
  * marks, the edit forms and reading a record out of a document, so they cannot disagree.
  */
-export type FieldType = "text" | "number" | "rupees" | "date" | "datetime" | "select" | "switch" | "tags" | "choices" | "textarea";
+export type FieldType = "text" | "number" | "rupees" | "date" | "datetime" | "select" | "switch" | "code" | "tags" | "choices" | "textarea";
 export interface Field {
   k: string; // where it lives: "profile.legal_name"
   label: string;
@@ -17,6 +17,8 @@ export interface Field {
   check?: (v: string) => string;
   /** Written as typed, or tidied: upper case for IDs. */
   upper?: boolean;
+  /** For a code from an app: a recovery code may be given instead. */
+  recovery?: boolean;
 }
 export interface Records {
   key: string; // the array in the record
@@ -55,20 +57,20 @@ export const COMPANY: Section[] = [
       { k: "profile.legal_name", label: "Legal name", type: "text", required: true },
       { k: "name", label: "Short name", type: "text", required: true, half: true, hint: "Used in this app" },
       { k: "profile.constitution", label: "Type of company", type: "select", required: true, half: true, options: ["Private limited company", "Public limited company", "Limited liability partnership", "Partnership", "Proprietorship", "Cooperative society", "Trust or society", "Government undertaking"] },
-      { k: "profile.incorporated", label: "Started in", type: "number", required: true, half: true, placeholder: "2009", check: (v) => (!v || (Number(v) >= 1850 && Number(v) <= new Date().getFullYear()) ? "" : "Write the year, like 2009") },
+      { k: "profile.incorporated", label: "Started in", type: "number", required: true, half: true, hint: "The year", check: (v) => (!v || (Number(v) >= 1850 && Number(v) <= new Date().getFullYear()) ? "" : "Write the year, like 2009") },
       { k: "years_in_business", label: "Years in business", type: "number", required: true, half: true, unit: "years", hint: "Compared with the experience a tender asks for" },
-      { k: "profile.headquarters", label: "Head office", type: "text", required: true, placeholder: "Coimbatore, Tamil Nadu" },
+      { k: "profile.headquarters", label: "Head office", type: "text", required: true, hint: "City and state" },
     ],
   },
   {
     id: "registrations", label: "Registrations", icon: "shield", about: "The numbers every bid form asks for. MSE and startup status can remove the EMD.",
     fields: [
-      { k: "profile.ids.gstin", label: "GSTIN", type: "text", required: true, half: true, upper: true, placeholder: "33ABCDE1234F1Z5", check: pattern(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "A GSTIN has 15 characters, like 33ABCDE1234F1Z5") },
-      { k: "profile.ids.pan", label: "PAN", type: "text", required: true, half: true, upper: true, placeholder: "ABCDE1234F", check: pattern(/^[A-Z]{5}\d{4}[A-Z]$/, "A PAN has 10 characters, like ABCDE1234F") },
+      { k: "profile.ids.gstin", label: "GSTIN", type: "text", required: true, half: true, upper: true, hint: "15 characters, as on the GST certificate", check: pattern(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "A GSTIN has 15 characters, like 33ABCDE1234F1Z5") },
+      { k: "profile.ids.pan", label: "PAN", type: "text", required: true, half: true, upper: true, hint: "10 characters", check: pattern(/^[A-Z]{5}\d{4}[A-Z]$/, "A PAN has 10 characters, like ABCDE1234F") },
       { k: "profile.ids.cin", label: "CIN", type: "text", half: true, upper: true, hint: "Companies only", check: pattern(/^[A-Z]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/, "A CIN has 21 characters") },
       { k: "profile.ids.gem_seller_id", label: "GeM seller ID", type: "text", required: true, half: true },
       { k: "mse_udyam", label: "Registered MSE (Udyam)", type: "switch" },
-      { k: "udyam_no", label: "Udyam number", type: "text", half: true, upper: true, placeholder: "UDYAM-TN-00-0000000", check: pattern(/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, "It looks like UDYAM-TN-00-0000000") },
+      { k: "udyam_no", label: "Udyam number", type: "text", half: true, upper: true, hint: "Starts with UDYAM", check: pattern(/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, "It looks like UDYAM-TN-00-0000000") },
       { k: "mse_category", label: "MSE category", type: "select", half: true, options: ["Micro", "Small", "Medium"] },
       { k: "startup_dpiit", label: "DPIIT-recognised startup", type: "switch" },
     ],
@@ -80,7 +82,7 @@ export const COMPANY: Section[] = [
       { k: "profile.phone", label: "Phone", type: "text", required: true, half: true },
       { k: "profile.email", label: "Email", type: "text", required: true, half: true, check: pattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That is not an email address") },
       { k: "profile.signatory_name", label: "Who signs", type: "text", required: true, half: true },
-      { k: "profile.signatory_title", label: "Their post", type: "text", required: true, half: true, placeholder: "Director" },
+      { k: "profile.signatory_title", label: "Their post", type: "text", required: true, half: true, hint: "Printed under the signature" },
     ],
   },
   {
@@ -92,7 +94,7 @@ export const COMPANY: Section[] = [
     records: {
       key: "financials", one: "year", empty: "Add the last three financial years.",
       fields: [
-        { k: "fy", label: "Financial year", type: "text", required: true, placeholder: "2025-26", check: year },
+        { k: "fy", label: "Financial year", type: "text", required: true, hint: "Written like 2025-26", check: year },
         { k: "turnover_inr", label: "Turnover", type: "rupees", required: true },
         { k: "net_profit_inr", label: "Net profit", type: "rupees" },
       ],
@@ -107,7 +109,7 @@ export const COMPANY: Section[] = [
       { k: "make_in_india.local_content_pct", label: "Local content", type: "number", required: true, half: true, unit: "%", check: (v) => (Number(v) > 100 ? "At most 100" : "") },
       { k: "gem.seller_rating", label: "GeM seller rating", type: "number", half: true, unit: "of 5", check: (v) => (Number(v) > 5 ? "At most 5" : "") },
       { k: "gem.orders_completed", label: "GeM orders completed", type: "number", half: true },
-      { k: "gem.vendor_assessment", label: "Vendor assessment", type: "text", placeholder: "Completed, as OEM" },
+      { k: "gem.vendor_assessment", label: "Vendor assessment", type: "text", hint: "What GeM shows on your profile" },
     ],
   },
   {
@@ -115,9 +117,9 @@ export const COMPANY: Section[] = [
     records: {
       key: "bis", one: "licence", empty: "Tenders that ask for a BIS licence go to a person until you add yours.",
       fields: [
-        { k: "standard", label: "Standard", type: "text", required: true, placeholder: "IS 17634:2022" },
+        { k: "standard", label: "Standard", type: "text", required: true, hint: "With its year, like IS 17634:2022" },
         { k: "product", label: "Product", type: "text", required: true },
-        { k: "licence", label: "Licence number", type: "text", placeholder: "CM/L-0000000" },
+        { k: "licence", label: "Licence number", type: "text", hint: "Starts with CM/L" },
         { k: "valid_till", label: "Valid till", type: "date", required: true },
       ],
     },
@@ -127,7 +129,7 @@ export const COMPANY: Section[] = [
     records: {
       key: "certifications", one: "certificate", empty: "Add ISO 9001 and others you hold.",
       fields: [
-        { k: "name", label: "Certificate", type: "text", required: true, placeholder: "ISO 9001:2015" },
+        { k: "name", label: "Certificate", type: "text", required: true, hint: "With its year, like ISO 9001:2015" },
         { k: "scope", label: "Scope", type: "text" },
         { k: "valid_till", label: "Valid till", type: "date", required: true },
       ],
@@ -138,13 +140,13 @@ export const COMPANY: Section[] = [
     records: {
       key: "past_orders", one: "order", empty: "Add government orders you have delivered.",
       fields: [
-        { k: "fy", label: "Financial year", type: "text", required: true, placeholder: "2025-26", check: year },
+        { k: "fy", label: "Financial year", type: "text", required: true, hint: "Written like 2025-26", check: year },
         { k: "buyer", label: "Buyer", type: "text", required: true },
         { k: "items", label: "Items", type: "text", required: true },
         { k: "segment", label: "Segment", type: "select", options: SEGMENTS },
         { k: "quantity", label: "Quantity", type: "number" },
         { k: "value_inr", label: "Order value", type: "rupees", required: true },
-        { k: "portal", label: "Portal", type: "text", placeholder: "GeM" },
+        { k: "portal", label: "Portal", type: "text" },
         { k: "status", label: "Status", type: "select", options: ["Completed", "In delivery", "Awarded"] },
       ],
     },
@@ -186,7 +188,7 @@ export const COMPANY: Section[] = [
 
 export const PRODUCT: Field[] = [
   { k: "name", label: "Product name", type: "text", required: true },
-  { k: "category", label: "What it is", type: "text", required: true, placeholder: "Two-seat classroom desk with bench" },
+  { k: "category", label: "What it is", type: "text", required: true, hint: "In a few words, as a buyer would search for it" },
   { k: "segment", label: "Segment", type: "select", required: true, half: true, options: SEGMENTS },
   { k: "monthly_capacity", label: "Capacity", type: "number", required: true, half: true, unit: "a month" },
   { k: "price_low", label: "Lowest unit price", type: "rupees", required: true, half: true },
@@ -194,7 +196,7 @@ export const PRODUCT: Field[] = [
   { k: "width", label: "Width", type: "number", required: true, half: true, unit: "mm" },
   { k: "depth", label: "Depth", type: "number", required: true, half: true, unit: "mm" },
   { k: "height", label: "Height", type: "number", required: true, half: true, unit: "mm" },
-  { k: "standards", label: "Standards", type: "tags", placeholder: "IS 17633:2022" },
+  { k: "standards", label: "Standards", type: "tags", hint: "Type one and press Enter" },
   { k: "materials", label: "Materials", type: "tags" },
   { k: "specs", label: "Specifications", type: "tags" },
   { k: "keywords", label: "Other names", type: "tags", hint: "Words tenders use for it. More names, better matching" },

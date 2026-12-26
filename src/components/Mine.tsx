@@ -32,7 +32,7 @@ export function SignIn({ kind, twoStep: t, approves, rule, mayRule }: MeView) {
       {kind === "person" && <section className="sp-card"><div className="sp-row"><div><b>Password</b><p>Changing it signs you out everywhere else</p></div><div className="sp-control"><Link className="btn" href="/password">Change password</Link></div></div></section>}
       {setup && (
         <Sheet title="Set up two-step sign-in" about="Scan this with your authenticator app, then type the code it shows." close={() => setSetup(null)}>
-          <FieldForm label="Turn on" busy={busy} cancel={() => setSetup(null)} values={{ code: "" }} fields={[{ k: "code", label: "Code from the app", type: "text", required: true, placeholder: "123 456", check: (v) => (/^\d{6}$/.test(v.replace(/\s/g, "")) ? "" : "It has 6 digits") }]}
+          <FieldForm label="Turn on" busy={busy} cancel={() => setSetup(null)} values={{ code: "" }} fields={[{ k: "code", label: "Code from the app", type: "code", required: true, check: (v) => (/^\d{6}$/.test(v.replace(/\s/g, "")) ? "" : "It has 6 digits") }]}
             extra={<div className="qrbox"><div dangerouslySetInnerHTML={{ __html: setup.qr }} role="img" aria-label="Code to scan" /><p>Cannot scan it? Type this key into the app instead:<code>{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code></p></div>}
             save={async (_, v) => {
               const d = await act<{ codes: string[] }>("POST", "/api/me/two-step/confirm", { code: String(v.code) });
@@ -48,8 +48,8 @@ export function SignIn({ kind, twoStep: t, approves, rule, mayRule }: MeView) {
         </Sheet>
       )}
       {ending && (
-        <Sheet title="Turn off two-step sign-in" about="Type a code from the app, or a recovery code." close={() => setEnding(false)}>
-          <FieldForm label="Turn off" busy={busy} cancel={() => setEnding(false)} values={{ code: "" }} fields={[{ k: "code", label: "Code", type: "text", required: true }]} save={async (_, v) => {
+        <Sheet title="Turn off two-step sign-in" about="Confirm with the code from your authenticator app." close={() => setEnding(false)}>
+          <FieldForm label="Turn off" busy={busy} cancel={() => setEnding(false)} values={{ code: "" }} fields={[{ k: "code", label: "Code", type: "code", required: true, recovery: true }]} save={async (_, v) => {
             const ok = await act("POST", "/api/me/two-step/off", { code: String(v.code) });
             if (ok) { toast("Two-step sign-in is off"); setEnding(false); }
             return !!ok;

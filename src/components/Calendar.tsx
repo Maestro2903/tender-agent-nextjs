@@ -152,7 +152,7 @@ export function ReminderSheet({ day, tender, close }: { day: string; tender?: { 
     <Sheet title="Add reminder" about={tender ? `About ${tender.title}` : "It shows in the calendar, and comes to your notifications and email at that time."} close={close} dirty={() => !!title}>
       <form className="fform" onSubmit={(e) => void save(e)}>
         <div className="fform-body">
-          <div className="field"><label htmlFor="r-title">Remind me to</label><input id="r-title" data-first required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Send samples to the buyer" autoComplete="off" /></div>
+          <div className="field"><label htmlFor="r-title">Remind me to</label><input id="r-title" data-first required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoComplete="off" /></div>
           <div className="field half"><label htmlFor="r-day">Day</label><input id="r-day" type="date" required value={on} onChange={(e) => setOn(e.target.value)} /></div>
           <div className="field half"><label htmlFor="r-time">Time, IST</label><input id="r-time" type="time" required value={at} onChange={(e) => setAt(e.target.value)} /></div>
         </div>
