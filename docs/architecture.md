@@ -1,6 +1,140 @@
-# How Tender Desk works
+# Architecture
 
-This is the long version of the "How it works" section in the README. It covers the run lifecycle, each step of the graph, how claims get verified, how scoring decides a lane, what's stored where, and how the dashboard is put together.
+How Tender Desk is put together: the parts and how they talk, a run from start to finish, each step of the graph, how a tender is read and checked, and the rules the agent follows.
+
+## The parts
+
+```mermaid
+flowchart LR
+  person(["Person in a browser"])
+  subgraph vercel["Vercel"]
+    web["Next.js dashboard"]
+    cron(["Cron, every hour"])
+    mail["Email sender<br/>through Gmail"]
+  end
+  subgraph render["Render, Singapore"]
+    api["Node + Hono server<br/>API, sign-in, 15-minute schedule"]
+    agent["LangGraph agent<br/>collect, score, verify"]
+    reader["Document reader<br/>scans, drawings, items, terms"]
+    chat["Assistant<br/>lead agent and tender readers"]
+    pg[("Postgres<br/>tenders, bids, orders,<br/>runs, checkpoints, PDFs")]
+  end
+  subgraph pc["Your computer, only for GeM"]
+    folder["Watched folder<br/>npm run watch"]
+    helper["Bidding helper<br/>npm run bid"]
+  end
+  claude["Claude"]
+  openrouter["OpenRouter<br/>decider, scan readers"]
+  portals["CPPP, state portals<br/>and buyers' own sites"]
+  gem["GeM"]
+  devices["Phones and computers<br/>that turned alerts on"]
+  person --> web
+  person -- "uploads GeM bid PDFs" --> web
+  person -. "or saves them here" .-> folder
+  folder --> api
+  web -- "/api and /files passed through" --> api
+  cron -- "wakes it" --> api
+  api --> agent
+  api --> reader
+  api --> chat
+  api -- "bids, orders, deposits" --> pg
+  api -- "alerts" --> devices
+  api --> mail
+  agent --> pg
+  reader --> pg
+  chat --> pg
+  chat --> claude
+  agent --> portals
+  agent --> claude
+  agent --> openrouter
+  reader --> claude
+  reader --> openrouter
+  helper -- "approved bids only" --> api
+  helper -- "you sign in" --> gem
+  helper -- "finds the form" --> claude
+```
+
+Everything runs on Vercel and Render, so no computer of yours has to stay on. GeM is the exception: a person downloads its bid PDFs and drops them on the website, and the bidding helper runs on your computer only while it submits a bid you approved. You can also submit on GeM yourself and skip the helper.
+
+The app and all its data come from the Vercel address. `/api/*` and `/files/*` are passed straight to Render, except the cron and email routes, which run on Vercel, so large PDFs never pass through a Vercel function and the session cookie stays first-party. Pages are server-rendered from the backend's `/data/*` endpoints. One thing comes from elsewhere: on a phone, the 3D view loads Google's AR viewer from a public CDN. Sign-in and permissions are enforced on the backend.
+
+### A run, step by step
+
+```mermaid
+flowchart TD
+  start(["Schedule or Run now"]) --> mem["load_memory<br/>MAP.md + RUNBOOK.md"]
+  mem --> collect["collect<br/>one portal per step"]
+  collect --> triage["triage<br/>System 1 scores every listing"]
+  triage --> plan["plan<br/>what to read in full, best first"]
+  plan --> nextq{"next tender?"}
+  nextq -- yes --> per
+  subgraph per["for each tender"]
+    direction LR
+    download --> read --> extract --> classify --> explain --> publish
+  end
+  per -- "back for the next one" --> nextq
+  nextq -- no --> brief["brief<br/>hands tenders to the reader,<br/>if switched on"]
+  brief --> finalize["finalize<br/>summary, alerts, cost"]
+```
+
+Every step is checkpointed to Postgres. After a deploy, a crash or a sleep, the run continues from the last finished step. 
+
+### Reading a tender
+
+```mermaid
+flowchart LR
+  pdf["Tender PDFs"] --> text{"text in<br/>the page?"}
+  text -- yes --> pages["Page text"]
+  text -- "no, a scan" --> one["First model reads it"]
+  text -- "no, a scan" --> two["Second model reads it<br/>without seeing the first"]
+  one --> pages
+  pages --> items["Items, quantities,<br/>sizes, drawings, terms"]
+  items --> check{"code checks<br/>every quote"}
+  two --> check
+  check -- "on the page, both agree" --> ok["Confirmed"]
+  check -- doubtful --> flag["Shown, marked: Check"]
+  check -- "not in the PDF" --> out["Left out"]
+```
+
+This is what Read documents does for the items and the terms. For the hard facts, such as the closing date or the EMD, anything not confirmed is left empty.
+
+A quantity must stand in its own row, and the sum is compared with the total GeM prints. If they differ, the agent goes through the pages again, and says so on the tender if they still do.
+
+### The Assistant
+
+```mermaid
+flowchart LR
+  q(["Your question"]) --> lead["Lead agent<br/>14 tools"]
+  lead -- "one fact" --> look["Look-ups<br/>tenders, dates, bids, orders,<br/>prices, costs, products"]
+  lead -- "several tenders" --> r1["Reader<br/>tender A"] & r2["Reader<br/>tender B"] & r3["Reader<br/>tender C"]
+  look --> lead
+  r1 & r2 & r3 -- "report with quotes" --> check{"code checks<br/>the quotes"}
+  check --> lead
+  lead --> answer["Answer with<br/>pages cited"]
+  lead -. "a suggestion" .-> card["Card: reminder, note,<br/>checklist, read documents"]
+  card -- "you press the button" --> saved[("Done")]
+```
+
+The readers work at the same time, and each sees only its own tender. A tool your role may not use is never offered to the model, and it stops looking things up once a question has cost $1.50.
+
+### From a bid to the payment
+
+```mermaid
+flowchart LR
+  decide["You mark<br/>a tender Bid"] --> price["Price approved<br/>by a person"]
+  price --> sent["Submitted by the<br/>agent or by you"]
+  sent --> stage["With the buyer<br/>stage, L1 or L2"]
+  stage -- won --> order["Order"]
+  stage -- lost --> why["Reason, winner,<br/>their price"]
+  why --> past["Past prices"]
+  order --> past
+  order --> paid["Delivered, accepted,<br/>invoiced, paid"]
+  sent -. "EMD, guarantee" .-> dep["Deposits"]
+  paid -. "ask for it back" .-> dep
+  why -. "ask for it back" .-> dep
+```
+
+A person records the buyer's stages and the result, because the portals show them behind a sign-in or a CAPTCHA. Where an order stands is worked out from its dates each time, never stored.
 
 ## A run, start to finish
 
