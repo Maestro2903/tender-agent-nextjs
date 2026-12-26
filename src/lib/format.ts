@@ -96,6 +96,9 @@ export const PORTAL_STATUS: Record<PortalStatus, { text: string; tone: string }>
   skipped: { text: "Off", tone: "quiet" },
 };
 
+/** A company as people say it: "Acme Works Private Limited (note)" is "Acme Works". */
+export const shortCompany = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").replace(/[\s,]+(?:(?:private|pvt\.?|public)\s+)?(?:limited|ltd\.?|llp|inc\.?)$/i, "").trim() || name;
+
 /** Buyers' own sites (src/agent/collect/sites). */
 const SITE_NAME: Record<string, string> = { uco: "UCO Bank", iob: "Indian Overseas Bank", centralbank: "Central Bank", pnb: "PNB", bob: "Bank of Baroda", sai: "Sports Authority", telangana: "Telangana", nmdc: "NMDC", hal: "HAL", bpcl: "Bharat Petroleum" };
 export const isSite = (portal: string) => portal in SITE_NAME;

@@ -4,7 +4,7 @@
  * icon's centre is 28 px from the window in both states: folding moves the labels, never the icons.
  */
 :root {
-  --side: 240px;
+  --side: 256px;
   --side-folded: 56px;
   --gutter: 8px;
   --act: 32px; /* height of the search and add buttons */
@@ -71,22 +71,22 @@ body { background: var(--sidebar); }
 .nav-count { min-width: 20px; padding: 0 6px; border-radius: 6px; color: var(--ink-3); font: 500 12px/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 
 .side-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 8px; }
-.account { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.account:hover, .account:has(+ .acct:popover-open) { background: var(--tint); }
-.account b { display: block; overflow: hidden; font: 500 13px/18px var(--font); text-overflow: ellipsis; }
-.account small { display: block; color: var(--ink-3); font: 400 12px/16px var(--font); }
-.account .avatar { width: 26px; height: 26px; font-size: 10.5px; }
+/* the company at the top and the person at the bottom: the same button, its mark in line with the icons between them */
+.sidemenu { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; padding: 0 8px 0 6px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; cursor: pointer; transition: background-color var(--fast), width var(--fold); }
+.sidemenu.top { width: calc(100% - 30px); padding-right: 6px; }
+.sidemenu .account-chev { margin-left: -4px; }
+.sidemenu:hover, .sidemenu:has(+ .acct:popover-open) { background: var(--tint); }
+:is(.sidemenu, .acct-who) b { display: block; overflow: hidden; font: 600 13px/18px var(--font); letter-spacing: -0.006em; text-overflow: ellipsis; white-space: nowrap; }
+:is(.sidemenu, .acct-who) small { display: block; overflow: hidden; color: var(--ink-3); font: 400 12px/16px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.sidemark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; }
+.sidemark .logo-mark { margin: -3px; }
+.sidemark .avatar { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; }
 .account-chev { flex: none; color: var(--ink-3); }
 .acct { inset: auto; width: 244px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); }
 .acct:popover-open { animation: arrive 120ms var(--ease); }
 .acct hr { height: 1px; margin: 4px -4px; border: 0; background: var(--line); }
 .acct form { margin: 0; }
-.acct-who { display: flex; align-items: center; gap: 10px; padding: 8px; }
-.acct-who .avatar { width: 32px; height: 32px; font-size: 12px; }
-.acct-who > span:last-child { min-width: 0; }
-.acct-who b, .acct-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acct-who b { font: 500 13.5px/18px var(--font); }
-.acct-who small { color: var(--ink-3); font: 400 12px/16px var(--font); }
+.acct-who { display: none; align-items: center; gap: 8px; margin: -4px -4px 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); } /* the button already says it, unless the sidebar is folded */
 .acct [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 400 13.5px var(--font); text-align: left; cursor: pointer; }
 .acct [role="menuitem"]:is(:hover, :focus-visible) { background: var(--tint); outline: 0; }
 .acct [role="menuitem"] .icon { color: var(--ink-3); }
@@ -105,14 +105,17 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
 .keys dl > div { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13px; }
 .keys dd { display: flex; gap: 4px; margin: 0; }
 .keys kbd { min-width: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-2); font: 500 11.5px/20px var(--font); text-align: center; }
-:is(.nav-item, .side-search, .side-add, .side-fold, .agent :is(a, button), .account, .side-brand):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:is(.nav-item, .side-search, .side-add, .side-fold, .agent :is(a, button), .sidemenu, .side-brand):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 @media (min-width: 768px) {
   /* nothing is removed when it folds: labels fade and give up their width, and the buttons glide to their new place */
   html[data-side="collapsed"] .side :is(.nav-label, .side-search kbd, .nav-title, .account-chev) { opacity: 0; transition-delay: 0s; }
   html[data-side="collapsed"] .side .nav-label { pointer-events: none; }
   html[data-side="collapsed"] .side-top { height: 72px; }
-  html[data-side="collapsed"] .side-brand { padding-right: 0; }
+  html[data-side="collapsed"] .sidemenu.top { width: 40px; }
+  html[data-side="collapsed"] .acct-who { display: flex; }
+  html[data-side="collapsed"] .side .acct-who .nav-label { opacity: 1; }
+  html[data-side="collapsed"] .side .sidemenu:has(+ .acct:popover-open)::after { content: none; }
   html[data-side="collapsed"] .side-fold { top: 42px; left: 6px; }
   html[data-side="collapsed"] .side-fold .icon path { transform: translateX(6px); }
   html[data-side="collapsed"] .side-actions:has(.side-add) { height: calc(2 * var(--act) + 6px); }
@@ -140,6 +143,7 @@ dialog.keys::backdrop { background: rgb(0 0 0 / 0.4); }
   .side { position: fixed; inset: 0 auto 0 0; width: min(280px, 84vw); background: var(--sidebar); border-right: 1px solid var(--line); visibility: hidden; transform: translateX(-100%); transition: transform 0.22s var(--ease), visibility 0s 0.22s; }
   .side.open { visibility: visible; transform: none; transition: transform 0.22s var(--ease); }
   .side-fold { display: none; }
+  .sidemenu.top { width: 100%; }
   .nav-item { height: 40px; }
   .scrim { position: fixed; inset: 0; z-index: 35; background: rgb(12 10 8 / 0.35); }
   .panel { min-height: calc(100dvh - var(--bar)); margin: 0; border: 0; border-radius: 0; box-shadow: none; }

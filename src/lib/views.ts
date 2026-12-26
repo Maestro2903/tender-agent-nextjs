@@ -29,6 +29,7 @@ export interface Activity {
   auto: boolean; // reading starts by itself when the tender is opened
 }
 export interface Shell {
+  company: string; // from the company profile
   user: string;
   role: Role;
   roleName: string;

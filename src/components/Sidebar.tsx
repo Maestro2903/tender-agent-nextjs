@@ -14,6 +14,7 @@ import { AgentStatus } from "./AgentStatus";
 import { CommandMenu } from "./CommandMenu";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { WorkspaceMenu } from "./WorkspaceMenu";
 import { RUN_NOW, type RunNow } from "./RunLive";
 import { alertHref } from "@/lib/orders";
 import { isActive, navFor, type NavItem } from "./nav";
@@ -185,10 +186,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className={`side${drawer ? " open" : ""}`}>
         <div className="side-top">
-          <Link className="side-brand" href="/" aria-label="Tender desk, all tenders">
-            <Logo size={24} />
-            <span className="nav-label"><b>Tender desk</b><small>Demo Furniture Works</small></span>
-          </Link>
+          <WorkspaceMenu company={shell.company} can={can} />
           <button className="iconbtn side-fold" type="button" onClick={fold} aria-label="Fold or open the sidebar" title="Fold or open (⌘ B)"><Icon name="panelLeft" /></button>
         </div>
         <div className="side-actions">
@@ -209,7 +207,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
         </nav>
         <div className="side-foot">
           <AgentStatus shell={shell} refresh={refresh} />
-          <AccountMenu user={shell.user} role={shell.roleName} own={shell.own} shortcuts={() => setKeys(true)} />
+          <AccountMenu user={shell.user} role={shell.roleName} shortcuts={() => setKeys(true)} />
         </div>
       </aside>
       {keys && <Shortcuts close={() => setKeys(false)} />}

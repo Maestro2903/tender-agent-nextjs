@@ -8,7 +8,7 @@ import { officePdf, sheetLines, wordLines } from "../src/agent/read/office";
 import { readPdf } from "../src/agent/read/pdf";
 import { DEFAULT_SETTINGS } from "../src/agent/settings";
 import type { Listing } from "../src/agent/types";
-import { isSite, portalLink } from "../src/lib/format";
+import { isSite, portalLink, shortCompany } from "../src/lib/format";
 
 const cfg = (portal: string) => DEFAULT_SETTINGS.portals.find((p) => p.portal === portal)!;
 const NOW = Date.parse("2026-12-26T12:00:00+05:30"), fresh = async () => undefined;
@@ -148,4 +148,8 @@ describe("downloading", () => {
     const big = await siteDownload(client("sai", () => new Uint8Array(3 * 2 ** 20)), at("sai", [`${cfg("sai").baseUrl}/a.pdf`]), 2 ** 20);
     expect(big.skipped[0].reason).toContain("larger than 1 MB");
   }, 15_000);
+});
+
+it("a company is called what people call it", () => {
+  expect(["Demo Furniture Works Private Limited (fictional)", "Acme Pvt. Ltd.", "Shree Steel LLP", "Limited", "Godrej & Boyce"].map(shortCompany)).toEqual(["Demo Furniture Works", "Acme", "Shree Steel", "Limited", "Godrej & Boyce"]);
 });

@@ -18,7 +18,7 @@ import { TenderStore } from "../src/agent/store";
 import type { Tender } from "../src/agent/types";
 import { boardItems, laneCounts, portalsInUse } from "../src/lib/board";
 import { bidState, GROUPS } from "../src/lib/bids";
-import { buyerLine, DOC_LABEL, tidyTitle, titleLine } from "../src/lib/format";
+import { buyerLine, DOC_LABEL, shortCompany, tidyTitle, titleLine } from "../src/lib/format";
 import { defaultLane, LANES, pageSize, type LaneId } from "../src/lib/lanes";
 import type * as V from "../src/lib/views";
 import { can, env, publicUrl, type App } from "./context";
@@ -35,7 +35,7 @@ const ahead = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOS
 
 export async function shell(c: Context<App>): Promise<V.Shell> {
   const db = await getDb(env);
-  const [running, last, waiting, unread, note, bids, settings, inbox] = await Promise.all([
+  const [running, last, waiting, unread, note, bids, settings, inbox, company] = await Promise.all([
     db.prepare("SELECT data FROM runs WHERE status = 'running' ORDER BY started_at DESC LIMIT 1").first<{ data: string }>(),
     db.prepare("SELECT data FROM runs WHERE status != 'running' ORDER BY started_at DESC LIMIT 1").first<{ data: string }>(),
     db.prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ${WAITING}`).bind(ahead(0)).first<{ n: number }>(),
@@ -50,6 +50,7 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
       .first<{ n: number }>(),
     loadSettings(env),
     inboxItems(c.get("user"), c.get("perms")),
+    loadCompany(env),
   ]);
   // what a run cost and what went wrong in it belong to Agent runs
   const seen = (r: { data: string } | null | undefined): RunSummary | null => {
@@ -57,6 +58,7 @@ export async function shell(c: Context<App>): Promise<V.Shell> {
     return run && !can(c, "activity.see") ? { ...run, costUsd: 0, costByModel: [], alerts: [] } : run;
   };
   return {
+    company: shortCompany(company.profile?.legal_name || company.name),
     user: c.get("user"),
     role: c.get("role"),
     roleName: c.get("person") || c.get("role") !== "admin" ? (await roles.get(c.get("role")))?.name ?? "No role" : "Owner",

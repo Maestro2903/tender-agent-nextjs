@@ -3626,6 +3626,9 @@ details.pop > .pop-body {
 }
 
 .rspin {
+  display: inline-block;
+  flex: none;
+  vertical-align: -2px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
