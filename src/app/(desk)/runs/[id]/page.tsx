@@ -83,7 +83,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
             <table className="cards">
               <thead><tr><th>Portal</th><th>Status</th><th>Seen</th><th className="num">New or changed</th><th className="num">Documents saved</th></tr></thead>
               <tbody>
-                {run.portals.map((p, ki) => (
+                {[...run.portals].sort((a, b) => Number(a.status === "skipped") - Number(b.status === "skipped")).map((p, ki) => (
                   <tr key={ki}>
                     <td style={css("font-weight:500")}>{PORTAL_NAME[p.portal] ?? p.portal}</td>
                     <td data-label="Status" className="wide">

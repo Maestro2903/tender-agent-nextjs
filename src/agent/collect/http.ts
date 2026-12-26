@@ -35,6 +35,7 @@ export class PacedClient {
     private minDelayMs: number,
     private budget: { remaining: number },
     private send: FetchFn = (url, init) => fetch(url, init),
+    private agent = USER_AGENT,
   ) {
     this.minDelayMs = Math.max(3000, minDelayMs);
   }
@@ -55,7 +56,7 @@ export class PacedClient {
     this.requests++;
 
     const headers = new Headers(init.headers);
-    headers.set("user-agent", USER_AGENT);
+    headers.set("user-agent", this.agent);
     headers.set("accept-language", "en-IN,en;q=0.9");
     if (this.cookies.size) headers.set("cookie", [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "));
     let res: Response | null = null;

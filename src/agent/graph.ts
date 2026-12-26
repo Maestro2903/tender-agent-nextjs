@@ -17,6 +17,7 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { collectGepnic } from "./collect/gepnic";
 import { collectDirectory, DAY_ONLY } from "./collect/directory";
+import { collectSite, siteClient, siteDownload } from "./collect/sites";
 import { collectGepnicFeed } from "./collect/gepnic-feed";
 import { gemCorrigendum, gemCursor, gemDownload, gemSearchSlice, GEM_BASE, type GemCursor } from "./collect/gem";
 import { PacedClient, PortalAccessError } from "./collect/http";
@@ -263,7 +264,7 @@ async function collect(ctx: RunContext, state: State): Promise<Update> {
   if (cfg.kind === "directory") {
     const budget = { remaining: state.budgets[cfg.portal] ?? cfg.maxRequests };
     await ctx.event("collect", `${label}: asking for tenders from banks, government companies and other sites`, { portal: cfg.portal });
-    const own = ctx.settings.portals.filter((p) => p.kind !== "directory").map((p) => new URL(p.baseUrl).hostname);
+    const own = ctx.settings.portals.filter((p) => p.kind !== "directory" && (p.enabled || p.kind !== "site")).map((p) => new URL(p.baseUrl).hostname);
     const res = await collectDirectory(cfg, keywords, own, budget, async (portalId) => (await ctx.store.get(tenderIdOf({ portal: cfg.portal, portalId })))?.listing.bidEndAt);
     const { changes, candidates } = await recordListings(ctx, cfg, res.listings);
     // an extra source somebody else keeps: when it is away the log says so, and the run is still a good one
@@ -271,6 +272,19 @@ async function collect(ctx: RunContext, state: State): Promise<Update> {
     const r: PortalResult = { ...result, status: res.status, seen: res.seen, candidates, message: res.message, needsHuman: false, queries: res.steps.slice(0, 20), finishedAt: nowIso() };
     await ctx.event("collect", `${label}: ${away ? "no answer today" : `saw ${r.seen}, ${candidates} new or changed`} (${res.message})`, { portal: cfg.portal, level: away ? "warning" : "info" });
     return next(r, { changes: { ...state.changes, ...changes }, budgets: { ...state.budgets, [cfg.portal]: budget.remaining } });
+  }
+
+  if (cfg.kind === "site") {
+    const budget = { remaining: state.budgets[cfg.portal] ?? cfg.maxRequests };
+    await ctx.event("collect", `${label}: reading the tenders on its own site`, { portal: cfg.portal });
+    const res = await collectSite(cfg, keywords, budget, async (portalId) => (await ctx.store.get(tenderIdOf({ portal: cfg.portal, portalId })))?.listing.bidEndAt);
+    const { changes, candidates } = await recordListings(ctx, cfg, res.listings);
+    const away = res.status !== "ok" && res.status !== "empty";
+    const r: PortalResult = { ...result, status: res.status, seen: res.seen, candidates, message: res.message, needsHuman: false, finishedAt: nowIso() };
+    // one site away for a day is only noted; a person hears of it once, when a site that used to work fails for the third run
+    const alerts = away && (await ctx.ledger.justLost(cfg.portal)) ? [`${label}: no answer in three runs (${res.message}). Its tenders are missing until it works again.`] : [];
+    await ctx.event("collect", `${label}: ${away ? "could not be read today" : `saw ${r.seen}, ${candidates} new or changed`} (${res.message})`, { portal: cfg.portal, level: away ? "warning" : "info" });
+    return next(r, { changes: { ...state.changes, ...changes }, alerts, budgets: { ...state.budgets, [cfg.portal]: budget.remaining } });
   }
 
   // GeM: time-sliced keyword search
@@ -530,8 +544,9 @@ async function download(ctx: RunContext, state: State): Promise<Update> {
       await ctx.store.save(t);
       return;
     }
-    if (portal !== "gem") {
-      const directory = ctx.settings.portals.find((p) => p.portal === portal)?.kind === "directory";
+    const from = ctx.settings.portals.find((p) => p.portal === portal)?.kind;
+    if (portal !== "gem" && from !== "site") {
+      const directory = from === "directory";
       t.skippedLinks = [{ url: t.listing.detailUrl, reason: directory ? DAY_ONLY : "Tender documents on this portal sit behind a CAPTCHA; open the portal to download them" }];
       mark(t, "download");
       await ctx.store.save(t);
@@ -551,29 +566,30 @@ async function download(ctx: RunContext, state: State): Promise<Update> {
     }
     const cfg = ctx.settings.portals.find((p) => p.portal === portal);
     const budget = { remaining: state.budgets[portal] ?? cfg?.maxRequests ?? 80 };
-    const client = new PacedClient(portal, (cfg?.minDelayS ?? 3) * 1000, budget);
+    const limit = ctx.store.maxFileBytes;
     try {
-      const { docs: fetched, skipped } = await gemDownload(client, t.listing);
-      const limit = ctx.store.maxFileBytes;
+      const { docs: fetched, skipped } = from === "site" && cfg
+        ? await siteDownload(siteClient(cfg, budget), t.listing, limit)
+        : await gemDownload(new PacedClient(portal, (cfg?.minDelayS ?? 3) * 1000, budget), t.listing);
       const docs = fetched.filter((d) => d.bytes.length <= limit);
       for (const d of fetched.filter((x) => x.bytes.length > limit)) {
         skipped.push({ url: d.sourceUrl, reason: `${d.fileId} is ${Math.round(d.bytes.length / 2 ** 20)} MB, over the ${Math.round(limit / 2 ** 20)} MB storage limit; open it on the portal` });
       }
-      t.documents = [];
+      if (docs.length) t.documents = []; // a site that shows no file today does not take away the ones we have
       for (const d of docs) {
         t.documents.push(await ctx.store.putDocument(t, { fileId: d.fileId, kind: d.kind, sourceUrl: d.sourceUrl, sha256: d.sha256, mime: d.mime, bytes: d.bytes.length, pages: d.pages, fetchedAt: nowIso() }, d.bytes));
       }
       t.skippedLinks = skipped;
       mark(t, "download");
       await ctx.store.save(t);
-      await ctx.event("download", `Saved ${docs.length} documents (${docs.map((d) => `${d.fileId}: ${d.pages ?? "?"} pages`).join(", ")})${skipped.length ? `; ${skipped.length} links left for a person` : ""}`, { tenderId: t.tenderId });
+      await ctx.event("download", `${docs.length ? `Saved ${docs.length} documents (${docs.map((d) => `${d.fileId}: ${d.pages ?? "?"} pages`).join(", ")})` : "No PDF to save"}${skipped.length ? `; ${skipped.length} links left for a person` : ""}`, { tenderId: t.tenderId });
       const portals = state.portals.map((p) => (p.portal === portal ? { ...p, downloaded: p.downloaded + 1 } : p));
       return { budgets: { ...state.budgets, [portal]: budget.remaining }, portals };
     } catch (e) {
       const budgets = { ...state.budgets, [portal]: budget.remaining };
       if (e instanceof PortalAccessError && STOP.includes(e.status)) {
         await ctx.event("download", `${portal} stopped: ${e.message}. Remaining downloads wait for the next run.`, { tenderId: t.tenderId, level: "warning" });
-        const alert = e.status === "rate_limited" ? [] : [`${portal}: ${e.status.replace("_", " ")} while downloading documents (${e.message})`];
+        const alert = e.status === "rate_limited" || from === "site" ? [] : [`${portal}: ${e.status.replace("_", " ")} while downloading documents (${e.message})`];
         // current: null skips the rest of this tender's steps; it stays unscored and the next run retries it
         return { budgets, stopped: { ...state.stopped, [portal]: e.message }, alerts: alert, current: null };
       }
@@ -776,7 +792,7 @@ async function finalize(ctx: RunContext, state: State): Promise<Update> {
     r.costUsd = Math.round(ctx.budget.spentUsd * 10_000) / 10_000;
     r.costByModel = ctx.budget.breakdown();
     r.alerts = alerts;
-    const extra = new Set(ctx.settings.portals.filter((p) => p.kind === "directory").map((p) => p.portal));
+    const extra = new Set(ctx.settings.portals.filter((p) => p.kind === "directory" || p.kind === "site").map((p) => p.portal));
     const badPortal = state.portals.some((p) => !["ok", "empty", "skipped"].includes(p.status) && !extra.has(p.portal));
     r.status = badPortal || processed.some((p) => p.errors) ? "partial" : "done";
     r.finishedAt = nowIso();

@@ -8,7 +8,7 @@ export interface PortalConfig {
   portal: string; // "gem", "cppp", "tntenders", "kerala"
   label: string;
   enabled: boolean;
-  kind: "http" | "browser" | "directory"; // GeM's search, a GePNIC portal, or a public list of other sites' tenders
+  kind: "http" | "browser" | "directory" | "site"; // GeM's search, a GePNIC portal, a public list of other sites' tenders, or a buyer's own site
   baseUrl: string;
   keywords: string[]; // empty -> Settings.keywords
   categoryIds: string[];
@@ -84,6 +84,20 @@ export const DEFAULT_KEYWORDS = [
   "classroom", "library", "wardrobe",
 ];
 
+/** Buyers' own sites that list their tenders openly (collect/sites). The last number: how many pages of the list are read. */
+const BUYER_SITES: [portal: string, label: string, address: string, pages: number][] = [
+  ["uco", "UCO Bank", "https://www.uco.bank.in/en/tenders", 1],
+  ["iob", "Indian Overseas Bank", "https://www.iob.bank.in/en/tenders", 1],
+  ["centralbank", "Central Bank of India", "https://centralbank.bank.in/en/active-tender", 5],
+  ["pnb", "Punjab National Bank", "https://pnb.bank.in/Tender.aspx", 5],
+  ["bob", "Bank of Baroda", "https://bankofbaroda.bank.in/tenders/zonal-regional-offices", 20],
+  ["sai", "Sports Authority of India", "https://sportsauthorityofindia.nic.in/sai_new/tenders", 1],
+  ["telangana", "Telangana tenders", "https://tender.telangana.gov.in/login.html", 30],
+  ["nmdc", "NMDC", "https://nmdcportals.nmdc.co.in/nmdctender", 5],
+  ["hal", "Hindustan Aeronautics", "https://hal-india.co.in/tender", 1],
+  ["bpcl", "Bharat Petroleum", "https://www.bharatpetroleum.in/tenders/view-tenders.aspx", 1],
+];
+
 export const DEFAULT_SETTINGS: Settings = {
   version: "settings-2",
   runTime: "08:00",
@@ -131,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
       baseUrl: "https://india-mcp.pages.dev/mcp", keywords: [], categoryIds: ["furniture-supplies"],
       maxRequests: 60, minDelayS: 3, maxPagesPerQuery: 4,
     },
+    ...BUYER_SITES.map(([portal, label, baseUrl, pages]): PortalConfig => ({ portal, label, baseUrl, enabled: true, kind: "site", keywords: [], categoryIds: [], maxRequests: 80, minDelayS: 3, maxPagesPerQuery: pages })),
   ],
   models: {
     // Claude writes; Perplexity's free decider (OpenRouter) scores every tender, Haiku backs it up.

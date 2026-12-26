@@ -163,7 +163,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           <ScoreRing score={hasScore(s) ? s!.score : null} size={48} stroke={4} />
           <div><span>Score</span><b>{!s ? "Not scored yet" : !hasScore(s) ? "No answer yet" : s.scoreMin !== s.scoreMax ? `${s.scoreMin}–${s.scoreMax} of 100` : "Out of 100"}</b></div>
         </div>
-        <div><span>Closes</span><b className={dl && (dl.tone === "bad" || dl.tone === "severe") ? "st-bad" : undefined}>{dl ? dl.text : "Not found"}</b>{dl && <small>{dl.day}, {l.portal === "indiatenders" && !t.fields.bidEndAt ? "hour not given, check the site" : dl.date.split(", ")[1]}</small>}</div>
+        <div><span>Closes</span><b className={dl && (dl.tone === "bad" || dl.tone === "severe") ? "st-bad" : undefined}>{dl ? dl.text : "Not found"}</b>{dl && <small>{dl.day}, {!t.fields.bidEndAt && l.bidEndAt?.includes("T23:59:00") ? "hour not given, check the site" : dl.date.split(", ")[1]}</small>}</div>
         <div><span>Estimated value</span><b>{inr(t.fields.estimatedValueInr) || "Not stated"}</b></div>
         <div><span>EMD</span><b>{t.fields.emdAmountInr !== null ? inr(t.fields.emdAmountInr) || "Nil" : "Not stated"}</b></div>
         <div><span>Quantity</span><b>{int(t.fields.totalQuantity ?? l.quantity) || "Not stated"}</b></div>

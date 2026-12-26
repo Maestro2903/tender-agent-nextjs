@@ -20,7 +20,7 @@ const NET: [RegExp, string][] = [
 ];
 /** Codes of the network, and the portals' short names, put in words. */
 const DOC = /^(bid|atc|spec|corrigendum|boq|nit|other|doc)(?:-(\d+))?: /;
-export const words = (s: string) => cap(NET.reduce((t, [re, to]) => t.replace(re, to), s).replace(DOC, (_, d: string, k?: string) => `${DOC_LABEL[d] ?? "Document"}${k && k !== "1" ? ` ${k}` : ""}: `).replace(/\b(cppp|tntenders|gem|kerala|maharashtra|puducherry|indiatenders)\b(?=:| stopped| did not)/g, (p) => PORTAL_NAME[p] ?? p));
+export const words = (s: string) => cap(NET.reduce((t, [re, to]) => t.replace(re, to), s).replace(DOC, (_, d: string, k?: string) => `${DOC_LABEL[d] ?? "Document"}${k && k !== "1" ? ` ${k}` : ""}: `).replace(/\b(cppp|tntenders|gem|kerala|maharashtra|puducherry|indiatenders|uco|iob|centralbank|pnb|bob|sai|telangana|nmdc|hal|bpcl)\b(?=:| stopped| did not)/g, (p) => PORTAL_NAME[p] ?? p));
 
 const seen = (n: number, fresh: number) => `${few(n, "tender")} seen, ${fresh ? `${fresh} new or changed` : "none new"}`;
 const SAY: [RegExp, (m: RegExpExecArray) => string][] = [

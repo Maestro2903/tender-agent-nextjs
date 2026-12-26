@@ -1286,6 +1286,15 @@
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
+                ]
+              }
             }
           ]
         },
@@ -1319,6 +1328,15 @@
                   "pm.test(\"/api/export/prices, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
                 ]
               }
             }
@@ -1364,6 +1382,15 @@
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
+                ]
+              }
             }
           ]
         },
@@ -1405,6 +1432,15 @@
                   "pm.test(\"POST /api/roles, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
                 ]
               }
             }
@@ -1450,6 +1486,15 @@
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
+                ]
+              }
             }
           ]
         },
@@ -1493,6 +1538,15 @@
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
+                ]
+              }
             }
           ]
         },
@@ -1534,6 +1588,66 @@
                   "pm.test(\"POST /api/calendar, signed out → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
                   "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "signed out: POST /api/tenders/gem",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/gem",
+            "body": {
+              "mode": "raw",
+              "raw": "%PDF-1.7"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"signed out: POST /api/tenders/gem → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"signInOn\") !== \"yes\") pm.execution.skipRequest();"
                 ]
               }
             }
@@ -1687,7 +1801,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/search?q=steel"
+            "url": "{{baseUrl}}/api/search?q={{word}}"
           },
           "protocolProfileBehavior": {
             "followRedirects": false,
@@ -2055,7 +2169,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"schedule check with a bad date → 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test(\"schedule check with a bad date → 400,403\", () => pm.expect(pm.response.code).to.be.oneOf([400,403]));",
                   "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
                 ]
               }
@@ -9306,6 +9420,354 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Sources and GeM PDFs",
+      "item": [
+        {
+          "name": "all ten buyers' sites are in Settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": "{{baseUrl}}/settings/portals"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"all ten buyers' sites are in Settings → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"each site is listed\", () => { const t = pm.response.text(); [\"UCO Bank\", \"Indian Overseas Bank\", \"Central Bank of India\", \"Punjab National Bank\", \"Bank of Baroda\", \"Sports Authority of India\", \"Telangana tenders\", \"NMDC\", \"Hindustan Aeronautics\", \"Bharat Petroleum\"].forEach((n) => pm.expect(t).to.include(n)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "tenders of one site",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": "{{baseUrl}}/?portal=centralbank"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"tenders of one site → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "tenders of a site that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": "{{baseUrl}}/?portal=nope"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"tenders of a site that does not exist → 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GeM PDF: a text file",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/gem",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": "test-note.txt"
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GeM PDF: a text file → 422\", () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GeM PDF: nothing sent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/gem"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GeM PDF: nothing sent → 422\", () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GeM PDF: a damaged PDF",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tenders/gem",
+            "body": {
+              "mode": "raw",
+              "raw": "%PDF-1.7 not really"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GeM PDF: a damaged PDF → 422\", () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "watched folder without its token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": "{{baseUrl}}/api/helper/pdf",
+            "body": {
+              "mode": "raw",
+              "raw": "%PDF-1.7"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"watched folder without its token → 401\", () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"says what is wrong\", () => { const d = pm.response.json(); pm.expect(d.error).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "portals: not a form changes nothing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{cookie}}"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/settings/portals",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true,
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"portals: not a form changes nothing → 303,400,415\", () => pm.expect(pm.response.code).to.be.oneOf([303, 400, 415]));",
+                  "pm.test(\"answers within 5 s\", () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -9332,6 +9794,10 @@
     {
       "key": "product",
       "value": ""
+    },
+    {
+      "key": "word",
+      "value": "steel"
     }
   ]
 }

@@ -2,7 +2,7 @@
 /** Whether the buyer changed the tender: checked by itself where the portal allows it, and by a person on GeM. */
 import { useState } from "react";
 import { useAct } from "@/lib/act";
-import { since } from "@/lib/format";
+import { isSite, PORTAL_NAME, since } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { AfterView } from "@/lib/views";
 import { FieldForm } from "./FieldForm";
@@ -19,7 +19,7 @@ export function Watched({ tenderId, portal, open, closes, after: { automatic, wa
       <Icon name={failed ? "alert" : "clock"} size={16} />
       <span suppressHydrationWarning>
         <b>{failed ? "The last check did not work" : w?.checked_at ? (w.result === "Nothing changed" ? `Nothing changed when checked ${since(w.checked_at)}` : `Changed, found ${since(w.checked_at)}`) : "Not checked for changes yet"}</b>
-        <small>{automatic ? "Closing date, opening date, EMD and documents are checked by themselves." : `${portal} asks for a CAPTCHA, so open it there and look at the dates and documents.`}{w?.checked_at && w.by !== "Portal" ? ` Last looked at by ${w.by}.` : ""}</small>
+        <small>{automatic ? "Closing date, opening date, EMD and documents are checked by themselves." : Object.entries(PORTAL_NAME).some(([k, n]) => n === portal && isSite(k)) ? "A new closing date is picked up by the morning run. For anything else, look there." : `${portal} asks for a CAPTCHA, so open it there and look at the dates and documents.`}{w?.checked_at && w.by !== "Portal" ? ` Last looked at by ${w.by}.` : ""}</small>
       </span>
       {mayEdit && <div className="actions">
         {automatic ? <button className="btn sm" type="button" disabled={busy} onClick={async () => {

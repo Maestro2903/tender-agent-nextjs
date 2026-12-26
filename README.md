@@ -6,7 +6,7 @@
 
 <p align="center">
   An AI agent that finds Indian government tenders a furniture maker can actually bid on.<br />
-  It scores new tenders every morning, reads the tender PDFs you add, checks eligibility and shows you the page behind each fact.
+  It finds and scores new tenders every morning, reads their documents, checks eligibility and shows you the page behind each fact.
 </p>
 
 <p align="center">
@@ -47,16 +47,17 @@
 
 Finding the right tender by hand is slow. GeM alone puts out thousands of bids a day. Most are irrelevant, the useful ones hide inside 40-page PDFs, and one missed clause (turnover, BIS licence, delivery state, EMD) means you can't bid at all.
 
-So the agent does the boring part: search the portals every morning, read the documents you add, and tell you which tenders are worth your time and why. A fact it takes from a PDF links to its page, so you can check it in one click.
+So the agent does the boring part: search the portals and the buyers' own sites every morning, read the documents, and tell you which tenders are worth your time and why. A fact it takes from a PDF links to its page, so you can check it in one click.
 
 ## What it does
 
 ### Find and read
 
 - **Collects tenders** from CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry, every morning or when you press Run now. Between runs it looks at their newest tenders every 2 hours until 21:00. It keeps the ones whose title matches your keywords. It has a GeM search too, but GeM now shows a CAPTCHA, so GeM bids go in as PDFs: drop as many as you like on the website, from any computer or phone ([more](#collecting-from-gem)).
-- **Finds tenders from banks and government companies** once a day through [India Tenders](https://github.com/s-hari-haran/india-mcp), a free public list kept by someone else.
+- **Reads buyers' own websites** once a day: UCO Bank, Indian Overseas Bank, Central Bank of India, Punjab National Bank, Bank of Baroda, the Sports Authority of India and the whole Telangana portal, with their documents. NMDC, Hindustan Aeronautics and Bharat Petroleum give the list only.
+- **Finds more buyers** once a day through [India Tenders](https://github.com/s-hari-haran/india-mcp), a free public list kept by someone else.
 - **Scores every listing first.** A small decision model reads the title, buyer, place and quantity before anything is downloaded. Listings that aren't furniture are set aside; the rest wait in "To read", best fit first.
-- **Reads the documents.** Text is split into page-tagged chunks. Scanned pages are read by one model, then by a second one that has not seen the first text, up to 40 pages for each tender.
+- **Reads the documents:** PDF, Word (.docx) and Excel (.xlsx), and ZIP files of them. Text is split into page-tagged chunks. Scanned pages are read by one model, then by a second one that has not seen the first text, up to 40 pages for each tender.
 - **Pulls out the hard facts:** closing date, EMD, turnover, experience, BIS, delivery, quantities and the BoQ. Every value carries a quote, and code checks that the quote is in the PDF and holds the number. A value that fails is left empty.
 - **Shows what the buyer wants built.** Each item with its sizes, materials and the buyer's own drawing, beside the closest product you make in 3D, and the terms of the agreement by topic.
 - **Watches CPPP and the state portals for changes by the buyer.** A new date, EMD or document makes a new version, so an approved price has to be approved again.
@@ -117,6 +118,8 @@ The bids, orders, deposits, costs, past prices, history and the PDFs being added
 | **Papers.** The documents for a bid as one PDF, with what is still missing said first. | **Calendar.** Closing dates, openings, deliveries, licences and your reminders. |
 | ![Adding GeM bids](docs/screenshots/add.webp) | ![Run log](docs/screenshots/run-log.webp) |
 | **Adding GeM bids.** Drop the PDFs; each becomes a tender, named from what GeM printed on it. | **Run log.** A line for each portal and tender, with what came of it and how long it took. |
+| ![Sources](docs/screenshots/sources.webp) | ![Settings](docs/screenshots/settings.webp) |
+| **Sources.** The portals and buyers' sites the agent reads, each with its own switch. | **Scoring.** Where a tender goes by its score, and how much a run may spend. |
 | ![Roles](docs/screenshots/roles.webp) | ![History](docs/screenshots/history.webp) |
 | **Roles.** What each role can open and do. | **History.** Who changed what, and what it was before. |
 
@@ -126,7 +129,7 @@ The bids, orders, deposits, costs, past prices, history and the PDFs being added
 
 <p align="center"><b>On a phone.</b> The tenders, a lost bid, an order and the Assistant.</p>
 
-More in [`docs/screenshots`](docs/screenshots): activity, a run's cost, settings, company profile, health, sign-in, the compact list and dark mode.
+More in [`docs/screenshots`](docs/screenshots): activity, a run's cost, company profile, health, sign-in, the compact list and dark mode.
 
 ## How it works
 
@@ -153,7 +156,7 @@ flowchart LR
   end
   claude["Claude"]
   openrouter["OpenRouter<br/>decider, scan readers"]
-  portals["CPPP and four<br/>state portals"]
+  portals["CPPP, state portals<br/>and buyers' own sites"]
   gem["GeM"]
   devices["Phones and computers<br/>that turned alerts on"]
   person --> web
@@ -327,7 +330,7 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 | Assistant | [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) tool runner: a lead agent, 14 tools, and readers that run in parallel |
 | Data | [PostgreSQL](https://www.postgresql.org): tenders, bids, orders, deposits, past prices, runs, checkpoints, people, settings and the PDFs |
 | Models | Claude Sonnet 5.5 (extraction, items and terms, write-ups, Assistant), Perplexity decider (System 1), Gemini 3.8 Flash and GPT-5.6 Luna (the two scan readers), Claude Haiku 5.5 (backup). Most can be changed in Settings; the Assistant needs a Claude model |
-| PDFs | `unpdf` for text and links, `pdf-lib` to hand single pages to the scan readers and to make the bid papers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
+| Documents | `unpdf` for text and links, `fflate` to open ZIP, Word and Excel files, `pdf-lib` to hand single pages to the scan readers and to make the bid papers, [PDF.js](https://mozilla.github.io/pdf.js/) for the in-page viewer |
 | 3D | [three.js](https://threejs.org), with models built in Blender by `scripts/models` ([licence](public/kb/models/LICENSE.txt)) |
 | Sign-in and alerts | Signed cookies, staff passwords hashed with scrypt, authenticator codes (TOTP), Web Push through [web-push](https://github.com/web-push-libs/web-push), and email through Gmail with [Nodemailer](https://nodemailer.com) |
 | Search | BM25 over page-tagged chunks of tender and company documents, and to match products to tenders |
@@ -338,6 +341,7 @@ When you change a prompt, bump `PROMPT_VERSION`. Every run logs which version it
 ```
 server/            the backend: sign-in, schedule, page data, every action
 src/agent/         the agent: graph, director, collectors, reading, extraction, verification, scoring, models
+src/agent/collect/ one file for each kind of source, and sites/ for the buyers' own websites
 src/agent/bids/    prices and the steps of a bid
 src/agent/prompts/ the main prompts, as markdown
 src/app/           the Next.js pages, and the routes for the hourly cron and for email
@@ -350,7 +354,7 @@ helper/            the bidding helper and the watched folder, which run on your 
 scripts/           backup and restore, sample data, the scan reader comparison, and models/, which builds the 3D products in Blender
 docs/              the architecture page and the screenshots
 fixtures/          saved portal pages and the made-up bid form the tests run on
-test/              vitest, and postman/, a collection of 216 requests
+test/              vitest, and postman/, a collection of 225 requests
 .github/workflows/ the checks on every push, and the hourly look at the live site
 ```
 
@@ -395,7 +399,9 @@ The rest are explained in [`.env.example`](.env.example). They are optional on y
 | `npm run bid` | the bidding helper, on the computer where you sign in to GeM |
 | `npm run watch` | sends GeM bid PDFs from a folder on your computer to the agent |
 
-The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't mine to redistribute, so they're gitignored and those tests skip without them.
+The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't mine to redistribute, so they're gitignored and those tests skip without them. The buyers' sites are tested on short copies of their page layouts with made-up tenders.
+
+The Postman collection sends good, bad and missing input to every endpoint. It adds and deletes items named TEST, so run it against a database made for testing: `postman collection run test/postman/tender-desk.postman_collection.json --env-var baseUrl=<address> --env-var tender=<the ID of a tender with a PDF> --working-dir test/postman`. It never starts a run, asks a model or submits a bid.
 
 ## Deploying
 
@@ -440,9 +446,10 @@ Being upfront about what doesn't work yet:
 - **The free Render plan.** While the server is awake it checks the schedule every 10 minutes, and it keeps itself awake from 07:00 to 22:00 IST. At night it sleeps and takes about a minute to wake. A Vercel cron calls it every hour, day and night. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database stops working 30 days after it is created,** and is deleted 14 days after that unless you upgrade it. Set `DATABASE_EXPIRES` and the app reminds you. To move, before it stops: Settings, Data, Download backup, then `DATABASE_URL=<the new one> npm run restore -- <file>`, and set that address on Render. Keep the same `SESSION_SECRET`, and turn phone alerts on again afterwards.
 - **CPPP and the state portals show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing. Their eligibility can't be checked without the documents, so they stay in Review until you download the files and add them to the tender.
+- **The buyers' own sites are read as any visitor sees them.** When a site changes its page the run says so, and that site is missing until its file in `src/agent/collect/sites/` is changed. UCO Bank shows no closing date in its list, so it comes from the PDF. Bank of Baroda asks robots not to fetch its PDFs, so only its ZIP files are read. Many of these tenders are branch interiors with civil and electrical work, not furniture alone. Older .doc and .xls files are left for a person.
 - **India Tenders gives the closing day but not the hour, and no documents.** Check both on the buyer's own site; the tender page links to it. One person keeps that list, so it may stop. The run then says so and carries on.
 - **Changes by a buyer are found automatically only on CPPP and the state portals.** GeM asks for a CAPTCHA, so a person looks there, and the app reminds them about tenders marked Bid or Hold.
 - **Alerts on an iPhone or iPad** work only after Tender Desk is added to the home screen, which is an Apple rule.
-- **Karnataka is not covered.** Its portal has its own software, and its public search was not answering when it was tried on 25 Dec 2026.
+- **Karnataka and Bihar are not read directly.** Both ask a visitor for a CAPTCHA before showing their tenders.
 - **Winning prices are not collected automatically.** The results pages ask for a CAPTCHA, so a person adds them.
 - **The company data is a fictional demo** (Demo Furniture Works). Put the real record in under Company profile before using this for real bids.

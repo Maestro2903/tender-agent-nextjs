@@ -117,15 +117,15 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
       </Card>
     </>,
     portals: <>
-      <Card wide title="Portals" about="CPPP and the state portals show only their 10 newest tenders without a CAPTCHA, so looking more often finds more. GeM asks for one everywhere, so add its bids by PDF. India Tenders is a free list kept by someone else, asked once a day for banks and government companies.">
+      <Card wide title="Portals" about="CPPP and the state portals show only their 10 newest tenders without a CAPTCHA, so looking more often finds more. GeM asks for one everywhere, so add its bids by PDF. India Tenders is a free list kept by someone else, asked once a day. The banks, Telangana and the government companies below it are read from their own sites once a day, with their PDFs where the site gives them.">
         <div className="sp-table" role="table" aria-label="Portals">
           <div role="row" className="sp-th"><span role="columnheader">Portal</span><span role="columnheader">Keywords</span><span role="columnheader">Requests a run</span><span role="columnheader">Pages</span><span role="columnheader">On</span></div>
           {s.portals.map((p) => (
             <div role="row" key={p.portal}>
-              <span role="cell"><b>{p.label}</b><small>{p.portal === "gem" ? "Listing API" : p.kind === "directory" ? "Banks, government companies" : new URL(p.baseUrl).hostname}</small></span>
+              <span role="cell"><b>{p.label}</b><small>{p.portal === "gem" ? "Listing API" : p.kind === "directory" ? "A list of other sites' tenders" : new URL(p.baseUrl).hostname}</small></span>
               <span role="cell" data-label="Keywords"><input aria-label={`Keywords for ${p.label}`} name={`portal.${p.portal}.keywords`} type="text" defaultValue={p.keywords.join(", ")} placeholder="Same as below" /></span>
               <span role="cell" data-label="Requests a run"><input aria-label={`Requests a run for ${p.label}`} name={`portal.${p.portal}.maxRequests`} type="number" min="1" max="1000" defaultValue={p.maxRequests} /></span>
-              <span role="cell" data-label="Pages"><input aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="20" defaultValue={p.maxPagesPerQuery} /></span>
+              <span role="cell" data-label="Pages"><input aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="40" defaultValue={p.maxPagesPerQuery} /></span>
               <span role="cell"><label className="switch"><input type="checkbox" aria-label={`Search ${p.label}`} name={`portal.${p.portal}.enabled`} defaultChecked={p.enabled} /></label></span>
             </div>
           ))}

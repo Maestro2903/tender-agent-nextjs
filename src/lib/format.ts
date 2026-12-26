@@ -96,7 +96,10 @@ export const PORTAL_STATUS: Record<PortalStatus, { text: string; tone: string }>
   skipped: { text: "Off", tone: "quiet" },
 };
 
-export const PORTAL_NAME: Record<string, string> = { gem: "GeM", cppp: "CPPP", tntenders: "TN tenders", kerala: "Kerala", maharashtra: "Maharashtra", puducherry: "Puducherry", upload: "Uploaded", indiatenders: "India Tenders" };
+/** Buyers' own sites (src/agent/collect/sites). */
+const SITE_NAME: Record<string, string> = { uco: "UCO Bank", iob: "Indian Overseas Bank", centralbank: "Central Bank", pnb: "PNB", bob: "Bank of Baroda", sai: "Sports Authority", telangana: "Telangana", nmdc: "NMDC", hal: "HAL", bpcl: "Bharat Petroleum" };
+export const isSite = (portal: string) => portal in SITE_NAME;
+export const PORTAL_NAME: Record<string, string> = { ...SITE_NAME, gem: "GeM", cppp: "CPPP", tntenders: "TN tenders", kerala: "Kerala", maharashtra: "Maharashtra", puducherry: "Puducherry", upload: "Uploaded", indiatenders: "India Tenders" };
 
 /** One line saying how the gates stand. */
 export function gateSummary(t: Tender): { text: string; tone: string } {
@@ -275,6 +278,7 @@ export function portalLink(l: Tender["listing"]): { href: string; copy: string; 
   const id = tag ? decodeURIComponent(tag) : l.refNo || l.portalId;
   // India Tenders only pointed to it: the button goes to the buyer's own site
   const name = l.portal === "indiatenders" ? new URL(home).hostname.replace(/^www\./, "") : PORTAL_NAME[l.portal] ?? "the portal";
+  if (isSite(l.portal)) return { href: tag ? home : l.detailUrl, copy: id, note: tag ? `Copied “${id.length > 60 ? `${id.slice(0, 57)}…` : id}”. Find it in the list on ${name}.` : `Opened on ${name}`, name };
   return { href: tag ? home : l.detailUrl, copy: id, note: `Tender ID ${id} copied. Search for it on ${name}.`, name };
 }
 

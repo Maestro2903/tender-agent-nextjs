@@ -23,7 +23,7 @@ import { hmToMinutes, istDate, nowIso } from "../src/agent/time";
 import { unheard } from "../src/lib/access";
 import type { Listing } from "../src/agent/types";
 import { checkLogin, COOKIE, loginName, makeSession, MAX_AGE_S } from "../src/lib/auth";
-import { answerSources, docViewUrl, modelLabel, renderAnswer, usd } from "../src/lib/format";
+import { answerSources, docViewUrl, isSite, modelLabel, renderAnswer, usd } from "../src/lib/format";
 import { clearFailures, clientAddress, lockedOut, recordFailure } from "../src/lib/login-limit";
 import { can, COOKIE_FLAGS, env, formOf, publicUrl, read, Refused, type App } from "./context";
 import { askForCode, mustHaveTwoStep, twoStep } from "./me";
@@ -306,6 +306,21 @@ async function addGemBid(c: Context<App>, by: string, from: string): Promise<Res
   const l = listingFromBid(gemHeaderFields(pdf.pages));
   if (!l) return c.json({ error: "This is not a GeM bid document. Add it with the form on the Add a tender page" }, 422);
   const held = await (await getDb(env)).prepare("SELECT tender_id, title, deleted_at FROM tenders WHERE ref_no = ?1 AND duplicate_of IS NULL ORDER BY deleted_at IS NOT NULL LIMIT 1").bind(l.refNo).first<{ tender_id: string; title: string; deleted_at: string | null }>();
+  const waiting = held && !held.deleted_at ? await new TenderStore(env).get(held.tender_id) : null;
+  if (waiting && isSite(waiting.listing.portal) && !waiting.documents.length) {
+    // a buyer's own site had pointed to this GeM bid, without its PDF
+    const store = new TenderStore(env);
+    waiting.listing = { ...waiting.listing, ...l, title: !l.title || l.title.startsWith("GeM bid ") ? waiting.listing.title : l.title };
+    waiting.version++;
+    waiting.skippedLinks = [];
+    waiting.documents.push(await store.putDocument(waiting, { fileId: "doc", kind: "bid", sourceUrl: `upload:${from}`, sha256: await sha256Hex(bytes), mime: "application/pdf", bytes: bytes.length, pages: pdf.pageCount, fetchedAt: nowIso() }, bytes));
+    waiting.steps.download = waiting.version;
+    await store.save(waiting);
+    await store.addChange(waiting.tenderId, waiting.version, `Bid document added from ${from}`);
+    await record(env, by, { area: "Tenders", what: "Added a bid document", tenderId: waiting.tenderId });
+    await director(env).startRun("manual", null, publicUrl, [waiting.tenderId]);
+    return c.json({ state: "added", tenderId: waiting.tenderId, number: l.refNo, title: waiting.listing.title });
+  }
   if (held) return c.json({ state: held.deleted_at ? "trash" : "known", number: l.refNo, title: held.title, ...(held.deleted_at ? {} : { tenderId: held.tender_id }) });
   if (l.bidEndAt && Date.parse(l.bidEndAt) < Date.now()) return c.json({ state: "closed", number: l.refNo, title: l.title });
   const store = new TenderStore(env), t = newTender(listing({ ...l, portal: "upload", portalId: l.refNo.replace(/\W/g, "-"), matchedTerms: [from] }));
@@ -501,7 +516,7 @@ actions.post("/api/settings/:section", async (c) => {
       enabled: f.get(`portal.${p.portal}.enabled`) === "on",
       keywords: csv(f.get(`portal.${p.portal}.keywords`)),
       maxRequests: within(f.get(`portal.${p.portal}.maxRequests`), 1, 1000, p.maxRequests),
-      maxPagesPerQuery: within(f.get(`portal.${p.portal}.maxPagesPerQuery`), 1, 20, p.maxPagesPerQuery),
+      maxPagesPerQuery: within(f.get(`portal.${p.portal}.maxPagesPerQuery`), 1, 40, p.maxPagesPerQuery),
     })),
     models: {
       ...cur.models,

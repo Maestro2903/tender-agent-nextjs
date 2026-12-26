@@ -112,7 +112,7 @@ export async function afterView(t: Tender, perms: string[]): Promise<AfterView> 
 /** Ask the portal now. */
 orders.post("/api/tenders/:id/check", async (c) => {
   const t = await found(c.req.param("id")), settings = await loadSettings(env);
-  if (!canWatch(t, settings)) throw new Refused("This portal asks for a CAPTCHA. Open the tender there and look yourself");
+  if (!canWatch(t, settings)) throw new Refused("The agent cannot check this one by itself. Open the tender there and look yourself");
   const r = await checkTender(env, settings, t, { mine: true, baseUrl: publicUrl });
   if (r.error) throw new Refused(`The portal did not answer: ${r.error}`);
   return c.json({ changes: r.changes });

@@ -111,6 +111,14 @@ export class Ledger {
       .map((p) => p.seen);
   }
 
+  /** True on the third run in a row that a source fails, after it had worked: so it is told once. */
+  async justLost(portal: string): Promise<boolean> {
+    const db = await this.db();
+    const r = await db.prepare("SELECT data FROM runs WHERE status IN ('done', 'partial') AND trigger != 'check' ORDER BY started_at DESC LIMIT 15").all<{ data: string }>();
+    const was = r.results.map((x) => (JSON.parse(x.data) as RunSummary).portals.find((p: PortalResult) => p.portal === portal)).filter((p): p is PortalResult => !!p && p.status !== "skipped").map((p) => p.status === "ok" || p.status === "empty");
+    return was.length >= 3 && !was[0] && !was[1] && was[2];
+  }
+
   async recentRuns(limit = 30, offset = 0): Promise<RunSummary[]> {
     const db = await this.db();
     const r = await db.prepare("SELECT data FROM runs ORDER BY started_at DESC LIMIT ?1 OFFSET ?2").bind(limit, offset).all<{ data: string }>();
