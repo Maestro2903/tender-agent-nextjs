@@ -20,4 +20,4 @@
   - GeM BidPlus: https://bidplus.gem.gov.in. Off: it refuses Render's network and shows a CAPTCHA elsewhere. People upload its bid PDFs.
   - CPPP: https://eprocure.gov.in (GePNIC JSON feed /nggepnic_home_service: 10 newest tenders + details; browser only if the feed breaks)
   - Tamil Nadu: https://tntenders.gov.in, and Kerala, Maharashtra and Puducherry (same GePNIC JSON feed; addresses in `settings-options.ts`)
-- Schedule: checked every 10 minutes from 07:00 to 22:00 IST, and hourly at night by a Vercel cron that wakes the server (run time and reminders in Settings, IST).
+- Schedule: checked every 15 minutes from 07:00 to 22:00 IST, and hourly at night by a Vercel cron that wakes the server (run time and reminders in Settings, IST).

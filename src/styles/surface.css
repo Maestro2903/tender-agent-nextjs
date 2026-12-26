@@ -500,3 +500,7 @@ button.ctxadd { background: none; cursor: pointer; font: 500 12.5px var(--font);
   .main :is(.pbar, .pdfbar):has(> .tabs.intool) { flex-wrap: wrap; padding: 0 8px 10px; }
 }
 .main .pdfbar:has(> .tabs.intool) { padding-inline: 0; }
+
+.portalsum { color: var(--ink-2); }
+.portalsum b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.portalsum small { display: block; font-size: 12px; line-height: 17px; }

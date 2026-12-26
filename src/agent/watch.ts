@@ -63,7 +63,7 @@ export async function checkTender(env: Env, settings: Settings, t: Tender, o: { 
   }
 }
 
-/** Called every 10 minutes: a few tenders at a time, never while a run is using the portals. */
+/** Called every 15 minutes: a few tenders at a time, never while a run is using the portals. */
 export async function watchTenders(env: Env, settings: Settings, baseUrl = "", now = new Date(), send?: FetchFn): Promise<string[]> {
   const db = await getDb(env), log: string[] = [];
   if (await db.prepare("SELECT 1 AS x FROM runs WHERE status = 'running' LIMIT 1").first()) return log;

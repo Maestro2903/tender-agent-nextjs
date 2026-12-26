@@ -119,7 +119,7 @@ The bids, orders, deposits, costs, past prices, history and the PDFs being added
 | ![Adding GeM bids](docs/screenshots/add.webp) | ![Run log](docs/screenshots/run-log.webp) |
 | **Adding GeM bids.** Drop the PDFs; each becomes a tender, named from what GeM printed on it. | **Run log.** A line for each portal and tender, with what came of it and how long it took. |
 | ![Sources](docs/screenshots/sources.webp) | ![Settings](docs/screenshots/settings.webp) |
-| **Sources.** The portals and buyers' sites the agent reads, each with its own switch. | **Scoring.** Where a tender goes by its score, and how much a run may spend. |
+| **Sources.** Government portals and buyers' own sites in groups, each with its own switch. | **Scoring.** Where a tender goes by its score, and how much a run may spend. |
 | ![Roles](docs/screenshots/roles.webp) | ![History](docs/screenshots/history.webp) |
 | **Roles.** What each role can open and do. | **History.** Who changed what, and what it was before. |
 
@@ -144,7 +144,7 @@ flowchart LR
     mail["Email sender<br/>through Gmail"]
   end
   subgraph render["Render, Singapore"]
-    api["Node + Hono server<br/>API, sign-in, 10-minute schedule"]
+    api["Node + Hono server<br/>API, sign-in, 15-minute schedule"]
     agent["LangGraph agent<br/>collect, score, verify"]
     reader["Document reader<br/>scans, drawings, items, terms"]
     chat["Assistant<br/>lead agent and tender readers"]
@@ -443,7 +443,7 @@ Being upfront about what doesn't work yet:
 - **Bidding is untested on GeM's real signed-in pages.** It works against a made-up form.
 - **Read documents costs about $0.15 to $1 for a tender** with the default models, so it starts when you ask. That is the step that lists the items, drawings and terms. A run already takes the hard facts from an uploaded PDF. Settings can make the reading automatic.
 - **GeM is not collected automatically at the moment.** The search is built in, but GeM refuses Render and shows a CAPTCHA elsewhere, a home connection in India included ([details](#collecting-from-gem)). Until that changes, download the bid PDF in a browser and upload it under Add a tender, together with the ATC and specification files it links to: links inside an uploaded PDF are not followed. The watched folder takes the bid PDF only.
-- **The free Render plan.** While the server is awake it checks the schedule every 10 minutes, and it keeps itself awake from 07:00 to 22:00 IST. At night it sleeps and takes about a minute to wake. A Vercel cron calls it every hour, day and night. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
+- **The free Render plan.** While the server is awake it checks the schedule every 15 minutes, and it keeps itself awake from 07:00 to 22:00 IST. At night it sleeps and takes about a minute to wake. A Vercel cron calls it every hour, day and night. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database stops working 30 days after it is created,** and is deleted 14 days after that unless you upgrade it. Set `DATABASE_EXPIRES` and the app reminds you. To move, before it stops: Settings, Data, Download backup, then `DATABASE_URL=<the new one> npm run restore -- <file>`, and set that address on Render. Keep the same `SESSION_SECRET`, and turn phone alerts on again afterwards.
 - **CPPP and the state portals show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing. Their eligibility can't be checked without the documents, so they stay in Review until you download the files and add them to the tender.
 - **The buyers' own sites are read as any visitor sees them.** When a site changes its page the run says so, and that site is missing until its file in `src/agent/collect/sites/` is changed. UCO Bank shows no closing date in its list, so it comes from the PDF. Bank of Baroda asks robots not to fetch its PDFs, so only its ZIP files are read. Many of these tenders are branch interiors with civil and electrical work, not furniture alone. Older .doc and .xls files are left for a person.

@@ -114,19 +114,19 @@ const check = () =>
     (log) => log.length && console.log("tick", log.join("; ")),
     (e) => {
       console.error("tick failed", e);
-      void report(env, { source: "schedule", place: "The 10-minute check", error: e }, publicUrl);
+      void report(env, { source: "schedule", place: "The 15-minute check", error: e }, publicUrl);
     },
   );
 reader(env, publicUrl).resume().catch((e) => console.error("reading resume failed", e));
 director(env).resume().catch((e) => console.error("resume failed", e));
 /**
- * The schedule: every 10 minutes. Render's free plan stops a server that gets no requests for 15 minutes, so
- * from 07:00 to 22:00 IST each check also requests this server's own address. At night it may sleep, because
+ * The schedule: every 15 minutes. Render's free plan stops a server that gets no requests for 15 minutes, so
+ * from 07:00 to 22:00 IST it also requests its own address, every 10 minutes to stay clear of that. At night it may sleep, because
  * the free plan's 750 hours a month are shared by every free service in the workspace; an hourly Vercel cron
  * (vercel.json) wakes it.
  */
-const every10 = setInterval(() => {
-  void check();
+const schedule = setInterval(() => void check(), 15 * 60_000);
+const awake = setInterval(() => {
   const { h } = istParts(new Date());
   if (env.RENDER_EXTERNAL_URL && h >= 7 && h < 22) void fetch(`${env.RENDER_EXTERNAL_URL}/health`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
 }, 10 * 60_000);
@@ -143,7 +143,8 @@ process.on("unhandledRejection", (e) => {
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
-    clearInterval(every10);
+    clearInterval(schedule);
+    clearInterval(awake);
     director(env).stop();
     reader(env).close();
     server.close(async () => {

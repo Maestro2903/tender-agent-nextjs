@@ -37,7 +37,7 @@ One portal per step, recall-first. No model drops anything here. Code keeps the 
   - Requests carry the agent's own name, not a browser's. Files are fetched only from the site itself.
   - A list with nothing readable on it is `drifted`, not "0 tenders". One site away does not spoil the run; a person hears of it once, on the third run in a row that a working site fails.
   - Building work on Telangana counts only when its title says furniture.
-- **Daytime checks** (`daycheck.ts`): every 2 hours after the morning run (Settings, Schedule) until 21:00, the 10-minute check reads the 10 newest tenders of each GePNIC portal. Finding nothing leaves no run behind. Finding something starts a run with trigger `check` for just those tenders, scored from their listing first. These runs do not count as the morning run, nor in the usual number of listings a portal shows.
+- **Daytime checks** (`daycheck.ts`): every 2 hours after the morning run (Settings, Schedule) until 21:00, the 15-minute check reads the 10 newest tenders of each GePNIC portal. Finding nothing leaves no run behind. Finding something starts a run with trigger `check` for just those tenders, scored from their listing first. These runs do not count as the morning run, nor in the usual number of listings a portal shows.
 - **Pacing** (`collect/http.ts`): a cookie jar, at least 3 seconds between any two requests to a portal, a per-run request budget, and retries on dropped connections. A 403, a challenge page, a login wall or a maintenance page becomes a portal status (`challenged`, `login_required`, `down`) and an alert. It never shows up as "0 tenders".
 - **Dedupe**: same ref number on another portal, or same buyer plus a close title and the same closing day, means the tender joins the existing one.
 
@@ -203,7 +203,7 @@ Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time p
 
 ## After the documents are read
 
-**Changes by the buyer** (`src/agent/watch.ts`). The 10-minute check asks CPPP and the state portals about up to six tenders at a time: every 3 hours when one closes within 3 days, every 6 when someone chose Bid or Hold, daily for the undecided ones in Shortlist, Review and Expiring, and never during a run. The answer is compared with the last one. A difference makes a new version, pins the new closing date over the one in the old PDF, and raises an alert. An answer about another tender is thrown away. Tenders marked Bid or Hold that only a person can check bring a reminder after 3 days, or 1 day when closing is near.
+**Changes by the buyer** (`src/agent/watch.ts`). The 15-minute check asks CPPP and the state portals about up to six tenders at a time: every 3 hours when one closes within 3 days, every 6 when someone chose Bid or Hold, daily for the undecided ones in Shortlist, Review and Expiring, and never during a run. The answer is compared with the last one. A difference makes a new version, pins the new closing date over the one in the old PDF, and raises an alert. An answer about another tender is thrown away. Tenders marked Bid or Hold that only a person can check bring a reminder after 3 days, or 1 day when closing is near.
 
 **Bids** (`src/lib/bids.ts`, `src/agent/bids/store.ts`). Each bid has a page, `/bids/:tenderId`. `bidState()` works out where it stands from what is stored: waiting for a person, ongoing, won, lost or closed. A submitted bid can carry the buyer's stage and our position by price (L1 is the lowest). A lost one takes a reason from a fixed list, a note, and the winner's price, which is kept under Past prices as well. A cancelled tender is not counted in the win rate, and a bid that was never sent before the closing time shows as missed.
 
@@ -213,7 +213,7 @@ Staff have their own logins (`src/agent/people.ts`): a scrypt hash, a one-time p
 
 ## When something breaks
 
-`src/agent/problems.ts` keeps faults in the table `problems`: errors a route did not expect, the 10-minute check failing, and pages that broke in someone's browser (`src/lib/report.ts`). The same fault is one row with a count, whatever tender it happened on. A new one, or one that returns after being marked fixed, raises an alert. Email addresses, query strings and the usual shapes of keys and passwords are removed before anything is stored.
+`src/agent/problems.ts` keeps faults in the table `problems`: errors a route did not expect, the 15-minute check failing, and pages that broke in someone's browser (`src/lib/report.ts`). The same fault is one row with a count, whatever tender it happened on. A new one, or one that returns after being marked fixed, raises an alert. Email addresses, query strings and the usual shapes of keys and passwords are removed before anything is stored.
 
 If the day's run has not started three hours after its time, that is an alert too. `/health` answers while the server is up and is what Render asks; `/health/deep` also checks the database and the schedule, says only working or not, and is asked hourly from 07:15 to 21:15 IST by `.github/workflows/monitor.yml`. When that fails, GitHub emails the owner.
 

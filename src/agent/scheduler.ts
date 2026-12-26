@@ -1,5 +1,5 @@
 /**
- * The schedule. It is checked every 10 minutes from 07:00 to 22:00 IST, and at night by an hourly Vercel
+ * The schedule. It is checked every 15 minutes from 07:00 to 22:00 IST, and at night by an hourly Vercel
  * cron that wakes the server (see server/index.ts). The run time and reminder times are set on the dashboard
  * (IST), so the team can move them without a deploy. Each slot runs once per day.
  */

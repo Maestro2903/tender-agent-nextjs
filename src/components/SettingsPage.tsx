@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { DECISION_MODELS, MODEL_OPTIONS } from "@/agent/settings-options";
+import { DECISION_MODELS, MODEL_OPTIONS, type PortalConfig } from "@/agent/settings-options";
 import { fileSize, fmtIst, int } from "@/lib/format";
 import type { HealthView, HistoryView, MeView, PeopleView, SettingsView, Shell } from "@/lib/views";
 import { alertsCheck } from "@/lib/alerts-check";
@@ -67,8 +67,13 @@ type Model = (typeof MODEL_OPTIONS)[number];
 const nameOf = (m: Model) => m.label.replace(/ \(OpenRouter\)/, "");
 const price = (m: Model) => (m.inPerM ? `$${m.inPerM} / $${m.outPerM}` : "free");
 
-function Card({ title, about, children, wide }: { title: string; about?: ReactNode; children: ReactNode; wide?: boolean }) {
-  return <section className={`sp-card${wide ? " wide" : ""}`}><header><h3>{title}</h3>{about && <p>{about}</p>}</header>{children}</section>;
+const SOURCES: { title: string; about: string; kinds: PortalConfig["kind"][] }[] = [
+  { title: "Government portals", about: "They show their 10 newest tenders without a CAPTCHA, so they are also looked at through the day.", kinds: ["browser"] },
+  { title: "Buyers' own sites", about: "Read once a day, in the full run, with their documents where the site gives them.", kinds: ["site"] },
+  { title: "Other sources", about: "GeM asks for a CAPTCHA, so add its bids by PDF. India Tenders is a free list kept by someone else, asked once a day.", kinds: ["http", "directory"] },
+];
+function Card({ title, about, children, wide, side }: { title: string; about?: ReactNode; children: ReactNode; wide?: boolean; side?: string }) {
+  return <section className={`sp-card${wide ? " wide" : ""}`}><header><h3>{title}{side && <span>{side}</span>}</h3>{about && <p>{about}</p>}</header>{children}</section>;
 }
 function Row({ id, label, hint, children, tall }: { id?: string; label: string; hint?: ReactNode; children: ReactNode; tall?: boolean }) {
   return <div className={`sp-row${tall ? " tall" : ""}`}><div>{id ? <label htmlFor={id}>{label}</label> : <b>{label}</b>}{hint && <p>{hint}</p>}</div><div className="sp-control">{children}</div></div>;
@@ -106,7 +111,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
     const th = s.thresholds, daysLeft = data.expires ? Math.round((Date.parse(data.expires) - Date.now()) / 86_400_000) : null;
     return {
     schedule: <>
-      <Card title="Runs" about="Checked every 10 minutes from 07:00 to 22:00, and about once an hour at night.">
+      <Card title="Runs" about="Checked every 15 minutes from 07:00 to 22:00, and about once an hour at night.">
         <Row id="runTime" label="Morning run"><input id="runTime" name="runTime" type="time" defaultValue={s.runTime} required className="sp-time" /></Row>
         <Row label="Days"><div className="days" role="group" aria-label="Days">{DAYS.map((d, i) => <label key={d}><input type="checkbox" name="runDays" value={i} defaultChecked={s.runDays.includes(i)} />{d}</label>)}</div></Row>
         <Row id="checkEveryHours" label="Daytime checks" hint="Looks at the newest tenders on CPPP and the state portals until 21:00. Starts a run only when it finds something"><select id="checkEveryHours" name="checkEveryHours" defaultValue={s.checkEveryHours}><option value={0}>Off</option>{[2, 3, 4, 6].map((n) => <option key={n} value={n}>Every {n} hours</option>)}</select></Row>
@@ -117,20 +122,23 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
       </Card>
     </>,
     portals: <>
-      <Card wide title="Portals" about="CPPP and the state portals show only their 10 newest tenders without a CAPTCHA, so looking more often finds more. GeM asks for one everywhere, so add its bids by PDF. India Tenders is a free list kept by someone else, asked once a day. The banks, Telangana and the government companies below it are read from their own sites once a day, with their PDFs where the site gives them.">
-        <div className="sp-table" role="table" aria-label="Portals">
-          <div role="row" className="sp-th"><span role="columnheader">Portal</span><span role="columnheader">Keywords</span><span role="columnheader">Requests a run</span><span role="columnheader">Pages</span><span role="columnheader">On</span></div>
-          {s.portals.map((p) => (
-            <div role="row" key={p.portal}>
-              <span role="cell"><b>{p.label}</b><small>{p.portal === "gem" ? "Listing API" : p.kind === "directory" ? "A list of other sites' tenders" : new URL(p.baseUrl).hostname}</small></span>
-              <span role="cell" data-label="Keywords"><input aria-label={`Keywords for ${p.label}`} name={`portal.${p.portal}.keywords`} type="text" defaultValue={p.keywords.join(", ")} placeholder="Same as below" /></span>
-              <span role="cell" data-label="Requests a run"><input aria-label={`Requests a run for ${p.label}`} name={`portal.${p.portal}.maxRequests`} type="number" min="1" max="1000" defaultValue={p.maxRequests} /></span>
-              <span role="cell" data-label="Pages"><input aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="40" defaultValue={p.maxPagesPerQuery} /></span>
-              <span role="cell"><label className="switch"><input type="checkbox" aria-label={`Search ${p.label}`} name={`portal.${p.portal}.enabled`} defaultChecked={p.enabled} /></label></span>
-            </div>
-          ))}
-        </div>
-      </Card>
+      {SOURCES.map(({ title, about, kinds }) => {
+        const list = s.portals.filter((p) => kinds.includes(p.kind));
+        return list.length > 0 && <Card wide key={title} title={title} about={about} side={`${list.filter((p) => p.enabled).length} of ${list.length} on`}>
+          <div className="sp-table" role="table" aria-label={title}>
+            <div role="row" className="sp-th"><span role="columnheader">Source</span><span role="columnheader">Keywords</span><span role="columnheader">Requests a run</span><span role="columnheader">Pages</span><span role="columnheader">On</span></div>
+            {list.map((p) => (
+              <div role="row" key={p.portal}>
+                <span role="cell"><b>{p.label}</b><small>{new URL(p.baseUrl).hostname.replace(/^www\./, "")}</small></span>
+                <span role="cell" data-label="Keywords"><input aria-label={`Keywords for ${p.label}`} name={`portal.${p.portal}.keywords`} type="text" defaultValue={p.keywords.join(", ")} placeholder="Same as below" /></span>
+                <span role="cell" data-label="Requests a run"><input aria-label={`Requests a run for ${p.label}`} name={`portal.${p.portal}.maxRequests`} type="number" min="1" max="1000" defaultValue={p.maxRequests} /></span>
+                <span role="cell" data-label="Pages"><input aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="40" defaultValue={p.maxPagesPerQuery} /></span>
+                <span role="cell"><label className="switch"><input type="checkbox" aria-label={`Search ${p.label}`} name={`portal.${p.portal}.enabled`} defaultChecked={p.enabled} /></label></span>
+              </div>
+            ))}
+          </div>
+        </Card>;
+      })}
       <Card title="Search">
         <Row tall id="keywords" label="Keywords" hint="A tender that matches one is kept, then scored. Put commas between them."><textarea id="keywords" name="keywords" rows={7} defaultValue={s.keywords.join(", ")} /></Row>
         <Row id="browserBackend" label="If a feed is down" hint="Open the portal in a hosted browser instead"><select id="browserBackend" name="browserBackend" defaultValue={s.browserBackend}><option value="browserbase">Use Browserbase</option><option value="off">Skip the portal</option></select></Row>

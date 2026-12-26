@@ -20,6 +20,7 @@
 .sp-card { overflow: clip; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .sp-card > header { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .sp-card h3 { font: 600 13.5px/20px var(--font); }
+.sp-card h3 > span { float: right; color: var(--ink-3); font-weight: 400; font-size: 12.5px; }
 .sp-card > header p { max-width: 82ch; margin-top: 2px; color: var(--ink-3); font-size: 13px; line-height: 19px; }
 .sp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); align-items: center; gap: 32px; min-height: 60px; padding: 12px 20px; }
 .sp-row + .sp-row { border-top: 1px solid var(--line); }

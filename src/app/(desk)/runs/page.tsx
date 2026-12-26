@@ -3,7 +3,8 @@ import { Page } from "@/components/Page";
 import { Icon } from "@/components/Icon";
 import { Pager } from "@/components/Pager";
 import { RunStatus } from "@/components/RunStatus";
-import { duration, fmtIst, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@/lib/format";
+import { duration, fmtIst, int, modelLabel, PORTAL_NAME, PORTAL_STATUS, usd } from "@/lib/format";
+import type { PortalResult } from "@/agent/types";
 import type { RunsView } from "@/lib/views";
 import { load } from "@/web/backend";
 import { css, query, type PageProps } from "@/web/page";
@@ -105,13 +106,7 @@ export default async function Route(props: PageProps) {
                         {r.alerts.length > 0 && <div className="tiny st-bad" style={css("margin-top:4px")}>{r.alerts.length} alert{r.alerts.length === 1 ? "" : "s"}</div>}
                       </td>
                       <td>
-                        <div className="portalline">
-                          {r.portals.filter((p) => p.status !== "skipped").map((p, ki) => {
-                            const st = PORTAL_STATUS[p.status];
-                            return <span key={ki} className={portalPill(st.tone) === "bad" ? "st-bad" : undefined} title={`${st.text}${p.message ? `: ${p.message}` : ""}`}>{PORTAL_NAME[p.portal] ?? p.portal} <b>{p.seen}</b></span>;
-                          })}
-                          {!r.portals.some((p) => p.status !== "skipped") && <span className="faint">No search</span>}
-                        </div>
+                        <Searched portals={r.portals.filter((p) => p.status !== "skipped")} />
                       </td>
                       <td className="num mono">{r.tendersNew + r.tendersUpdated}</td>
                       <td className="num mono">{r.processed}</td>
@@ -134,4 +129,20 @@ export default async function Route(props: PageProps) {
       }
     </Page>
   );
+}
+
+const FEW = 4; // more sources than this are added up, and only the ones in trouble are named
+function Searched({ portals }: { portals: PortalResult[] }) {
+  if (!portals.length) return <div className="portalline"><span className="faint">No search</span></div>;
+  const bad = portals.filter((p) => portalPill(PORTAL_STATUS[p.status].tone) === "bad" || PORTAL_STATUS[p.status].tone === "severe"), name = (p: PortalResult) => PORTAL_NAME[p.portal] ?? p.portal;
+  const why = (p: PortalResult) => `${name(p)}: ${PORTAL_STATUS[p.status].text}${p.message ? `, ${p.message}` : ""}`;
+  if (portals.length > FEW) {
+    return (
+      <div className="portalsum" title={portals.map((p) => `${name(p)}: ${p.seen}`).join("\n")}>
+        <span><b>{int(portals.reduce((n, p) => n + p.seen, 0))}</b> tenders on {portals.length - bad.length} source{portals.length - bad.length === 1 ? "" : "s"}</span>
+        {bad.length > 0 && <small className="st-bad" title={bad.map(why).join("\n")}>Not read: {bad.slice(0, 2).map(name).join(", ")}{bad.length > 2 ? ` and ${bad.length - 2} more` : ""}</small>}
+      </div>
+    );
+  }
+  return <div className="portalline">{portals.map((p) => <span key={p.portal} className={bad.includes(p) ? "st-bad" : undefined} title={why(p)}>{name(p)} <b>{int(p.seen)}</b></span>)}</div>;
 }

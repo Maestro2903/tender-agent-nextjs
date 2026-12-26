@@ -29,7 +29,7 @@ export async function orderForBid(env: Env, bidId: string, outcome: "won" | "los
   else await db.prepare("DELETE FROM orders WHERE tender_id = (SELECT tender_id FROM bids WHERE id = ?1) AND order_no = '' AND note = '' AND contact = '' AND COALESCE(ordered_on, deliver_by, delivered_on, inspected_on, invoiced_on, paid_on) IS NULL").bind(bidId).run();
 }
 
-/** Checked every 10 minutes; each one goes out once. Late things come back weekly until they are dealt with. */
+/** Checked every 15 minutes; each one goes out once. Late things come back weekly until they are dealt with. */
 export async function orderReminders(env: Env, settings: Settings, baseUrl: string, now: Date): Promise<string[]> {
   const today = istDate(now), log: string[] = [], day = (d: string) => fmtIst(`${d}T12:00:00+05:30`, { time: false });
   const mark = (n: number) => (n < 0 ? `late${Math.floor(-n / 7)}` : [0, 1, 3, 7].find((d) => n <= d));
