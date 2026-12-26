@@ -186,7 +186,7 @@ export function Sidebar({ initial }: { initial: Shell }) {
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
       <aside className={`side${drawer ? " open" : ""}`}>
         <div className="side-top">
-          <WorkspaceMenu company={shell.company} can={can} />
+          <WorkspaceMenu company={shell.company || "Tender desk"} can={can} />
           <button className="iconbtn side-fold" type="button" onClick={fold} aria-label="Fold or open the sidebar" title="Fold or open (⌘ B)"><Icon name="panelLeft" /></button>
         </div>
         <div className="side-actions">

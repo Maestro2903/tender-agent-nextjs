@@ -180,6 +180,8 @@ Most jobs' models are settings. By default Claude Sonnet 5.5 extracts, writes an
 
 One set of pages for every width. `src/styles/touch.css` holds what changes: up to 767 px a bar at the bottom and most tables as cards, from 768 to 1100 px the sidebar as icons, and on any touch screen about 40 to 44 px to tap and 16 px in fields. Opening a record from a list stores that list's address and order for the tab, which is what the back arrow and the `‹ ›` buttons use.
 
+**Sidebar.** `SideMenu.tsx` is the one menu behind both corners: `WorkspaceMenu.tsx` at the top for the company, whose name comes from the company profile, and `AccountMenu.tsx` at the bottom for the person. An entry is there only when the person's role opens that page. The numbers beside the pages refresh every 30 seconds, and a run's stage, time and spending every second.
+
 **Lists.** Inbox, Tenders, Bids, Orders, Products, Past prices, Activity and Trash share one frame: `<Page fill>` makes the page as tall as the window, `.boardbar` holds the tabs and the search (Activity and Trash have none), and only `.scrollbody` inside the card scrolls, so the column names and the paging stay put. `ListPager.tsx` pages lists that are already in the browser, `Pager.tsx` those the server pages. `Ticks.tsx` gives Bids, Orders, Products and Past prices their tick boxes, with Shift for a range, and the bar that acts on the ticked rows; Inbox and Tenders have their own. The ones from `Ticks.tsx` are hidden up to 767 px. Up to 900 px wide the page itself scrolls.
 
 **Assistant on a phone.** The chat fills the screen under its own bar, with past chats and tenders in side drawers. Its height follows the visible part of the screen, so that the keyboard does not cover the question box.

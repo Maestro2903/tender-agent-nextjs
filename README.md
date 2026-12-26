@@ -418,7 +418,7 @@ Both deploy again on every push to `main`.
 
 Inbox, Tenders, Bids, Orders, Products and Past prices work the same way: tabs and search on top, the rows below, and paging at the bottom. On a computer only the rows scroll. Tick rows to act on several at once; Shift ticks a range. On a phone, only Inbox and Tenders have tick boxes.
 
-`⌘K` or `/` searches tenders and opens any page.
+`⌘K` or `/` searches tenders and opens any page. Your company's name at the top left opens what belongs to the company: its profile, people and roles, settings and Trash. Your own name at the bottom left has your sign-in, phone alerts, keyboard shortcuts, theme and log out.
 
 - **Inbox:** what waits for a person. `J` and `K` move, `X` selects, `H` snoozes until tomorrow, unless it closes within two days.
 - **Tenders:** every open tender, by lane, with its score. "To read" holds the ones scored from their listing that wait for the full read. Search, filter by portal, sort, select several, and switch between comfortable and compact rows.
@@ -434,7 +434,7 @@ Inbox, Tenders, Bids, Orders, Products and Past prices work the same way: tabs a
 - **Products:** what every tender is matched against. Add, edit, copy or export.
 - **Company profile:** what every tender is checked against. Edit it, paste rows from a spreadsheet, or fill it in from a certificate.
 - **Trash:** deleted tenders, products, company documents, past prices, deposits and your own chats can be restored.
-- **Settings:** your own sign-in and phone alerts, then a page each for the schedule, portals, scoring and spending, models, people, roles, history, alerts, health, API keys and data. Saving one page never changes another.
+- **Settings:** your own sign-in and phone alerts, then a page each for the schedule, portals (in three groups: government portals, buyers' own sites and other sources), scoring and spending, models, people, roles, history, alerts, health, API keys and data. Saving one page never changes another.
 
 ## Known limits
 
