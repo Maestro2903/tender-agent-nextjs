@@ -3,6 +3,7 @@
  * same portal, a per-run request budget, and explicit portal statuses instead of exceptions that could
  * be mistaken for "0 tenders".
  */
+import { indiaOnly, type Asked } from "../../lib/india";
 import { sayDoing } from "../now";
 import type { PortalStatus } from "../types";
 
@@ -27,6 +28,27 @@ function reason(e: unknown): string {
 
 export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
+/** The same request, made by the dashboard's route in Mumbai. The answer reads as if the site had given it here. */
+export const viaIndia: FetchFn = async (url, init) => {
+  const base = (process.env.PUBLIC_URL ?? "http://localhost:3100").split(",")[0].trim().replace(/\/$/, "");
+  const asked = new Request(url, init); // works out the content type of a form
+  const ask: Asked = { url, method: asked.method === "POST" ? "POST" : "GET", headers: Object.fromEntries(asked.headers), body: asked.method === "POST" ? await asked.text() : undefined };
+  const cookie = new Headers(init.headers).get("cookie");
+  if (cookie) ask.headers.cookie = cookie;
+  const res = await fetch(`${base}/api/india`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET ?? ""}`, "content-type": "application/json" }, body: JSON.stringify(ask), signal: init.signal });
+  const status = Number(res.headers.get("x-site-status"));
+  if (!status) {
+    const said = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`;
+    throw new Error(`asked from India: ${said}`);
+  }
+  const out = new Response([204, 304].includes(status) ? null : res.body, { status, headers: { "content-type": res.headers.get("x-site-type") ?? "" } });
+  for (const c of JSON.parse(decodeURIComponent(res.headers.get("x-site-cookies") ?? "%5B%5D")) as string[]) out.headers.append("set-cookie", c);
+  Object.defineProperty(out, "url", { value: decodeURIComponent(res.headers.get("x-site-url") ?? "") || url });
+  return out;
+};
+/** On Render the two sites that only answer in India are asked from Mumbai; a computer in India asks them itself. */
+const straight: FetchFn = (url, init) => (process.env.RENDER_EXTERNAL_URL && indiaOnly(url) ? viaIndia(url, init) : fetch(url, init));
+
 export class PacedClient {
   private cookies = new Map<string, string>();
   requests = 0;
@@ -35,7 +57,7 @@ export class PacedClient {
     private portal: string,
     private minDelayMs: number,
     private budget: { remaining: number },
-    private send: FetchFn = (url, init) => fetch(url, init),
+    private send: FetchFn = straight,
     private agent = USER_AGENT,
   ) {
     this.minDelayMs = Math.max(3000, minDelayMs);

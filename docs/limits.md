@@ -12,6 +12,7 @@ Being upfront about what doesn't work yet:
 - **India Tenders gives the closing day but not the hour, and no documents.** Check both on the buyer's own site; the tender page links to it. One person keeps that list, so it may stop. The run then says so and carries on.
 - **Changes by a buyer are found automatically only on CPPP and the state portals.** GeM asks for a CAPTCHA, so a person looks there, and the app reminds them about tenders marked Bid or Hold.
 - **Alerts on an iPhone or iPad** work only after Tender Desk is added to the home screen, which is an Apple rule.
+- **Punjab National Bank and Puducherry answer only inside India,** so on the live site their pages come through Vercel in Mumbai. If you host the dashboard in another region, these two will not answer.
 - **Karnataka and Bihar are not read directly.** Both ask a visitor for a CAPTCHA before showing their tenders.
 - **Winning prices are not collected automatically.** The results pages ask for a CAPTCHA, so a person adds them.
 - **The company data is a fictional demo** (Demo Furniture Works). Put the real record in under Company profile before using this for real bids.

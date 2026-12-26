@@ -56,7 +56,7 @@ The Postman collection sends good, bad and missing input to every endpoint. It a
 ## Deploying
 
 - **Render:** `render.yaml` describes the web service and the database. Fill in the keys it asks for. `PUBLIC_URL` must be the Vercel address, or signing in is refused.
-- **Vercel:** set `BACKEND_URL` to the Render address, and `CRON_SECRET` to the same value as on Render. The hourly wake-up and all email need it.
+- **Vercel:** set `BACKEND_URL` to the Render address, and `CRON_SECRET` to the same value as on Render. The hourly wake-up, all email, and reading Punjab National Bank and Puducherry need it. Leave the region in `vercel.json` in Mumbai: those two answer only inside India.
 - **Email (optional):** set `GMAIL_USER` and `GMAIL_APP_PASSWORD` on Vercel, not Render, whose free plan blocks the mail ports. The backend hands each email to `/api/mail`, which sends it through Gmail with [Nodemailer](https://nodemailer.com). Then add the addresses under Settings, Alerts.
 - **Locked out of the main login?** Without the phone and the recovery codes, set `TWO_STEP_RESET=main` on Render, let it restart, sign in, then remove it.
 - **Daily backup (optional):** set `BACKUP_TOKEN` on Render. On any computer with this project, put the same token and `TENDER_DESK_URL` (the Render address) in `.env` and run `npm run backup` once a day. It keeps the newest 14 in `backups/`.

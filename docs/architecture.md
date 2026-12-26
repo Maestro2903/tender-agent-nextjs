@@ -58,6 +58,8 @@ Everything runs on Vercel and Render, so no computer of yours has to stay on. Ge
 
 The app and all its data come from the Vercel address. `/api/*` and `/files/*` are passed straight to Render, except the cron and email routes, which run on Vercel, so large PDFs never pass through a Vercel function and the session cookie stays first-party. Pages are server-rendered from the backend's `/data/*` endpoints. One thing comes from elsewhere: on a phone, the 3D view loads Google's AR viewer from a public CDN. Sign-in and permissions are enforced on the backend.
 
+**Two sites answer only inside India.** Punjab National Bank and Puducherry drop every connection from abroad, and Render's nearest server is in Singapore. For these two the agent asks `/api/india` on the dashboard, which Vercel runs in Mumbai. That route needs the secret both sides share, fetches from these two addresses only (`src/lib/india.ts`), and refuses to follow them anywhere else. On a computer in India the agent asks the sites itself.
+
 ### A run, step by step
 
 ```mermaid
