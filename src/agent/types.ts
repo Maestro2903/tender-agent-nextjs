@@ -322,7 +322,7 @@ export interface Tender {
 // ---------------------------------------------------------------- run
 
 export type RunStatus = "running" | "done" | "partial" | "failed" | "cancelled";
-export type RunTrigger = "schedule" | "manual";
+export type RunTrigger = "schedule" | "manual" | "check"; // check: a daytime look at the portals found something
 
 /** What one model cost in a run: every call to it, its tokens and dollars. */
 export interface ModelCost {

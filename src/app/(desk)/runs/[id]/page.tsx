@@ -27,14 +27,14 @@ export default async function Route(props: PageProps<{ id: string }>) {
   const calls = costs.reduce((n, m) => n + m.calls, 0);
   const maxCost = Math.max(...costs.map((m) => m.usd), 0.0001);
   return (
-    <Page title={`Run ${fmtIst(run.startedAt)}`}>
+    <Page title={`Run ${fmtIst(run.startedAt)}`} fill>
       <div className="crumbrow"><BackLink href="/runs" label="the list" record={{ base: "/runs", id: run.runId }} /><nav className="crumbs" aria-label="Breadcrumb"><Link transitionTypes={BACK} href="/runs">Activity</Link><Icon name="chevronRight" size={13} /><span>{fmtIst(run.startedAt)}</span></nav><RecordNav base="/runs" id={run.runId} ids={runs.map((r) => r.runId)} noun="run" /></div>
       <div className="head">
         <div>
           <h1>Run of {fmtIst(run.startedAt, { time: false })}</h1>
           <p>
             <RunStatus status={run.status} /><span className="dotsep" aria-hidden="true"></span>
-            {run.trigger === "schedule" ? "Scheduled" : "Started by hand"} at {time(run.startedAt)} IST{run.finishedAt ? `, took ${duration(run.startedAt, run.finishedAt)}` : ""}. Model cost {usd(run.costUsd)}.
+            {run.trigger === "schedule" ? "Scheduled" : run.trigger === "check" ? "Daytime check" : "Started by hand"} at {time(run.startedAt)} IST{run.finishedAt ? `, took ${duration(run.startedAt, run.finishedAt)}` : ""}. Model cost {usd(run.costUsd)}.
           </p>
         </div>
         {running && (
@@ -57,7 +57,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
       )}
       {!running && tenderParam && <div className="notice ok"><Icon name="check" /><span>Done. <Link transitionTypes={FORWARD} className="link" href={`/tenders/${encodeURIComponent(tenderParam)}`}>Open the tender</Link></span></div>}
       {run.alerts.length > 0 && (
-        <div className="notice bad">
+        <div className="notice bad runalerts">
           <Icon name="alert" />
           <div>
             <b>Needs a person</b>
@@ -76,9 +76,9 @@ export default async function Route(props: PageProps<{ id: string }>) {
       <Tabs label="About this run" tabs={[
         { id: "log", label: "Log", count: events.length, body: <RunLog runId={run.runId} startedAt={run.startedAt} running={running} events={events} tenders={tenders} /> },
         ...(run.portals.length ? [{ id: "portals", label: "Portals", count: run.portals.length, body: (
-        <section className="card table-card">
+        <section className="card table-card scrollcard">
           <div className="card-head"><div><h2>Portals</h2><p>Seen on the portal, then new or changed, then documents saved</p></div></div>
-          <div className="table-wrap">
+          <div className="table-wrap scrollbody">
             <table className="cards">
               <thead><tr><th>Portal</th><th>Status</th><th>Seen</th><th className="num">New or changed</th><th className="num">Documents saved</th></tr></thead>
               <tbody>
@@ -100,9 +100,9 @@ export default async function Route(props: PageProps<{ id: string }>) {
         </section>
         ) }] : []),
         ...(costs.length ? [{ id: "cost", label: "Model cost", body: (
-      <section className="card table-card">
+      <section className="card table-card scrollcard">
         <div className="card-head"><div><h2>Model cost</h2><p>What each model was paid for this run, most expensive first</p></div><b className="mono costtotal">{usd(run.costUsd)}</b></div>
-        <div className="table-wrap">
+        <div className="table-wrap scrollbody">
             <table className="costtable cards">
               <thead><tr><th>Model</th><th className="num">Calls</th><th className="num">Tokens in</th><th className="num" title="Input tokens served from the prompt cache, billed at a tenth">From cache</th><th className="num">Tokens out</th><th>Share</th><th className="num">Cost</th></tr></thead>
               <tbody>

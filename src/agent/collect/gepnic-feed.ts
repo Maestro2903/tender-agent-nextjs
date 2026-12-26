@@ -148,6 +148,8 @@ export async function collectGepnicFeed(env: Env, cfg: PortalConfig, keywords: s
     return { status: "failed", message: `The base URL for ${cfg.portal} is not a valid address`, needsHuman: false, seen: 0, listings: [], steps };
   }
   const client = new PacedClient(cfg.portal, cfg.minDelayS * 1000, budget);
+  const listings: Listing[] = []; // outside the try, so what was read before a failure is kept
+  let seen = 0;
   try {
     steps.push(`POST ${service}/home/get-home-page-active-tenders`);
     const raw = await postJson(client, `${service}/home/get-home-page-active-tenders`, origin, {});
@@ -159,7 +161,7 @@ export async function collectGepnicFeed(env: Env, cfg: PortalConfig, keywords: s
     const wanted = latest
       .map((t) => ({ t, terms: keywordMatch(clean(t.tenderTitle), keywords) }))
       .filter(({ t, terms }) => terms.length && !(parseIstDatetime(t.closingDate) && new Date(parseIstDatetime(t.closingDate)!).getTime() < now));
-    const listings: Listing[] = [];
+    seen = latest.length;
     for (const { t, terms } of wanted) {
       if (budget.remaining <= 0) break;
       steps.push(`POST ${service}/home/tender-details ${t.referenceNo ?? t.id}`);
@@ -181,7 +183,7 @@ export async function collectGepnicFeed(env: Env, cfg: PortalConfig, keywords: s
       steps,
     };
   } catch (e) {
-    if (e instanceof PortalAccessError) return { status: e.status, message: e.message, needsHuman: e.needsHuman, seen: 0, listings: [], steps };
-    return { status: "failed", message: `Feed read failed: ${e instanceof Error ? e.message : String(e)}`, needsHuman: false, seen: 0, listings: [], steps };
+    if (e instanceof PortalAccessError) return { status: e.status, message: e.message, needsHuman: e.needsHuman, seen, listings, steps };
+    return { status: "failed", message: `Feed read failed: ${e instanceof Error ? e.message : String(e)}`, needsHuman: false, seen, listings, steps };
   }
 }

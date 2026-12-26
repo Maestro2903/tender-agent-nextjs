@@ -76,6 +76,7 @@ export interface BoardView {
 export interface RunsView {
   runs: RunSummary[];
   totals: { n: number; usd: number };
+  check: { at: string; seen: number; found: number; failed: string[] } | null; // the last daytime look at the portals
 }
 export interface RunView {
   run: RunSummary;

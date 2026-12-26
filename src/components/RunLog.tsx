@@ -73,6 +73,7 @@ export function RunLog({ runId, startedAt, running, events: first, tenders = {} 
     setPage(to);
     setOpen(null);
     document.getElementById("run-log")?.scrollIntoView({ block: "nearest" });
+    document.querySelector("#run-log .scrollbody")?.scrollTo({ top: 0 });
   };
   const save = () => saveCsv(runId, ["Time (IST)", "Step", "Level", "Tender", "Message"], shown.map((e) => [clock(e.ts), step(e.stage), LEVEL[e.level], tender(e.tenderId)?.ref ?? e.tenderId ?? "", e.message]));
 

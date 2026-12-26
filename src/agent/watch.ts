@@ -100,7 +100,7 @@ async function remindToLook(env: Env, settings: Settings, baseUrl: string, now: 
   if (!old.length) return [];
   const sent = await notify(env, settings, {
     key: `look:${istDate(now)}`, kind: "reminder", title: old.length === 1 ? `Check for changes: ${tidyTitle(old[0].title).slice(0, 80)}` : `Check ${old.length} tenders for changes`,
-    body: `${old.length === 1 ? "" : `${old.slice(0, 4).map((r) => tidyTitle(r.title).slice(0, 60)).join("; ")}. `}The portal asks for a CAPTCHA, so only a person can look. Open it there, then say on the tender page whether anything changed.`, tenderId: old.length === 1 ? old[0].tender_id : undefined,
+    body: `${old.length === 1 ? "" : `${old.slice(0, 4).map((r) => tidyTitle(r.title).slice(0, 60)).join("; ")}. `}The agent cannot check these itself, so only a person can look. Open it there, then say on the tender page whether anything changed.`, tenderId: old.length === 1 ? old[0].tender_id : undefined,
   }, baseUrl);
   return sent ? [`reminder to check ${old.length} by hand`] : [];
 }

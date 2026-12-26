@@ -132,7 +132,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           {may("assistant.edit") && <Link className="btn" href={`/ask?t=${encodeURIComponent(id)}`}><Icon name="message" size={14} />Ask</Link>}
           {others.length > 0 && <TenderPicker label="Compare" icon="compare" className="btn" options={others} href={`/compare?a=${encodeURIComponent(id)}&b=`} />}
           {mainDoc && <Link transitionTypes={FORWARD} className="btn" href={docViewUrl(t.tenderId, mainDoc.fileId)} title="Read the bid document here, beside what the agent took from it"><Icon name="file" size={14} />Open PDF</Link>}
-          {onPortal && <a className="btn" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note} title={`Opens ${PORTAL_NAME[l.portal] ?? "the portal"} and copies ${onPortal.copy} to search there`}><Icon name="external" size={14} />Open on {PORTAL_NAME[l.portal] ?? "the portal"}</a>}
+          {onPortal && <a className="btn" href={onPortal.href} target="_blank" rel="noopener" data-copy={onPortal.copy} data-copy-note={onPortal.note} title={`Opens ${onPortal.name} and copies ${onPortal.copy} to search there`}><Icon name="external" size={14} />Open on {onPortal.name}</a>}
             {may("decide") && <details className="pop" open={saved === "error" ? true : undefined}>
               <summary className="btn primary"><Icon name="check" size={15} />{row.human_decision ? "Change decision" : "Decide"}</summary>
               <div className="pop-body">
@@ -163,7 +163,7 @@ export default async function Route(props: PageProps<{ id: string }>) {
           <ScoreRing score={hasScore(s) ? s!.score : null} size={48} stroke={4} />
           <div><span>Score</span><b>{!s ? "Not scored yet" : !hasScore(s) ? "No answer yet" : s.scoreMin !== s.scoreMax ? `${s.scoreMin}–${s.scoreMax} of 100` : "Out of 100"}</b></div>
         </div>
-        <div><span>Closes</span><b className={dl && (dl.tone === "bad" || dl.tone === "severe") ? "st-bad" : undefined}>{dl ? dl.text : "Not found"}</b>{dl && <small>{dl.day}, {dl.date.split(", ")[1]}</small>}</div>
+        <div><span>Closes</span><b className={dl && (dl.tone === "bad" || dl.tone === "severe") ? "st-bad" : undefined}>{dl ? dl.text : "Not found"}</b>{dl && <small>{dl.day}, {l.portal === "indiatenders" && !t.fields.bidEndAt ? "hour not given, check the site" : dl.date.split(", ")[1]}</small>}</div>
         <div><span>Estimated value</span><b>{inr(t.fields.estimatedValueInr) || "Not stated"}</b></div>
         <div><span>EMD</span><b>{t.fields.emdAmountInr !== null ? inr(t.fields.emdAmountInr) || "Nil" : "Not stated"}</b></div>
         <div><span>Quantity</span><b>{int(t.fields.totalQuantity ?? l.quantity) || "Not stated"}</b></div>

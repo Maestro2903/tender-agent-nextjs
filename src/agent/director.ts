@@ -108,7 +108,7 @@ export class TenderAgent {
     const runId = `run-${new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "")}-${crypto.randomUUID().slice(0, 6)}`;
     const created = await ledger.createRun(newRun(runId, trigger, slot));
     if (!created) return { runId: "", started: false };
-    await ledger.event(runId, "run", `Run started (${trigger === "schedule" ? "scheduled" : only?.length ? "for tenders added by hand" : "started by hand"})`);
+    await ledger.event(runId, "run", `Run started (${trigger === "schedule" ? "scheduled" : trigger === "check" ? "the daytime check found new tenders" : only?.length ? "for tenders added by hand" : "started by hand"})`);
     await this.setCurrent({ runId, startedAt: Date.now(), failures: 0, baseUrl, only });
     this.wake(100);
     return { runId, started: true };

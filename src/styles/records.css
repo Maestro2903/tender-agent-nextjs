@@ -600,4 +600,30 @@ button.pbtn:disabled { opacity: 0.4; cursor: default; }
 }
 
 /* the log of a run: as tall as the window at most, so its search, levels and paging stay in sight while the lines scroll */
-@media (min-width: 901px) { .runlog { display: flex; flex-direction: column; max-height: calc(100dvh - 2 * var(--gutter) - 40px); } .runlog > :not(.scrollbody) { flex: none; } .runlog > .scrollbody { min-height: 220px; } }
+@media (min-width: 901px) {
+  /* one run: the page stays still, and the open tab scrolls inside its card */
+  .main.fill > .content > .tabpanel:not([hidden]) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  .main.fill > .content > .tabpanel > * { flex: 0 1 auto; min-height: 0; margin: 0; }
+  .runlog { display: flex; flex-direction: column; }
+  .runlog > :not(.scrollbody) { flex: none; }
+  .runalerts { max-height: 104px; overflow: auto; }
+  .main.fill > .content > .newslist { flex: 1 1 0; min-height: 0; margin-inline: -4px; padding-inline: 4px; }
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  .main.fill:has(.runlog) .statstrip { margin-bottom: 12px; }
+  .main.fill:has(.runlog) .statstrip .stat { padding: 8px 20px; }
+  .main.fill:has(.runlog) .statstrip .value { margin-top: 0; font-size: 18px; line-height: 24px; }
+  .main.fill:has(.runlog) .statstrip .sub { display: none; }
+  .main.fill:has(.runlog) > .content > :is(.head, .notice) { margin-bottom: 12px; }
+}
+.gemdrop { margin-top: 12px; }
+.addor { margin-block: 28px 12px; font: 500 14px/20px var(--font); }
+.gemrows { display: grid; margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; }
+.gemrows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; }
+.gemrows li + li { border-top: 1px solid var(--line); }
+.gemrows li > span { min-width: 0; }
+.gemrows b { display: block; overflow: hidden; font: 500 13px/20px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.gemrows small { display: block; overflow: hidden; color: var(--ink-3); font-size: 12.5px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.gemrows em { flex: 0 1 auto; max-width: 46%; color: var(--ink-3); font: 400 12.5px/18px var(--font); text-align: right; }
+.gemrows em.st-ok { color: var(--ok); } .gemrows em.st-bad { color: var(--bad); } .gemrows em.st-warn { color: var(--warn); }
+@media (max-width: 600px) { .gemrows li { display: grid; gap: 2px; } .gemrows em { max-width: none; text-align: left; } }

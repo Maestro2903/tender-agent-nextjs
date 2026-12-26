@@ -93,7 +93,7 @@ export class Ledger {
   async lastGoodRunStart(): Promise<Date | null> {
     const db = await this.db();
     const r = await db
-      .prepare("SELECT started_at FROM runs WHERE status IN ('done', 'partial') ORDER BY started_at DESC LIMIT 1")
+      .prepare("SELECT started_at FROM runs WHERE status IN ('done', 'partial') AND trigger != 'check' ORDER BY started_at DESC LIMIT 1")
       .first<{ started_at: string }>();
     return r ? new Date(r.started_at) : null;
   }
@@ -102,7 +102,7 @@ export class Ledger {
   async portalHistory(portal: string, n = 7): Promise<number[]> {
     const db = await this.db();
     const r = await db
-      .prepare("SELECT data FROM runs WHERE status IN ('done', 'partial') ORDER BY started_at DESC LIMIT ?1")
+      .prepare("SELECT data FROM runs WHERE status IN ('done', 'partial') AND trigger != 'check' ORDER BY started_at DESC LIMIT ?1")
       .bind(n)
       .all<{ data: string }>();
     return r.results

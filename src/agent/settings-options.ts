@@ -8,7 +8,7 @@ export interface PortalConfig {
   portal: string; // "gem", "cppp", "tntenders", "kerala"
   label: string;
   enabled: boolean;
-  kind: "http" | "browser"; // deterministic HTTP adapter, or the model-driven browser
+  kind: "http" | "browser" | "directory"; // GeM's search, a GePNIC portal, or a public list of other sites' tenders
   baseUrl: string;
   keywords: string[]; // empty -> Settings.keywords
   categoryIds: string[];
@@ -54,6 +54,7 @@ export interface Settings {
   version: string;
   runTime: string; // "HH:MM" IST
   runDays: number[]; // 0 = Sunday
+  checkEveryHours: number; // between runs, look at the portals' newest tenders this often; 0: never
   reminders: string[]; // "HH:MM" IST: unreviewed shortlist reminder
   deadlineReminderDays: number;
   browserBackend: "browserbase" | "off";
@@ -87,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   version: "settings-2",
   runTime: "08:00",
   runDays: [0, 1, 2, 3, 4, 5, 6],
+  checkEveryHours: 2,
   reminders: ["10:30"],
   deadlineReminderDays: 3,
   browserBackend: "browserbase",
@@ -122,6 +124,12 @@ export const DEFAULT_SETTINGS: Settings = {
       portal: "puducherry", label: "Puducherry tenders", enabled: true, kind: "browser",
       baseUrl: "https://pudutenders.gov.in/nicgep/app", keywords: [], categoryIds: [],
       maxRequests: 40, minDelayS: 3, maxPagesPerQuery: 1,
+    },
+    {
+      // banks, government companies and Bihar, from a free public list; asked once a day, in the full run
+      portal: "indiatenders", label: "India Tenders", enabled: true, kind: "directory",
+      baseUrl: "https://india-mcp.pages.dev/mcp", keywords: [], categoryIds: ["furniture-supplies"],
+      maxRequests: 60, minDelayS: 3, maxPagesPerQuery: 4,
     },
   ],
   models: {

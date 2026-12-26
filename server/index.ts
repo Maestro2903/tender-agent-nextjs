@@ -7,6 +7,8 @@ import { reader } from "../src/agent/reading";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { getDb } from "../src/agent/db";
+import { checkPortals } from "../src/agent/daycheck";
+import { loadSettings } from "../src/agent/settings";
 import { director, tick } from "../src/agent/scheduler";
 import { istParts } from "../src/agent/time";
 import { COOKIE, passwordConfigured, readSession, sameSecret } from "../src/lib/auth";
@@ -108,7 +110,7 @@ const port = Number(env.PORT) || 8787;
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => console.log(`Backend on port ${port}`));
 
 const check = () =>
-  tick(env, new Date(), publicUrl).then(
+  tick(env, new Date(), publicUrl).then(async (log) => [...log, ...(await checkPortals(env, await loadSettings(env), (slot, ids) => director(env).startRun("check", slot, publicUrl, ids)))]).then(
     (log) => log.length && console.log("tick", log.join("; ")),
     (e) => {
       console.error("tick failed", e);

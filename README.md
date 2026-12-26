@@ -53,7 +53,8 @@ So the agent does the boring part: search the portals every morning, read the do
 
 ### Find and read
 
-- **Collects tenders** from CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry, every morning or when you press Run now. It keeps the ones whose title matches your keywords. It has a GeM search too, but GeM now shows a CAPTCHA, so GeM bids go in as PDF uploads ([more](#collecting-from-gem)).
+- **Collects tenders** from CPPP, Tamil Nadu, Kerala, Maharashtra and Puducherry, every morning or when you press Run now. Between runs it looks at their newest tenders every 2 hours until 21:00. It keeps the ones whose title matches your keywords. It has a GeM search too, but GeM now shows a CAPTCHA, so GeM bids go in as PDFs: drop as many as you like on the website, from any computer or phone ([more](#collecting-from-gem)).
+- **Finds tenders from banks and government companies** once a day through [India Tenders](https://github.com/s-hari-haran/india-mcp), a free public list kept by someone else.
 - **Scores every listing first.** A small decision model reads the title, buyer, place and quantity before anything is downloaded. Listings that aren't furniture are set aside; the rest wait in "To read", best fit first.
 - **Reads the documents.** Text is split into page-tagged chunks. Scanned pages are read by one model, then by a second one that has not seen the first text, up to 40 pages for each tender.
 - **Pulls out the hard facts:** closing date, EMD, turnover, experience, BIS, delivery, quantities and the BoQ. Every value carries a quote, and code checks that the quote is in the PDF and holds the number. A value that fails is left empty.
@@ -144,7 +145,8 @@ flowchart LR
     chat["Assistant<br/>lead agent and tender readers"]
     pg[("Postgres<br/>tenders, bids, orders,<br/>runs, checkpoints, PDFs")]
   end
-  subgraph pc["Your computer, only to submit GeM bids"]
+  subgraph pc["Your computer, only for GeM"]
+    folder["Watched folder<br/>npm run watch"]
     helper["Bidding helper<br/>npm run bid"]
   end
   claude["Claude"]
@@ -154,6 +156,8 @@ flowchart LR
   devices["Phones and computers<br/>that turned alerts on"]
   person --> web
   person -- "uploads GeM bid PDFs" --> web
+  person -. "or saves them here" .-> folder
+  folder --> api
   web -- "/api and /files passed through" --> api
   cron -- "wakes it" --> api
   api --> agent
@@ -176,7 +180,7 @@ flowchart LR
   helper -- "finds the form" --> claude
 ```
 
-Everything runs on Vercel and Render, so no computer of yours has to stay on. GeM is the exception: a person downloads its bid PDFs and uploads them, and the bidding helper runs on your computer only while it submits a bid you approved. You can also submit on GeM yourself and skip the helper.
+Everything runs on Vercel and Render, so no computer of yours has to stay on. GeM is the exception: a person downloads its bid PDFs and drops them on the website, and the bidding helper runs on your computer only while it submits a bid you approved. You can also submit on GeM yourself and skip the helper.
 
 The app and all its data come from the Vercel address. `/api/*` and `/files/*` are passed straight to Render, except the cron and email routes, which run on Vercel, so large PDFs never pass through a Vercel function and the session cookie stays first-party. Pages are server-rendered from the backend's `/data/*` endpoints. One thing comes from elsewhere: on a phone, the 3D view loads Google's AR viewer from a public CDN. Sign-in and permissions are enforced on the backend.
 
@@ -270,6 +274,16 @@ The agent has its own GeM search: it looks up your keywords, downloads each bid 
 
 The agent never solves or gets around a CAPTCHA, so the search is switched off and a person uploads the PDFs. To try it again, run the project on your own computer ([Quickstart](#quickstart)), switch on GeM under Settings, Portals, and press Run now. If GeM still asks for a CAPTCHA, the run says so and carries on with the other portals.
 
+**Adding GeM bids needs no program on your computer.** Open Add a tender on the website, on a computer or a phone, and drop any number of GeM bid PDFs. Each becomes its own tender: the server reads the number, buyer and closing date from the PDF, then scores it. A bid that is already there, has closed, or isn't a GeM bid is not added, and the page says why.
+
+**The watched folder** is optional, for someone who downloads many bids on one computer and wants to skip the website. On the computer where you download the bids, put `TENDER_DESK_URL` (the Render address) and `HELPER_TOKEN` (the same long random text as on Render) in `.env`, then:
+
+```bash
+npm run watch
+```
+
+Save GeM bid PDFs in the `Tender PDFs` folder in your home folder (or set `TENDER_FOLDER`). Within about 20 seconds each one is added the same way, and the terminal says what happened. It looks only in that folder and never moves or deletes a file.
+
 ### Bidding on GeM
 
 GeM blocks servers and needs a sign-in, so bids go out from a Chrome window on your own computer.
@@ -330,7 +344,7 @@ src/lib/           rules shared by the pages and the server (permissions, bids, 
 src/styles/        the design: colours, tables, phone and tablet layouts
 src/web/           the dashboard's link to the backend, and Gmail
 public/            product pictures and 3D models, icons, and the service worker for alerts
-helper/            the bidding helper that runs on your computer
+helper/            the bidding helper and the watched folder, which run on your computer
 scripts/           backup and restore, sample data, the scan reader comparison, and models/, which builds the 3D products in Blender
 docs/              the architecture page and the screenshots
 fixtures/          saved portal pages and the made-up bid form the tests run on
@@ -377,6 +391,7 @@ The rest are explained in [`.env.example`](.env.example). They are optional on y
 | `DATABASE_URL=<new one> npm run restore -- <file>` | puts a backup into an empty database |
 | `npm run samples` | adds made-up bids, orders and deposits on copies of tenders you already have. Only for a database on your own computer, with the backend running and no password set; `npm run samples -- remove` takes them away |
 | `npm run bid` | the bidding helper, on the computer where you sign in to GeM |
+| `npm run watch` | sends GeM bid PDFs from a folder on your computer to the agent |
 
 The tests run on real portal pages saved in `fixtures/`. The GeM PDFs aren't mine to redistribute, so they're gitignored and those tests skip without them.
 
@@ -419,10 +434,11 @@ Being upfront about what doesn't work yet:
 
 - **Bidding is untested on GeM's real signed-in pages.** It works against a made-up form.
 - **Read documents costs about $0.15 to $1 for a tender** with the default models, so it starts when you ask. That is the step that lists the items, drawings and terms. A run already takes the hard facts from an uploaded PDF. Settings can make the reading automatic.
-- **GeM is not collected automatically at the moment.** The search is built in, but GeM refuses Render and shows a CAPTCHA elsewhere, a home connection in India included ([details](#collecting-from-gem)). Until that changes, download the bid PDF in a browser and upload it under Add a tender, together with the ATC and specification files it links to: links inside an uploaded PDF are not followed.
+- **GeM is not collected automatically at the moment.** The search is built in, but GeM refuses Render and shows a CAPTCHA elsewhere, a home connection in India included ([details](#collecting-from-gem)). Until that changes, download the bid PDF in a browser and upload it under Add a tender, together with the ATC and specification files it links to: links inside an uploaded PDF are not followed. The watched folder takes the bid PDF only.
 - **The free Render plan.** While the server is awake it checks the schedule every 10 minutes, and it keeps itself awake from 07:00 to 22:00 IST. At night it sleeps and takes about a minute to wake. A Vercel cron calls it every hour, day and night. It does not stay awake all night because the 750 free hours a month are shared by every free service in the Render workspace.
 - **The free Render database stops working 30 days after it is created,** and is deleted 14 days after that unless you upgrade it. Set `DATABASE_EXPIRES` and the app reminds you. To move, before it stops: Settings, Data, Download backup, then `DATABASE_URL=<the new one> npm run restore -- <file>`, and set that address on Render. Keep the same `SESSION_SECRET`, and turn phone alerts on again afterwards.
 - **CPPP and the state portals show only their 10 newest tenders** without a CAPTCHA, and their documents sit behind one, so those tenders are scored from their listing. Their eligibility can't be checked without the documents, so they stay in Review until you download the files and add them to the tender.
+- **India Tenders gives the closing day but not the hour, and no documents.** Check both on the buyer's own site; the tender page links to it. One person keeps that list, so it may stop. The run then says so and carries on.
 - **Changes by a buyer are found automatically only on CPPP and the state portals.** GeM asks for a CAPTCHA, so a person looks there, and the app reminds them about tenders marked Bid or Hold.
 - **Alerts on an iPhone or iPad** work only after Tender Desk is added to the home screen, which is an Apple rule.
 - **Karnataka is not covered.** Its portal has its own software, and its public search was not answering when it was tried on 25 Dec 2026.

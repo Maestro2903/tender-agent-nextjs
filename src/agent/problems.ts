@@ -44,5 +44,5 @@ export async function missedRun(env: Env, s: { runTime: string; runDays: number[
   const at = hmToMinutes(s.runTime), p = istParts(now);
   if (at === null || !s.runDays.includes(p.dow) || p.h * 60 + p.mi < at + catchUpMin) return false;
   const today = istDate(now), since = new Date(`${today}T00:00:00+05:30`).toISOString();
-  return !(await (await getDb(env)).prepare("SELECT 1 AS x FROM runs WHERE slot LIKE ?1 OR started_at >= ?2 LIMIT 1").bind(`${today}@%`, since).first());
+  return !(await (await getDb(env)).prepare("SELECT 1 AS x FROM runs WHERE trigger != 'check' AND (slot LIKE ?1 OR started_at >= ?2) LIMIT 1").bind(`${today}@%`, since).first());
 }

@@ -16,6 +16,12 @@ tender Bid, chose "The agent bids" and approved the exact amount.
 - GeM's real signed-in bid pages have not been tested, only `fixtures/portals/mock-bid.html`. Watch the first real bid.
 - Needs `HELPER_TOKEN` on the backend and in the helper's `.env`, with `TENDER_DESK_URL` and `ANTHROPIC_API_KEY`.
 
+## Between the morning runs
+- Every 2 hours until 21:00 (Settings, Schedule) `daycheck.ts` reads the 10 newest tenders of CPPP and the state portals.
+  Only a look that finds something starts a run, with trigger `check`.
+- `npm run watch` on a person's computer sends the GeM bid PDFs they save in one folder. It needs `HELPER_TOKEN` too.
+- India Tenders is kept by someone else: a pointer to the official site, with a closing day but no hour.
+
 ## Order of work
 1. Load MAP.md and this file. Resume an unfinished run from its checkpoint if there is one.
 2. Collect per portal (recall-first). Keywords come from Settings and the catalogue. Never drop a listing

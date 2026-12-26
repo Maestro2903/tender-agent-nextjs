@@ -13,6 +13,7 @@ import { addCompanyDoc, getCompanyDoc } from "../src/agent/kb/company";
 import { Ledger } from "../src/agent/ledger";
 import type { ChatTurn } from "../src/agent/models/router";
 import { HEARD, notify, unreadCount } from "../src/agent/notify";
+import { gemHeaderFields, listingFromBid } from "../src/agent/read/gem";
 import { isPdf, readPdf, sha256Hex } from "../src/agent/read/pdf";
 import { director, tick } from "../src/agent/scheduler";
 import { DECISION_MODELS, loadSettings, MODEL_OPTIONS, saveSettings, secret, type Settings } from "../src/agent/settings";
@@ -295,6 +296,35 @@ actions.post("/api/helper/bids/:id", async (c) => {
   return ok ? c.json({ ok }) : c.json({ error: "The agent is not working on this bid" }, 409);
 });
 
+/** One GeM bid PDF, as the raw file: a tender of its own, named by what GeM printed on it. */
+async function addGemBid(c: Context<App>, by: string, from: string): Promise<Response> {
+  if (Number(c.req.header("content-length") ?? 0) > MAX_UPLOAD) return c.json({ error: "This file is larger than 24 MB" }, 413);
+  const bytes = new Uint8Array(await c.req.raw.arrayBuffer());
+  if (bytes.length > MAX_UPLOAD) return c.json({ error: "This file is larger than 24 MB" }, 413);
+  const pdf = isPdf(bytes) ? await readPdf(bytes).catch(() => null) : null;
+  if (!pdf) return c.json({ error: "This file could not be opened as a PDF" }, 422);
+  const l = listingFromBid(gemHeaderFields(pdf.pages));
+  if (!l) return c.json({ error: "This is not a GeM bid document. Add it with the form on the Add a tender page" }, 422);
+  const held = await (await getDb(env)).prepare("SELECT tender_id, title, deleted_at FROM tenders WHERE ref_no = ?1 AND duplicate_of IS NULL ORDER BY deleted_at IS NOT NULL LIMIT 1").bind(l.refNo).first<{ tender_id: string; title: string; deleted_at: string | null }>();
+  if (held) return c.json({ state: held.deleted_at ? "trash" : "known", number: l.refNo, title: held.title, ...(held.deleted_at ? {} : { tenderId: held.tender_id }) });
+  if (l.bidEndAt && Date.parse(l.bidEndAt) < Date.now()) return c.json({ state: "closed", number: l.refNo, title: l.title });
+  const store = new TenderStore(env), t = newTender(listing({ ...l, portal: "upload", portalId: l.refNo.replace(/\W/g, "-"), matchedTerms: [from] }));
+  t.documents.push(await store.putDocument(t, { fileId: "doc", kind: "bid", sourceUrl: `upload:${from}`, sha256: await sha256Hex(bytes), mime: "application/pdf", bytes: bytes.length, pages: pdf.pageCount, fetchedAt: nowIso() }, bytes));
+  t.steps.download = t.version;
+  await store.save(t);
+  await store.addChange(t.tenderId, 1, `Added from ${from}`);
+  await record(env, by, { area: "Tenders", what: "Added a tender", tenderId: t.tenderId });
+  await director(env).startRun("manual", null, publicUrl, [t.tenderId]);
+  return c.json({ state: "added", tenderId: t.tenderId, number: l.refNo, title: l.title });
+}
+/** From the website, on any computer or phone. */
+actions.post("/api/tenders/gem", (c) => {
+  c.set("audit", null); // it writes its own line, and only when a tender was added
+  return addGemBid(c, c.get("user"), "a GeM bid PDF");
+});
+/** From the watched folder on a person's computer (npm run watch). */
+actions.post("/api/helper/pdf", (c) => addGemBid(c, "Watched folder", "the watched folder"));
+
 // ------------------------------------------------------------------ ask
 
 /** Questions a day the read-only demo login can ask (each one is a Claude call). */
@@ -428,13 +458,13 @@ const model = (v: FormDataEntryValue | null, fallback: string) => {
 
 /** What each page of Settings saves. The page sends only its own fields, so nothing else may be read from it. */
 const SAVES: Record<string, (keyof Settings)[]> = {
-  schedule: ["runTime", "runDays", "reminders", "deadlineReminderDays"],
+  schedule: ["runTime", "runDays", "checkEveryHours", "reminders", "deadlineReminderDays"],
   portals: ["portals", "keywords", "browserBackend"],
   scoring: ["thresholds", "budgetUsdPerRun", "budgetUsdPerRead", "autoRead", "maxTendersPerRun"],
   models: ["models"],
   alerts: ["alertEmails", "digestTime", "notifyWebhook"],
 };
-const SETTING_NAMES: Record<string, string> = { runTime: "Morning run", runDays: "Days", reminders: "Reminders", deadlineReminderDays: "Bids about to close", keywords: "Keywords", browserBackend: "If a feed is down", budgetUsdPerRun: "Limit for one run", budgetUsdPerRead: "Limit for reading", autoRead: "Read automatically", maxTendersPerRun: "Tenders in one run", notifyWebhook: "Slack address", alertEmails: "Alert emails", digestTime: "Morning summary", shortlistScore: "Shortlist from", reviewScore: "Review from", cMin: "Confidence", expiringHours: "Expiring", spotCheckRate: "Spot check", maxEscalationShare: "Write-ups", minVerifiedRatio: "Hide a write-up" };
+const SETTING_NAMES: Record<string, string> = { runTime: "Morning run", runDays: "Days", checkEveryHours: "Daytime checks", reminders: "Reminders", deadlineReminderDays: "Bids about to close", keywords: "Keywords", browserBackend: "If a feed is down", budgetUsdPerRun: "Limit for one run", budgetUsdPerRead: "Limit for reading", autoRead: "Read automatically", maxTendersPerRun: "Tenders in one run", notifyWebhook: "Slack address", alertEmails: "Alert emails", digestTime: "Morning summary", shortlistScore: "Shortlist from", reviewScore: "Review from", cMin: "Confidence", expiringHours: "Expiring", spotCheckRate: "Spot check", maxEscalationShare: "Write-ups", minVerifiedRatio: "Hide a write-up" };
 actions.post("/api/settings/:section", async (c) => {
   const section = c.req.param("section"), saves = SAVES[section];
   if (!saves) return c.json({ error: "There is no such page of settings" }, 404);
@@ -461,6 +491,7 @@ actions.post("/api/settings/:section", async (c) => {
     ...cur,
     runTime,
     runDays: f.getAll("runDays").map(Number).filter((d) => d >= 0 && d <= 6),
+    checkEveryHours: [0, 2, 3, 4, 6].includes(Number(f.get("checkEveryHours"))) ? Number(f.get("checkEveryHours")) : cur.checkEveryHours,
     reminders,
     deadlineReminderDays: within(f.get("deadlineReminderDays"), 0, 30, cur.deadlineReminderDays),
     keywords: csv(f.get("keywords")).slice(0, 80),

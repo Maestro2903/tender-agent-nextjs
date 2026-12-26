@@ -3,6 +3,7 @@ import type { RunSummary } from "../src/agent/types";
 import { activity } from "./activity";
 import { Hono, type Context } from "hono";
 import { priceOptions } from "../src/agent/bids/pricing";
+import { lastCheck } from "../src/agent/daycheck";
 import { nextRunAt } from "../src/agent/scheduler";
 import { type Bid, Bids } from "../src/agent/bids/store";
 import { getDb } from "../src/agent/db";
@@ -122,8 +123,8 @@ pages.get("/runs", async (c) => {
   const size = Math.min(100, Math.max(1, Math.floor(Number(c.req.query("size"))) || 20));
   const page = Math.max(1, Math.floor(Number(c.req.query("page"))) || 1);
   const ledger = new Ledger(env);
-  const [runs, totals] = await Promise.all([ledger.recentRuns(size, (page - 1) * size), ledger.runCount()]);
-  return c.json({ runs, totals } satisfies V.RunsView);
+  const [runs, totals, check] = await Promise.all([ledger.recentRuns(size, (page - 1) * size), ledger.runCount(), lastCheck(env)]);
+  return c.json({ runs, totals, check } satisfies V.RunsView);
 });
 
 pages.get("/runs/:id", async (c) => {

@@ -109,6 +109,7 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
       <Card title="Runs" about="Checked every 10 minutes from 07:00 to 22:00, and about once an hour at night.">
         <Row id="runTime" label="Morning run"><input id="runTime" name="runTime" type="time" defaultValue={s.runTime} required className="sp-time" /></Row>
         <Row label="Days"><div className="days" role="group" aria-label="Days">{DAYS.map((d, i) => <label key={d}><input type="checkbox" name="runDays" value={i} defaultChecked={s.runDays.includes(i)} />{d}</label>)}</div></Row>
+        <Row id="checkEveryHours" label="Daytime checks" hint="Looks at the newest tenders on CPPP and the state portals until 21:00. Starts a run only when it finds something"><select id="checkEveryHours" name="checkEveryHours" defaultValue={s.checkEveryHours}><option value={0}>Off</option>{[2, 3, 4, 6].map((n) => <option key={n} value={n}>Every {n} hours</option>)}</select></Row>
       </Card>
       <Card title="Reminders" about="Sent only when something is waiting.">
         <Row id="reminders" label="Undecided tenders" hint="Times of day, with commas between"><input id="reminders" name="reminders" type="text" defaultValue={s.reminders.join(", ")} placeholder="10:30, 16:00" /></Row>
@@ -116,12 +117,12 @@ export async function SettingsPage({ section, index, query: sp }: { section: Id;
       </Card>
     </>,
     portals: <>
-      <Card wide title="Portals" about="CPPP and the state portals show only their 10 newest tenders without a CAPTCHA, so more runs find more. GeM asks for one everywhere, so add its bids by PDF.">
+      <Card wide title="Portals" about="CPPP and the state portals show only their 10 newest tenders without a CAPTCHA, so looking more often finds more. GeM asks for one everywhere, so add its bids by PDF. India Tenders is a free list kept by someone else, asked once a day for banks and government companies.">
         <div className="sp-table" role="table" aria-label="Portals">
           <div role="row" className="sp-th"><span role="columnheader">Portal</span><span role="columnheader">Keywords</span><span role="columnheader">Requests a run</span><span role="columnheader">Pages</span><span role="columnheader">On</span></div>
           {s.portals.map((p) => (
             <div role="row" key={p.portal}>
-              <span role="cell"><b>{p.label}</b><small>{p.portal === "gem" ? "Listing API" : new URL(p.baseUrl).hostname}</small></span>
+              <span role="cell"><b>{p.label}</b><small>{p.portal === "gem" ? "Listing API" : p.kind === "directory" ? "Banks, government companies" : new URL(p.baseUrl).hostname}</small></span>
               <span role="cell" data-label="Keywords"><input aria-label={`Keywords for ${p.label}`} name={`portal.${p.portal}.keywords`} type="text" defaultValue={p.keywords.join(", ")} placeholder="Same as below" /></span>
               <span role="cell" data-label="Requests a run"><input aria-label={`Requests a run for ${p.label}`} name={`portal.${p.portal}.maxRequests`} type="number" min="1" max="1000" defaultValue={p.maxRequests} /></span>
               <span role="cell" data-label="Pages"><input aria-label={`Result pages for ${p.label}`} name={`portal.${p.portal}.maxPagesPerQuery`} type="number" min="1" max="20" defaultValue={p.maxPagesPerQuery} /></span>

@@ -6,7 +6,8 @@
  * it is never relied on for a value. Every field comes back with its page and the exact source line, so
  * the verifier checks it like any model claim.
  */
-import type { PageText } from "../types";
+import { parseIstDatetime } from "../extract/parsers";
+import type { Listing, PageText } from "../types";
 
 const START_RE = /GeMARPTS/i;
 const START_HINT_RE = /(Searched|खोज)/i;
@@ -112,6 +113,19 @@ export function gemHeaderFields(pages: PageText[]): Record<string, string> {
     out.minimum_turnover ??= out.min_turnover;
   }
   return out;
+}
+
+/** What a GeM bid PDF says about itself, as a listing; null when it is not a bid document. */
+export function listingFromBid(h: Record<string, string>): (Pick<Listing, "refNo" | "title" | "buyerOrg" | "buyerDept" | "buyerOffice" | "bidEndAt" | "bidOpenAt" | "quantity" | "isReverseAuction">) | null {
+  const refNo = h.bid_number?.toUpperCase();
+  if (!refNo) return null;
+  const known = (x?: string) => (x && !/^(na|n\/a|-)$/i.test(x.trim()) ? x.trim().slice(0, 300) : "");
+  return {
+    refNo, title: (known(h.item_category) || `GeM bid ${refNo}`).slice(0, 500),
+    buyerOrg: known(h.organisation) || known(h.department) || known(h.ministry), buyerDept: known(h.department), buyerOffice: known(h.office),
+    bidEndAt: parseIstDatetime(h.bid_end_at), bidOpenAt: parseIstDatetime(h.bid_open_at),
+    quantity: Number(h.total_quantity?.replace(/,/g, "")) || null, isReverseAuction: refNo.includes("/R/"),
+  };
 }
 
 const isStart = (line: string) => START_RE.test(line) && START_HINT_RE.test(line);

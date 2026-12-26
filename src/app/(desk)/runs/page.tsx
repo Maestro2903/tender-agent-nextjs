@@ -22,7 +22,7 @@ export default async function Route(props: PageProps) {
   const sp = await query(props);
   const size = SIZES.find((n) => n === Number(sp.get("size"))) ?? 20;
   const page = Math.max(1, Math.floor(Number(sp.get("page"))) || 1);
-  const { runs, totals } = await load<RunsView>(`/runs?size=${size}&page=${page}`);
+  const { runs, totals, check } = await load<RunsView>(`/runs?size=${size}&page=${page}`);
   const spent = runs.reduce((s, r) => s + (r.costUsd || 0), 0);
   const href = (patch: Record<string, string>) => {
     const p = new URLSearchParams({ ...(size !== 20 ? { size: String(size) } : {}), ...(page > 1 ? { page: String(page) } : {}), ...patch });
@@ -37,7 +37,7 @@ export default async function Route(props: PageProps) {
   const troubled = runs.filter((r) => r.status === "failed" || r.status === "partial").length;
   return (
     <Page title="Activity" reloadOnRunEnd fill>
-      <div className="head"><div><h1>Activity</h1><p>Every run of the agent: what it searched, what it read and what it cost.</p></div></div>
+      <div className="head"><div><h1>Activity</h1><p>Every run of the agent: what it searched, what it read and what it cost.{check && ` Last daytime check ${fmtIst(check.at)}: ${check.seen} newest tenders seen, ${check.found} new or changed${check.failed.length ? `, no answer from ${check.failed.join(" and ")}` : ""}.`}</p></div></div>
       {runs.length > 0 && (
         <section className="card spendcard" aria-label="Model spend per run">
           <div className="spend-num"><span>Model spend</span><b>{usd(spent)}</b><small>{page > 1 ? "These" : "Last"} {runs.length} run{runs.length === 1 ? "" : "s"}</small></div>
@@ -97,7 +97,7 @@ export default async function Route(props: PageProps) {
                       <td className="num rowcell"><span className="rownum">{(page - 1) * size + i + 1}</span></td>
                       <td>
                         <Link transitionTypes={FORWARD} className="link nowrap" href={`/runs/${r.runId}`} style={css("font-weight:500")}>{fmtIst(r.startedAt)}</Link>
-                        <div className="tiny faint">{r.trigger === "schedule" ? "Scheduled" : "By hand"}<span className="phone-only">{r.processed ? `, ${r.processed} processed` : ""}</span></div>
+                        <div className="tiny faint">{r.trigger === "schedule" ? "Scheduled" : r.trigger === "check" ? "Daytime check" : "By hand"}<span className="phone-only">{r.processed ? `, ${r.processed} processed` : ""}</span></div>
                       </td>
                       <td>
                         <RunStatus status={r.status} />

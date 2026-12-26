@@ -16,6 +16,7 @@
  */
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { collectGepnic } from "./collect/gepnic";
+import { collectDirectory, DAY_ONLY } from "./collect/directory";
 import { collectGepnicFeed } from "./collect/gepnic-feed";
 import { gemCorrigendum, gemCursor, gemDownload, gemSearchSlice, GEM_BASE, type GemCursor } from "./collect/gem";
 import { PacedClient, PortalAccessError } from "./collect/http";
@@ -40,7 +41,7 @@ import { buildQuestions } from "./score/rubric";
 import { scoreTender, seededRandom } from "./score/scorer";
 import { listingVerdict, readPriority, TRIAGE_RULES } from "./score/triage";
 import type { PortalConfig, Settings } from "./settings";
-import { TenderStore } from "./store";
+import { tenderIdOf, TenderStore } from "./store";
 import { fmtIstGem, nowIso } from "./time";
 import type { Answer, EventLevel, Gate, ModelCost, PortalResult, PortalStatus, ReadResult, RunTrigger, Tender } from "./types";
 import { isSoftNote } from "./types";
@@ -187,26 +188,7 @@ async function loadMemory(ctx: RunContext, state: State): Promise<Update> {
 }
 
 async function recordListings(ctx: RunContext, cfg: PortalConfig, listings: Tender["listing"][]): Promise<{ changes: Record<string, "new" | "updated">; candidates: number }> {
-  const changes: Record<string, "new" | "updated"> = {};
-  const now = Date.now();
-  let candidates = 0;
-  for (const l of listings) {
-    if (l.bidEndAt && new Date(l.bidEndAt).getTime() < now) continue;
-    const dup = await ctx.store.findDuplicate(l);
-    if (dup) {
-      const canon = await ctx.store.get(dup);
-      if (canon && !canon.seenOn.includes(l.detailUrl)) {
-        canon.seenOn.push(l.detailUrl || l.refNo);
-        await ctx.store.save(canon);
-      }
-      continue;
-    }
-    const { tender, change } = await ctx.store.upsertListing(l);
-    if (change !== "unchanged") {
-      changes[tender.tenderId] = change;
-      candidates++;
-    }
-  }
+  const changes = await ctx.store.takeIn(listings), candidates = Object.keys(changes).length;
   if (candidates) await ctx.event("collect", `${cfg.label}: stored ${candidates} new or changed tenders`, { portal: cfg.portal });
   return { changes, candidates };
 }
@@ -238,6 +220,12 @@ async function corrigendumChecks(ctx: RunContext, client: PacedClient, base: str
 }
 
 async function collect(ctx: RunContext, state: State): Promise<Update> {
+  if (state.trigger === "check" && state.only?.length) {
+    const changes: Record<string, "new" | "updated"> = {};
+    for (const id of state.only) changes[id] = (await ctx.store.get(id))?.version === 1 ? "new" : "updated";
+    await ctx.event("collect", `The daytime check found ${state.only.length} new or changed tender${state.only.length === 1 ? "" : "s"} on the portals; this run scores just ${state.only.length === 1 ? "that one" : "those"}`);
+    return { portalIdx: ctx.settings.portals.length, changes };
+  }
   if (state.only?.length) {
     await ctx.event("collect", `Portal search skipped: this run processes ${state.only.length} tender${state.only.length === 1 ? "" : "s"} added by hand`);
     return { portalIdx: ctx.settings.portals.length };
@@ -270,6 +258,19 @@ async function collect(ctx: RunContext, state: State): Promise<Update> {
     const alerts = await healthAlerts(ctx, r, label);
     await ctx.event("collect", `${label}: ${r.status}, saw ${r.seen}, ${r.candidates} new or changed${r.message ? ` (${r.message})` : ""}`, { portal: cfg.portal, level: alerts.length ? "warning" : "info" });
     return next(r, { changes: { ...state.changes, ...changes }, alerts, budgets: { ...state.budgets, [cfg.portal]: budget.remaining } });
+  }
+
+  if (cfg.kind === "directory") {
+    const budget = { remaining: state.budgets[cfg.portal] ?? cfg.maxRequests };
+    await ctx.event("collect", `${label}: asking for tenders from banks, government companies and other sites`, { portal: cfg.portal });
+    const own = ctx.settings.portals.filter((p) => p.kind !== "directory").map((p) => new URL(p.baseUrl).hostname);
+    const res = await collectDirectory(cfg, keywords, own, budget, async (portalId) => (await ctx.store.get(tenderIdOf({ portal: cfg.portal, portalId })))?.listing.bidEndAt);
+    const { changes, candidates } = await recordListings(ctx, cfg, res.listings);
+    // an extra source somebody else keeps: when it is away the log says so, and the run is still a good one
+    const away = res.status !== "ok" && res.status !== "empty";
+    const r: PortalResult = { ...result, status: res.status, seen: res.seen, candidates, message: res.message, needsHuman: false, queries: res.steps.slice(0, 20), finishedAt: nowIso() };
+    await ctx.event("collect", `${label}: ${away ? "no answer today" : `saw ${r.seen}, ${candidates} new or changed`} (${res.message})`, { portal: cfg.portal, level: away ? "warning" : "info" });
+    return next(r, { changes: { ...state.changes, ...changes }, budgets: { ...state.budgets, [cfg.portal]: budget.remaining } });
   }
 
   // GeM: time-sliced keyword search
@@ -389,11 +390,12 @@ async function triageOne(ctx: RunContext, id: string, skipJev: boolean): Promise
 }
 
 async function triage(ctx: RunContext, state: State): Promise<Update> {
-  if (state.only?.length) return { toScore: [] };
+  const picked = state.trigger === "check"; // scored from the listing first, like any tender a portal gave us
+  if (state.only?.length && !picked) return { toScore: [] };
   const counts: TriageCounts = { ...(state.triaged ?? { total: 0, queued: 0, setAside: 0, failed: 0 }) };
   if (!state.toScore) {
     const fresh = Object.keys(state.changes ?? {});
-    const carried = await ctx.store.carryOver(ctx.settings.rubricVersion, ctx.settings.thresholds.version, new Set(fresh));
+    const carried = picked ? [] : await ctx.store.carryOver(ctx.settings.rubricVersion, ctx.settings.thresholds.version, new Set(fresh));
     const need: string[] = [];
     for (const id of [...fresh, ...carried]) {
       const t = await ctx.store.get(id);
@@ -431,13 +433,14 @@ async function triage(ctx: RunContext, state: State): Promise<Update> {
 }
 
 async function plan(ctx: RunContext, state: State): Promise<Update> {
-  if (state.only?.length) {
+  const picked = state.trigger === "check";
+  if (state.only?.length && !picked) {
     await ctx.event("plan", `${state.only.length} tender${state.only.length === 1 ? "" : "s"} to process`);
     await ctx.progress("processing", 0, state.only.length);
     return { queue: state.only, total: state.only.length, current: null };
   }
   const fresh = Object.keys(state.changes ?? {});
-  const carried = await ctx.store.carryOver(ctx.settings.rubricVersion, ctx.settings.thresholds.version, new Set(fresh));
+  const carried = picked ? [] : await ctx.store.carryOver(ctx.settings.rubricVersion, ctx.settings.thresholds.version, new Set(fresh));
   const ids = [...fresh, ...carried];
   // Listings System 1 set aside are done. The rest are read in full: fits first (by listing score band),
   // then the soonest deadline. Nothing is dropped; what does not fit in this run waits for the next one.
@@ -516,7 +519,10 @@ const mark = (t: Tender, step: string) => {
 
 async function download(ctx: RunContext, state: State): Promise<Update> {
   return withTender(ctx, state, "download", async (t) => {
-    if (t.errors.length) t.errors = []; // processed afresh this run
+    if (t.errors.length) {
+      t.errors = []; // processed afresh this run, so an old problem does not mark this one too
+      await ctx.store.save(t);
+    }
     if (done(t, "download") && t.documents.length) return;
     const portal = t.listing.portal;
     if (portal === "upload") {
@@ -525,7 +531,16 @@ async function download(ctx: RunContext, state: State): Promise<Update> {
       return;
     }
     if (portal !== "gem") {
-      t.skippedLinks = [{ url: t.listing.detailUrl, reason: "Tender documents on this portal sit behind a CAPTCHA; open the portal to download them" }];
+      const directory = ctx.settings.portals.find((p) => p.portal === portal)?.kind === "directory";
+      t.skippedLinks = [{ url: t.listing.detailUrl, reason: directory ? DAY_ONLY : "Tender documents on this portal sit behind a CAPTCHA; open the portal to download them" }];
+      mark(t, "download");
+      await ctx.store.save(t);
+      return;
+    }
+    const off = ctx.settings.portals.find((p) => p.portal === portal)?.enabled === false;
+    if (off) {
+      // switched off means it is not contacted, for documents either; the ones we have are read again
+      if (!t.documents.length) t.skippedLinks = [{ url: t.listing.detailUrl, reason: "This portal is switched off in Settings; open it to download the documents" }];
       mark(t, "download");
       await ctx.store.save(t);
       return;
@@ -761,7 +776,8 @@ async function finalize(ctx: RunContext, state: State): Promise<Update> {
     r.costUsd = Math.round(ctx.budget.spentUsd * 10_000) / 10_000;
     r.costByModel = ctx.budget.breakdown();
     r.alerts = alerts;
-    const badPortal = state.portals.some((p) => !["ok", "empty", "skipped"].includes(p.status));
+    const extra = new Set(ctx.settings.portals.filter((p) => p.kind === "directory").map((p) => p.portal));
+    const badPortal = state.portals.some((p) => !["ok", "empty", "skipped"].includes(p.status) && !extra.has(p.portal));
     r.status = badPortal || processed.some((p) => p.errors) ? "partial" : "done";
     r.finishedAt = nowIso();
     r.stage = "finished";
@@ -775,7 +791,7 @@ async function finalize(ctx: RunContext, state: State): Promise<Update> {
       key: `run:${ctx.runId}`,
       kind: "run",
       quiet: run.status === "done" && !run.shortlisted,
-      title: `Run ${run.status === "done" ? "finished" : "finished with problems"}: ${run.shortlisted} shortlisted, ${run.review} to review`,
+      title: `${run.trigger === "check" ? "Daytime check" : "Run"} ${run.status === "done" ? "finished" : "finished with problems"}: ${run.shortlisted} shortlisted, ${run.review} to review`,
       body: `${run.tendersNew} new and ${run.tendersUpdated} updated tenders; ${run.processed} processed; model cost $${run.costUsd.toFixed(2)}`,
     }, ctx.baseUrl);
     await ctx.event("finalize", `Run ${run.status}: ${run.processed} tenders processed, ${run.shortlisted} shortlisted, ${run.review} to review, ${alerts.length} alerts, $${run.costUsd.toFixed(2)} spent on models`);

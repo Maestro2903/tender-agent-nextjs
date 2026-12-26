@@ -14,6 +14,7 @@ import { files, type StoredFile } from "./files";
 import type { DocumentFile, Listing, ReadResult, Tender } from "./types";
 import { emptyFields } from "./types";
 import { nowIso } from "./time";
+import { PORTAL_NAME } from "../lib/format";
 
 export const tenderIdOf = (l: Pick<Listing, "portal" | "portalId">) => `${l.portal}-${l.portalId}`;
 
@@ -185,7 +186,7 @@ export class TenderStore {
     if (!known) {
       const t = newTender(l);
       await this.save(t);
-      await this.addChange(id, 1, `First seen on ${l.portal.toUpperCase()}`);
+      await this.addChange(id, 1, `First seen on ${PORTAL_NAME[l.portal] ?? l.portal}`);
       return { tender: t, change: "new" };
     }
     const moved = (known.listing.bidEndAt ?? "") !== (l.bidEndAt ?? "") && !!l.bidEndAt;
@@ -208,6 +209,23 @@ export class TenderStore {
     if (corrigendum) parts.push("Corrigendum published on the portal");
     await this.addChange(id, t.version, parts.join("; "));
     return { tender: t, change: "updated" };
+  }
+
+  /** Stores what a portal listed. Closed tenders are left out, and one seen on another portal is noted on that one. */
+  async takeIn(listings: Listing[]): Promise<Record<string, "new" | "updated">> {
+    const changes: Record<string, "new" | "updated"> = {}, now = Date.now();
+    for (const l of listings) {
+      if (l.bidEndAt && Date.parse(l.bidEndAt) < now) continue;
+      const dup = await this.findDuplicate(l);
+      if (dup) {
+        const canon = await this.get(dup);
+        if (canon && !canon.seenOn.includes(l.detailUrl)) await this.save({ ...canon, seenOn: [...canon.seenOn, l.detailUrl || l.refNo] });
+        continue;
+      }
+      const { tender, change } = await this.upsertListing(l);
+      if (change !== "unchanged") changes[tender.tenderId] = change;
+    }
+    return changes;
   }
 
   /** A date a document once gave must not outlive the portal's new one, also when that document is read again. */

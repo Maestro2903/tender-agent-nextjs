@@ -31,6 +31,8 @@ One portal per step, recall-first. No model drops anything here. Code keeps the 
   - `POST /home/tender-details {workItemId}` gives the full public record (organisation chain, dates, value, EMD, location, document list).
 
   Titles are matched against the keywords, and only matches cost a detail call. If the feed changes shape, the old browser path (`collect/gepnic.ts`) takes over, if Browserbase keys are set.
+- **India Tenders** (`collect/directory.ts`): a free public MCP server with tenders of banks, government companies and Bihar, asked once a day in the full run. Portals the agent reads itself are left out, only new or moved tenders cost a detail request, and an id that does not name a real site is dropped. It gives the closing day without the hour, so a tender stays open until that day ends and its page says the hour is not given. When the list is away the run is still a good one.
+- **Daytime checks** (`daycheck.ts`): every 2 hours after the morning run (Settings, Schedule) until 21:00, the 10-minute check reads the 10 newest tenders of each GePNIC portal. Finding nothing leaves no run behind. Finding something starts a run with trigger `check` for just those tenders, scored from their listing first. These runs do not count as the morning run, nor in the usual number of listings a portal shows.
 - **Pacing** (`collect/http.ts`): a cookie jar, at least 3 seconds between any two requests to a portal, a per-run request budget, and retries on dropped connections. A 403, a challenge page, a login wall or a maintenance page becomes a portal status (`challenged`, `login_required`, `down`) and an alert. It never shows up as "0 tenders".
 - **Dedupe**: same ref number on another portal, or same buyer plus a close title and the same closing day, means the tender joins the existing one.
 
@@ -127,6 +129,8 @@ Once the pages are read, `extract/brief.ts` lists the products a few pages at a 
 ## Bids
 
 `src/agent/bids/` and `helper/`. A bid moves through price, approved, working, (needs a person), submitted, and then to its result ([after the documents are read](#after-the-documents-are-read)). The price options come from code: the product's price range times quantity, and none at all if any line has no price. An approval is for one amount and one version of the tender.
+
+The watched folder (`npm run watch`, `helper/watch.ts`) sends new PDFs from one folder to `/api/helper/pdf`; the GeM box on the Add a tender page sends them to `/api/tenders/gem`, which does the same without a program on anyone's computer. Code reads the bid number, buyer and dates GeM printed; a file without a GeM bid number is refused, and so are a number that is already known and a closing date that has passed.
 
 The helper (`npm run bid`) runs on a person's computer with its own Chrome profile and reaches only `/api/helper/*`, with `HELPER_TOKEN`. In `helper/driver.ts` the model picks steps and the code decides whether each is allowed: it cannot type text, tick a declaration, pay, or use the final button until the bid number, the amount and the live approval all match. It knows buttons by their names. The text of the pages goes to Claude; what is typed into a box is replaced by "filled in", except the price.
 

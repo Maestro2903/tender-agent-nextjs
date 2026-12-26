@@ -34,7 +34,7 @@ export default async function Route(props: PageProps) {
     days.set(day, [...(days.get(day) ?? []), n]);
   }
   return (
-    <Page title="Notifications">
+    <Page title="Notifications" fill>
       <div className="head">
         <div><h1>Notifications</h1><p>What happened, newest first. Work that waits for you is in the <Link className="inline" href="/inbox">Inbox</Link>.</p></div>
         {!viewer && <div className="actions">
@@ -49,7 +49,7 @@ export default async function Route(props: PageProps) {
       </nav>
       {!days.size ? (
         <div className="card empty dotted"><span className="glyph"><Icon name="bell" size={20} /></span><h2>{only ? "You're all caught up" : "Nothing yet"}</h2><p>{only ? "Everything here has been read." : "Finished runs, reminders and problems are listed here."}</p></div>
-      ) : [...days].map(([day, list]) => (
+      ) : <div className="newslist scrollbody">{[...days].map(([day, list]) => (
         <section className="news" key={day}>
           <h2>{dayName(day)}</h2>
           <ul className="card">{list.map((n) => {
@@ -59,7 +59,7 @@ export default async function Route(props: PageProps) {
             return <li key={n.id} className={n.read_at ? undefined : "fresh"}>{href ? <Link href={href}>{body}</Link> : <div>{body}</div>}{!viewer && <NoteMenu id={n.id} read={!!n.read_at} />}</li>;
           })}</ul>
         </section>
-      ))}
+      ))}</div>}
     </Page>
   );
 }

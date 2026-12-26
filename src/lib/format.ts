@@ -96,7 +96,7 @@ export const PORTAL_STATUS: Record<PortalStatus, { text: string; tone: string }>
   skipped: { text: "Off", tone: "quiet" },
 };
 
-export const PORTAL_NAME: Record<string, string> = { gem: "GeM", cppp: "CPPP", tntenders: "TN tenders", kerala: "Kerala", maharashtra: "Maharashtra", puducherry: "Puducherry", upload: "Uploaded" };
+export const PORTAL_NAME: Record<string, string> = { gem: "GeM", cppp: "CPPP", tntenders: "TN tenders", kerala: "Kerala", maharashtra: "Maharashtra", puducherry: "Puducherry", upload: "Uploaded", indiatenders: "India Tenders" };
 
 /** One line saying how the gates stand. */
 export function gateSummary(t: Tender): { text: string; tone: string } {
@@ -265,16 +265,17 @@ export function costLine(byModel: ModelCost[] | undefined, max = 2): string {
  * no web page for an active bid (its bid number links straight to the PDF), and the GePNIC front end cannot
  * open a tender from a link, so the button opens the portal's search and copies the number to paste there.
  */
-export function portalLink(l: Tender["listing"]): { href: string; copy: string; note: string } | null {
+export function portalLink(l: Tender["listing"]): { href: string; copy: string; note: string; name: string } | null {
   if (l.portal === "gem") {
     const bid = l.refNo || l.portalId;
-    return { href: "https://bidplus.gem.gov.in/all-bids", copy: bid, note: `Bid number ${bid} copied. Paste it into GeM's search box.` };
+    return { href: "https://bidplus.gem.gov.in/all-bids", copy: bid, note: `Bid number ${bid} copied. Paste it into GeM's search box.`, name: "GeM" };
   }
   if (l.portal === "upload" || !l.detailUrl) return null;
   const [home, tag] = l.detailUrl.split("#");
   const id = tag ? decodeURIComponent(tag) : l.refNo || l.portalId;
-  const name = PORTAL_NAME[l.portal] ?? "the portal";
-  return { href: tag ? home : l.detailUrl, copy: id, note: `Tender ID ${id} copied. Search for it on ${name}.` };
+  // India Tenders only pointed to it: the button goes to the buyer's own site
+  const name = l.portal === "indiatenders" ? new URL(home).hostname.replace(/^www\./, "") : PORTAL_NAME[l.portal] ?? "the portal";
+  return { href: tag ? home : l.detailUrl, copy: id, note: `Tender ID ${id} copied. Search for it on ${name}.`, name };
 }
 
 export const DOC_LABEL: Record<string, string> = { bid: "Bid document", atc: "Buyer's terms (ATC)", spec: "Specification", corrigendum: "Corrigendum", boq: "Bill of quantities", nit: "Tender notice", other: "Document" };
